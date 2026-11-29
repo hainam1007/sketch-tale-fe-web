@@ -12,8 +12,8 @@ export const STORY_STATUSES = Object.freeze(["draft", "pending", "published", "h
 export const ASSET_KINDS = Object.freeze(["image", "audio"]);
 
 /**
- * Permissions are deliberately explicit. Parent and admin do not inherit
- * authoring permissions from this map; the backend remains authoritative.
+ * Permissions are deliberately explicit. Admin can manage the full story
+ * catalog; the backend remains authoritative for every request.
  */
 export const CONTENT_PERMISSION_MATRIX = Object.freeze({
   [CONTENT_ROLE]: Object.freeze({
@@ -25,7 +25,7 @@ export const CONTENT_PERMISSION_MATRIX = Object.freeze({
     statistics: true,
   }),
   parent: Object.freeze({ read: false, edit: false, publish: false, hide: false, upload: false, statistics: false }),
-  admin: Object.freeze({ read: false, edit: false, publish: false, hide: false, upload: false, statistics: false }),
+  admin: Object.freeze({ read: true, edit: true, publish: true, hide: true, upload: true, statistics: true }),
 });
 
 /** @typedef {"read"|"edit"|"publish"|"hide"|"upload"|"statistics"} ContentPermission */

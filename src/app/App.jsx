@@ -173,8 +173,7 @@ const router = createBrowserRouter(createRoutesFromElements(
           <Route path="parent/reports" element={<ParentUnavailableFeature title="Báo cáo gia đình" />} />
           </Route>
         </Route>
-        <Route element={<RequireRole roles={[ROLES.CONTENT]} />}>
-          <Route path="content" element={<ContentOverviewPage />} />
+        <Route element={<RequireRole roles={[ROLES.CONTENT, ROLES.ADMIN]} />}>
           <Route path="content/stories" element={<ContentStoriesPage />} />
           <Route path="content/stories/new" element={<StoryEditorPage mode="new" />} />
           <Route path="content/stories/:storyId" element={<StoryEditorLayout />}>
@@ -185,6 +184,9 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="quizzes" element={<StoryQuizPage />} />
             <Route path="preview" element={<StoryPreviewPage />} />
           </Route>
+        </Route>
+        <Route element={<RequireRole roles={[ROLES.CONTENT]} />}>
+          <Route path="content" element={<ContentOverviewPage />} />
           <Route path="content/assets" element={<AssetsPage />} />
           <Route path="content/moderation" element={<ContentModerationPage />} />
           <Route path="content/statistics" element={<ContentStatisticsPage />} />
