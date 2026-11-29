@@ -87,7 +87,7 @@ export default function AdminContentReportsPage() {
   });
   const search = searchParams.get("search") || "";
   const requestedStatus = searchParams.get("status");
-  const status = ["0", "1", "2", "3"].includes(requestedStatus) ? requestedStatus : "all";
+  const status = ["active", "0", "1", "2", "3", "all"].includes(requestedStatus) ? requestedStatus : "active";
   const rows = useMemo(
     () =>
       (query.data || []).filter(
@@ -95,7 +95,9 @@ export default function AdminContentReportsPage() {
           `${item.id || ""} ${item.targetId || ""} ${item.reason || ""} ${item.createBy || ""} ${item.reporterName || ""} ${item.reporterEmail || ""}`
             .toLocaleLowerCase("vi")
             .includes(search.toLocaleLowerCase("vi")) &&
-          (status === "all" || String(item.status) === status),
+          (status === "active"
+            ? [0, 1].includes(Number(item.status))
+            : status === "all" || String(item.status) === status),
       ),
     [query.data, search, status],
   );
@@ -158,6 +160,7 @@ export default function AdminContentReportsPage() {
               value={status}
               onChange={(event) => setFilter("status", event.target.value)}
             >
+              <option value="active">Đang xử lý</option>
               <option value="all">Mọi trạng thái</option>
               {[0, 1, 2, 3].map((val) => (
                 <option key={val} value={val}>
@@ -302,7 +305,9 @@ export default function AdminContentReportsPage() {
           message={
             search
               ? "Thử tìm bằng tên, email, lý do hoặc loại nội dung."
-              : "Danh sách hiện không có báo cáo nào."
+              : status === "active"
+                ? "Không còn báo cáo chờ xử lý. Chọn “Mọi trạng thái” để xem lịch sử."
+                : "Danh sách hiện không có báo cáo nào."
           }
         />
       )}
@@ -385,7 +390,7 @@ export function AdminContentReportDetailPage() {
   return (
     <div className="workspace-dashboard admin-report-detail-page">
       <div className="admin-detail-back">
-        <Link to="/admin/reports">← Quay lại danh sách báo cáo</Link>
+        <Link to="/admin/reports">← Quay lại hàng chờ xử lý</Link>
       </div>
 
       <div className="workspace-page-heading">
@@ -471,6 +476,7 @@ export function AdminContentReportDetailPage() {
             {Number(item.status) === 2 && item.canRestoreTargetOwner && item.targetOwnerLockedOut && <button className="workspace-button workspace-button-quiet" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending} onClick={() => updateMutation.mutate({ nextStatus: 2, restoreOwner: true })}>Mở khóa tài khoản chủ truyện</button>}
             {item.status === 1 && <>
               <label className="admin-report-decision-field" htmlFor="report-decision-note">Ghi chú (bắt buộc)<textarea id="report-decision-note" rows={2} maxLength={1000} value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} /></label>
+              {Number(item.targetType) !== 1 && <p className="editor-help" role="note">Quyết định này đóng báo cáo {formatTargetType(item.targetType).toLowerCase()}; hệ thống không tự ẩn truyện.</p>}
               {Number(item.targetType) === 1 && <div className="admin-report-suspension-options">
                 <label><input type="checkbox" checked={suspendTargetOwner} disabled={!item.targetOwnerCanBeSuspended} onChange={(event) => setSuspendTargetOwner(event.target.checked)} /> Tạm khóa tài khoản chủ truyện</label>
                 {!item.targetOwnerId && <small>Không thể xác định tác giả từ dữ liệu truyện; tài khoản không bị khóa.</small>}
@@ -478,10 +484,10 @@ export function AdminContentReportDetailPage() {
                 {item.targetOwnerId && !item.targetOwnerLockedOut && !item.targetOwnerCanBeSuspended && <small>Tài khoản tạo truyện không thuộc vai Content Manager đủ điều kiện tạm khóa.</small>}
                 {suspendTargetOwner && <label>Thời hạn <select value={suspensionDays} onChange={(event) => setSuspensionDays(Number(event.target.value))}><option value={1}>1 ngày</option><option value={7}>7 ngày</option><option value={30}>30 ngày</option><option value={90}>90 ngày</option></select></label>}
               </div>}
-              <button className="workspace-button" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2, suspendOwner: suspendTargetOwner })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : "Ẩn truyện"}</button>
+              <button className="workspace-button" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2, suspendOwner: suspendTargetOwner })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : Number(item.targetType) === 1 ? "Ẩn truyện" : "Giải quyết báo cáo"}</button>
               <button className="workspace-button workspace-button-quiet" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 3 })}><X size={16} aria-hidden="true" /> Từ chối</button>
             </>}
-            {[2, 3].includes(Number(item.status)) && <p className="admin-report-closed-note">Báo cáo đã kết thúc; trạng thái và biện pháp xử lý được giữ theo quyết định trước đó.</p>}
+            {[2, 3].includes(Number(item.status)) && <p className="admin-report-closed-note">Báo cáo đã kết thúc. Hồ sơ được giữ trong lịch sử kiểm duyệt và không còn nằm trong hàng chờ xử lý.</p>}
           </div>
         </div>
       </section>
