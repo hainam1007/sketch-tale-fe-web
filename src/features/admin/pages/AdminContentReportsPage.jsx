@@ -476,7 +476,6 @@ export function AdminContentReportDetailPage() {
             {Number(item.status) === 2 && item.canRestoreTargetOwner && item.targetOwnerLockedOut && <button className="workspace-button workspace-button-quiet" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending} onClick={() => updateMutation.mutate({ nextStatus: 2, restoreOwner: true })}>Mở khóa tài khoản chủ truyện</button>}
             {item.status === 1 && <>
               <label className="admin-report-decision-field" htmlFor="report-decision-note">Ghi chú (bắt buộc)<textarea id="report-decision-note" rows={2} maxLength={1000} value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} /></label>
-              {Number(item.targetType) !== 1 && <p className="editor-help" role="note">Quyết định này đóng báo cáo {formatTargetType(item.targetType).toLowerCase()}; hệ thống không tự ẩn truyện.</p>}
               {Number(item.targetType) === 1 && <div className="admin-report-suspension-options">
                 <label><input type="checkbox" checked={suspendTargetOwner} disabled={!item.targetOwnerCanBeSuspended} onChange={(event) => setSuspendTargetOwner(event.target.checked)} /> Tạm khóa tài khoản chủ truyện</label>
                 {!item.targetOwnerId && <small>Không thể xác định tác giả từ dữ liệu truyện; tài khoản không bị khóa.</small>}
@@ -484,7 +483,7 @@ export function AdminContentReportDetailPage() {
                 {item.targetOwnerId && !item.targetOwnerLockedOut && !item.targetOwnerCanBeSuspended && <small>Tài khoản tạo truyện không thuộc vai Content Manager đủ điều kiện tạm khóa.</small>}
                 {suspendTargetOwner && <label>Thời hạn <select value={suspensionDays} onChange={(event) => setSuspensionDays(Number(event.target.value))}><option value={1}>1 ngày</option><option value={7}>7 ngày</option><option value={30}>30 ngày</option><option value={90}>90 ngày</option></select></label>}
               </div>}
-              <button className="workspace-button" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2, suspendOwner: suspendTargetOwner })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : Number(item.targetType) === 1 ? "Ẩn truyện" : "Giải quyết báo cáo"}</button>
+              <button className="workspace-button" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2, suspendOwner: suspendTargetOwner })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : Number(item.targetType) === 1 ? "Ẩn truyện" : "Xác nhận"}</button>
               <button className="workspace-button workspace-button-quiet" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 3 })}><X size={16} aria-hidden="true" /> Từ chối</button>
             </>}
             {[2, 3].includes(Number(item.status)) && <p className="admin-report-closed-note">Báo cáo đã kết thúc. Hồ sơ được giữ trong lịch sử kiểm duyệt và không còn nằm trong hàng chờ xử lý.</p>}

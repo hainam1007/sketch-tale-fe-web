@@ -250,9 +250,6 @@ export default function AdminOverviewPage() {
             </div>
           )}
 
-          <Link className="admin-overview-section-link" to="/admin/subscription-plans">
-            Quản lý bảng giá và gói dịch vụ <span aria-hidden="true">→</span>
-          </Link>
         </section>
 
         {/* HÀNG ĐỢI KIỂM DUYỆT — THU NHỎ LẠI THEO YÊU CẦU */}
@@ -260,8 +257,6 @@ export default function AdminOverviewPage() {
           <div className="analytics-card-heading">
             <div>
               <p className="workspace-eyebrow">HÀNG ĐỢI KIỂM DUYỆT</p>
-              <h2>Báo cáo cần xử lý</h2>
-              <p>Nội dung đang chờ xét duyệt.</p>
             </div>
             <Flag size={22} aria-hidden="true" />
           </div>

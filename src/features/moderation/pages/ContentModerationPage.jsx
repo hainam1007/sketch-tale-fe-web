@@ -11,7 +11,13 @@ const kinds = {
   restrictedKeywords: { label: "Từ khóa hạn chế", valueLabel: "Từ khóa", placeholder: "Nhập từ hoặc cụm từ cần hạn chế" },
   prohibitedThemes: { label: "Chủ đề cấm", valueLabel: "Tên chủ đề", placeholder: "Nhập tên chủ đề cần đề xuất" },
 };
-const blankForm = { value: "", description: "", severityLevel: "1" };
+const enumOptions = {
+  matchType: { label: "Cách khớp", options: [[0, "Khớp chính xác"], [1, "Có chứa từ khóa"], [2, "Biểu thức chính quy"]] },
+  severityLevel: { label: "Mức độ", options: [[0, "Thấp"], [1, "Trung bình"], [2, "Cao"], [3, "Chặn ngay"]] },
+  action: { label: "Hành động xử lý", options: [[0, "Từ chối nội dung"], [1, "Chuyển kiểm duyệt"], [2, "Che nội dung"]] },
+  status: { label: "Trạng thái", options: [[0, "Bản nháp"], [1, "Chờ duyệt"]] },
+};
+const blankForm = { value: "", description: "", matchType: "", severityLevel: "", action: "", status: "" };
 const activeStatuses = new Set([0, 1, 2]);
 
 function normalizeValue(value) {
@@ -32,13 +38,42 @@ function acceptedUnknown(error) {
   return Boolean(error?.mutationAccepted || error?.code === "NETWORK_ERROR" || Number(error?.status) >= 500);
 }
 
-function payloadFor(kind, form, status) {
+function formFromItem(kind, item) {
+  const status = moderationStatus(item);
+  return {
+    value: valueOf(kind, item) || "",
+    description: item.description || "",
+    matchType: item.matchType == null ? "" : String(item.matchType),
+    severityLevel: item.severityLevel == null ? "" : String(item.severityLevel),
+    action: item.action == null ? "" : String(item.action),
+    status: status == null ? "" : String(status),
+  };
+}
+
+function hasValidSelections(form) {
+  return Object.entries(enumOptions).every(([field, definition]) =>
+    form[field] !== "" && definition.options.some(([value]) => Number(form[field]) === value),
+  );
+}
+
+function enumLabel(kind, field) {
+  if (kind === "restrictedKeywords" && field === "action") return "Hành động";
+  return enumOptions[field].label;
+}
+
+function enumOptionLabel(kind, field, value, label) {
+  if (kind === "restrictedKeywords" && field === "matchType" && value === 1) return "Có chứa";
+  if (kind === "restrictedKeywords" && field === "action" && value === 0) return "Từ chối";
+  return label;
+}
+
+function payloadFor(kind, form, status = Number(form.status)) {
   return {
     ...(kind === "restrictedKeywords" ? { keyword: form.value.trim() } : { name: form.value.trim() }),
     description: form.description.trim() || null,
-    matchType: 1,
+    matchType: Number(form.matchType),
     severityLevel: Number(form.severityLevel),
-    action: 0,
+    action: Number(form.action),
     status,
   };
 }
@@ -130,23 +165,25 @@ export default function ContentModerationPage() {
   function openEditor(item = null) {
     setNotice("");
     setFormError("");
-    setForm(item ? {
-      value: valueOf(kind, item) || "",
-      description: item.description || "",
-      severityLevel: String(item.severityLevel ?? 1),
-    } : blankForm);
+    setForm(item ? formFromItem(kind, item) : blankForm);
     setEditor(item || { id: null });
     saveMutation.reset();
   }
 
-  function submit(status) {
+  function updateForm(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    if (formError) setFormError("");
+  }
+
+  function submit(event) {
+    event.preventDefault();
     if (!editor || saveMutation.isPending || unresolved) return;
     if (!form.value.trim()) {
       setFormError(`Nhập ${kinds[kind].valueLabel.toLocaleLowerCase("vi")} trước khi tiếp tục.`);
       return;
     }
-    if (!Number.isInteger(Number(form.severityLevel)) || Number(form.severityLevel) < 0 || Number(form.severityLevel) > 3) {
-      setFormError("Chọn mức độ hợp lệ.");
+    if (!hasValidSelections(form)) {
+      setFormError("Chọn đầy đủ cách khớp, mức độ, hành động và trạng thái.");
       return;
     }
     if (duplicate) {
@@ -155,15 +192,15 @@ export default function ContentModerationPage() {
     }
     setFormError("");
     setNotice("");
-    saveMutation.mutate({ id: editor.id || null, payload: payloadFor(kind, form, status) });
+    saveMutation.mutate({ id: editor.id || null, payload: payloadFor(kind, form) });
   }
 
   function sendDraft(item) {
-    const itemForm = {
-      value: valueOf(kind, item) || "",
-      description: item.description || "",
-      severityLevel: String(item.severityLevel ?? 1),
-    };
+    const itemForm = formFromItem(kind, item);
+    if (!hasValidSelections(itemForm)) {
+      setNotice("Chưa gửi: bản nháp còn thiếu thông tin quy tắc. Hãy sửa bản nháp và chọn đầy đủ các trường trước.");
+      return;
+    }
     const duplicateItem = allItems.find((candidate) => candidate.id !== item.id
       && activeStatuses.has(moderationStatus(candidate))
       && normalizeValue(valueOf(kind, candidate)) === normalizeValue(itemForm.value));
@@ -183,14 +220,14 @@ export default function ContentModerationPage() {
     }
   }
 
-  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><p className="workspace-eyebrow">CONTENT MANAGER / KIỂM DUYỆT</p><h1>Kiểm duyệt</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend hiện chưa xác nhận owner scope và áp dụng keyword theo trạng thái Active. Bật API chỉ sau khi các điều kiện này được kiểm tra trên môi trường thử nghiệm.</p></section></main>;
+  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><p className="workspace-eyebrow">CONTENT MANAGER / NỘI DUNG CẤM</p><h1>Nội dung cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend hiện chưa xác nhận owner scope và áp dụng keyword theo trạng thái Active. Bật API chỉ sau khi các điều kiện này được kiểm tra trên môi trường thử nghiệm.</p></section></main>;
   if (query.isLoading) return <LoadingState label="Đang tải đề xuất kiểm duyệt" />;
   if (query.isError && !query.data) return <ErrorState title="Không thể tải đề xuất kiểm duyệt" message={query.error.message} onRetry={() => query.refetch()} />;
 
   return (
     <main className="workspace-dashboard wf05-page">
       <header className="workspace-page-heading">
-        <div><p className="workspace-eyebrow">CONTENT MANAGER / KIỂM DUYỆT</p><h1>Kiểm duyệt</h1></div>
+        <div><p className="workspace-eyebrow">CONTENT MANAGER / NỘI DUNG CẤM</p><h1>Nội dung cấm</h1></div>
         <Prohibit size={42} className="admin-heading-icon" aria-hidden="true" />
       </header>
 
@@ -215,12 +252,53 @@ export default function ContentModerationPage() {
       {saveMutation.isError && <p className="admin-mutation-error" role="alert"><WarningCircle size={17} aria-hidden="true" /> {saveMutation.error.message}</p>}
       {unresolved && <div className="wf05-reconcile" role="alert"><strong>Chưa xác định được kết quả gửi</strong><p>Không gửi lại thao tác này. Tải lại danh sách để đối chiếu với dữ liệu máy chủ trước khi tiếp tục.</p><button className="workspace-button workspace-button-quiet" type="button" onClick={reconcile} disabled={query.isFetching}><ArrowClockwise size={16} aria-hidden="true" /> Đối chiếu bằng GET</button></div>}
 
-      {editor && <div className="admin-overlay" role="presentation"><section className="admin-editor-panel" role="dialog" aria-modal="true" aria-labelledby="wf05-editor-title"><div className="admin-dialog-heading"><div><p className="workspace-eyebrow">{kinds[kind].label.toLocaleUpperCase("vi")}</p><h2 id="wf05-editor-title">{editor.id ? "Sửa bản nháp" : "Tạo đề xuất"}</h2></div><button className="icon-button" type="button" aria-label="Đóng biểu mẫu" onClick={() => setEditor(null)} disabled={saveMutation.isPending || unresolved}><X size={18} aria-hidden="true" /></button></div>
-        <p className="wf05-muted">Chỉ bản nháp do bạn tạo mới được chỉnh sửa. Gửi duyệt sẽ khóa nội dung cho tới khi Admin xử lý.</p>
-        <div className="admin-editor-fields"><label className="admin-catalog-field"><span>{kinds[kind].valueLabel} <b>*</b></span><input autoFocus maxLength={200} value={form.value} onChange={(event) => setForm((current) => ({ ...current, value: event.target.value }))} placeholder={kinds[kind].placeholder} disabled={saveMutation.isPending || unresolved} /></label><label className="admin-catalog-field"><span>Mô tả</span><textarea maxLength={1000} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} disabled={saveMutation.isPending || unresolved} /></label><label className="admin-catalog-field"><span>Mức độ</span><select value={form.severityLevel} onChange={(event) => setForm((current) => ({ ...current, severityLevel: event.target.value }))} disabled={saveMutation.isPending || unresolved}><option value="0">Thấp</option><option value="1">Trung bình</option><option value="2">Cao</option><option value="3">Chặn ngay</option></select></label><p className="wf05-fixed-rule">Cách khớp: Có chứa · Hành động: Từ chối</p></div>
-        {duplicate && <p className="admin-field-error" role="alert">Nội dung này đã tồn tại trong danh sách. Kiểm tra mục “{valueOf(kind, duplicate)}” trước khi tạo.</p>}{formError && <p className="admin-field-error" role="alert">{formError}</p>}{saveMutation.isError && <p className="admin-mutation-error" role="alert">{saveMutation.error.message}</p>}
-        <div className="admin-dialog-actions"><button className="workspace-button workspace-button-quiet" type="button" onClick={() => setEditor(null)} disabled={saveMutation.isPending || unresolved}>Đóng</button><button className="workspace-button workspace-button-quiet" type="button" onClick={() => submit(0)} disabled={saveMutation.isPending || unresolved || Boolean(duplicate)}>{saveMutation.isPending ? "Đang lưu…" : "Lưu nháp"}</button><button className="workspace-button" type="button" onClick={() => submit(1)} disabled={saveMutation.isPending || unresolved || Boolean(duplicate)}><Check size={16} aria-hidden="true" /> {saveMutation.isPending ? "Đang gửi…" : "Gửi duyệt"}</button></div>
-      </section></div>}
+      {editor && (
+        <div className="admin-overlay" role="presentation">
+          <section className="admin-editor-panel" role="dialog" aria-modal="true" aria-labelledby="wf05-editor-title">
+            <div className="admin-dialog-heading">
+              <div>
+                <p className="workspace-eyebrow">{kinds[kind].label.toLocaleUpperCase("vi")}</p>
+                <h2 id="wf05-editor-title">{editor.id ? "Sửa bản nháp" : "Tạo đề xuất"}</h2>
+              </div>
+              <button className="icon-button" type="button" aria-label="Đóng biểu mẫu" onClick={() => setEditor(null)} disabled={saveMutation.isPending || unresolved}>
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <p className="wf05-muted">Chỉ bản nháp do bạn tạo mới được chỉnh sửa. Gửi duyệt sẽ khóa nội dung cho tới khi Admin xử lý.</p>
+            <form onSubmit={submit}>
+              <div className="admin-editor-fields">
+                <label className="admin-catalog-field">
+                  <span>{kinds[kind].valueLabel} <b>*</b></span>
+                  <input autoFocus required maxLength={200} value={form.value} onChange={(event) => updateForm("value", event.target.value)} placeholder={kinds[kind].placeholder} disabled={saveMutation.isPending || unresolved} />
+                </label>
+                <label className="admin-catalog-field">
+                  <span>Mô tả</span>
+                  <textarea maxLength={1000} value={form.description} onChange={(event) => updateForm("description", event.target.value)} disabled={saveMutation.isPending || unresolved} />
+                </label>
+                {Object.entries(enumOptions).map(([field, definition]) => (
+                  <label className="admin-catalog-field" key={field}>
+                    <span>{enumLabel(kind, field)} <b>*</b></span>
+                    <select required value={form[field]} onChange={(event) => updateForm(field, event.target.value)} disabled={saveMutation.isPending || unresolved}>
+                      <option value="">Chọn giá trị</option>
+                      {definition.options.map(([value, label]) => <option value={value} key={value}>{enumOptionLabel(kind, field, value, label)}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              {duplicate && <p className="admin-field-error" role="alert">Nội dung này đã tồn tại trong danh sách. Kiểm tra mục “{valueOf(kind, duplicate)}” trước khi tạo.</p>}
+              {formError && <p className="admin-field-error" role="alert">{formError}</p>}
+              {saveMutation.isError && <p className="admin-mutation-error" role="alert">{saveMutation.error.message}</p>}
+              <div className="admin-dialog-actions">
+                <button className="workspace-button workspace-button-quiet" type="button" onClick={() => setEditor(null)} disabled={saveMutation.isPending || unresolved}>Đóng</button>
+                <button className="workspace-button" type="submit" disabled={saveMutation.isPending || unresolved || Boolean(duplicate)}>
+                  {form.status === "1" && <Check size={16} aria-hidden="true" />}
+                  {saveMutation.isPending ? "Đang lưu…" : form.status === "0" ? "Lưu nháp" : form.status === "1" ? "Gửi duyệt" : "Lưu đề xuất"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
