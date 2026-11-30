@@ -9,8 +9,8 @@ import { moderationOwnerId, moderationRuleService, moderationRuleStatuses, moder
 import "../admin.css";
 
 const ruleKinds = [
-  { kind: "restrictedKeywords", label: "Từ khóa", field: "keyword", path: "/admin/restrictions" },
-  { kind: "prohibitedThemes", label: "Chủ đề cấm", field: "name", path: "/admin/prohibited-themes" },
+  { kind: "restrictedKeywords", label: "Từ cấm", emptyDescription: "Các từ cấm Content Manager gửi duyệt sẽ xuất hiện tại đây.", field: "keyword", path: "/admin/restrictions" },
+  { kind: "prohibitedThemes", label: "Chủ đề cấm", emptyDescription: "Các chủ đề cấm Content Manager gửi duyệt sẽ xuất hiện tại đây.", field: "name", path: "/admin/prohibited-themes" },
 ];
 
 function createdAt(item) {
@@ -43,7 +43,6 @@ function isUnknownOutcome(error) {
 export default function AdminModerationQueuePage() {
   const { user } = useAuth();
   const client = useQueryClient();
-  const [kindFilter, setKindFilter] = useState("all");
   const [lockedId, setLockedId] = useState(null);
   const [notice, setNotice] = useState("");
   const queryFor = (kind) => ["wf05-moderation-rules", user.id, kind];
@@ -73,42 +72,62 @@ export default function AdminModerationQueuePage() {
     },
   });
 
-  const proposals = ruleKinds.flatMap(({ kind, label, field, path }, index) => (queries[index].data || [])
-    .filter((item) => moderationStatus(item) === 1)
-    .map((item) => ({ kind, label, field, path, item })));
-  const filtered = kindFilter === "all" ? proposals : proposals.filter((entry) => entry.kind === kindFilter);
   const isLoading = queries.some((query) => query.isLoading);
   const errors = queries.filter((query) => query.isError).map((query) => query.error.message);
-  const unknownOwners = filtered.filter(({ item }) => !moderationOwnerId(item)).length;
-
   async function reconcile() {
     const results = await Promise.all(queries.map((query) => query.refetch()));
     if (results.every((result) => result.isSuccess)) {
       setLockedId(null);
-      setNotice("Đã đối chiếu lại hàng chờ từ máy chủ.");
+      setNotice("Đã đối chiếu lại danh sách đề xuất cấm từ máy chủ.");
     }
   }
 
-  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / KIỂM DUYỆT</p><h1>Hàng chờ đề xuất</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend chưa xác nhận authorization, owner scope và bộ lọc Active cho keyword consumer. Hàng chờ sẽ mở sau khi các điều kiện này được xác minh trên môi trường thử nghiệm.</p><div className="wf05-rule-actions"><Link className="workspace-button workspace-button-quiet" to="/admin/restrictions">Danh mục từ khóa</Link><Link className="workspace-button workspace-button-quiet" to="/admin/prohibited-themes">Danh mục chủ đề cấm</Link></div></section></main>;
-  if (isLoading) return <LoadingState label="Đang tải hàng chờ duyệt" />;
-  if (errors.length && queries.every((query) => query.isError)) return <ErrorState title="Không thể tải hàng chờ duyệt" message={errors.join(" · ")} onRetry={() => Promise.all(queries.map((query) => query.refetch()))} />;
+  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend chưa xác nhận authorization, owner scope và bộ lọc Active cho keyword consumer. Đề xuất cấm sẽ mở sau khi các điều kiện này được xác minh trên môi trường thử nghiệm.</p><div className="wf05-rule-actions"><Link className="workspace-button workspace-button-quiet" to="/admin/restrictions">Danh mục từ khóa</Link><Link className="workspace-button workspace-button-quiet" to="/admin/prohibited-themes">Danh mục chủ đề cấm</Link></div></section></main>;
+  if (isLoading) return <LoadingState label="Đang tải đề xuất cấm" />;
+  if (errors.length && queries.every((query) => query.isError)) return <ErrorState title="Không thể tải đề xuất cấm" message={errors.join(" · ")} onRetry={() => Promise.all(queries.map((query) => query.refetch()))} />;
 
   return (
     <main className="workspace-dashboard wf05-page">
-      <header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / KIỂM DUYỆT</p><h1>Hàng chờ đề xuất</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>
-      <nav className="wf05-tabs" aria-label="Lọc loại đề xuất">
-        <button type="button" aria-pressed={kindFilter === "all"} onClick={() => setKindFilter("all")}>Tất cả <span>{proposals.length}</span></button>
-        {ruleKinds.map(({ kind, label }) => <button key={kind} type="button" aria-pressed={kindFilter === kind} onClick={() => setKindFilter(kind)}>{label} <span>{proposals.filter((entry) => entry.kind === kind).length}</span></button>)}
-      </nav>
+      <header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>
       {errors.length > 0 && <div className="wf05-reconcile" role="alert"><strong>Một số danh mục chưa tải được</strong><p>{errors.join(" · ")}</p><button className="workspace-button workspace-button-quiet" type="button" onClick={() => Promise.all(queries.map((query) => query.refetch()))}>Thử tải lại</button></div>}
-      <section className="wf05-list-panel" aria-label="Đề xuất chờ duyệt">
-        <div className="wf05-section-heading"><div><p className="workspace-eyebrow">TRẠNG THÁI PENDING</p><h2>{filtered.length} đề xuất chờ xử lý</h2></div><button className="workspace-button workspace-button-quiet" type="button" onClick={reconcile} disabled={queries.some((query) => query.isFetching)}><ArrowClockwise size={16} aria-hidden="true" /> Làm mới</button></div>
-        {unknownOwners > 0 && <p className="wf05-owner-note">Một số bản ghi không có mã người tạo hợp lệ. Có thể xử lý nội dung, nhưng máy chủ cần được xác minh để đảm bảo đúng quyền và lưu lịch sử người duyệt.</p>}
-        {filtered.length ? <div className="wf05-rule-list">{filtered.map(({ kind, label, field, path, item }) => <article className="wf05-rule-row" key={`${kind}:${item.id}`}>
-          <div className="wf05-rule-copy"><div className="wf05-rule-meta"><StatusBadge value="pending" label="Chờ duyệt" tone="gold" /><span>{label} · {createdAt(item)}</span></div><h3>{item[field] || "Chưa có nội dung"}</h3><p>{item.description || "Không có mô tả."}</p><small>Cách khớp: {Number(item.matchType) === 1 ? "Có chứa" : Number(item.matchType) === 0 ? "Khớp chính xác" : Number(item.matchType) === 2 ? "Biểu thức chính quy" : "Chưa xác định"} · Mức độ: {item.severityLevel ?? "—"} · Hành động: {Number(item.action) === 0 ? "Từ chối" : Number(item.action) === 1 ? "Chuyển kiểm duyệt" : Number(item.action) === 2 ? "Che nội dung" : "Chưa xác định"}</small></div>
-          <div className="wf05-rule-actions"><Link className="workspace-button workspace-button-quiet" to={path}>Mở danh mục</Link><button className="workspace-button workspace-button-quiet" type="button" disabled={decision.isPending || lockedId === item.id} onClick={() => { setNotice(""); decision.mutate({ kind, id: item.id, targetStatus: 0 }); }}><X size={16} aria-hidden="true" /> Trả về nháp</button><button className="workspace-button" type="button" disabled={decision.isPending || lockedId === item.id} onClick={() => { setNotice(""); decision.mutate({ kind, id: item.id, targetStatus: 2 }); }}><Check size={16} aria-hidden="true" /> Duyệt</button></div>
-        </article>)}</div> : <div className="wf05-empty"><Clock size={25} aria-hidden="true" /><h3>Hàng chờ đang trống</h3><p>Đề xuất mới của Content Manager sẽ xuất hiện tại đây.</p></div>}
-      </section>
+      {ruleKinds.map(({ kind, label, emptyDescription, field, path }, index) => {
+        const kindQuery = queries[index];
+        const pending = (kindQuery.data || []).filter((item) => moderationStatus(item) === 1);
+        const hasUnknownOwner = pending.some((item) => !moderationOwnerId(item));
+        return (
+          <section className="wf05-list-panel" aria-label={`Đề xuất ${label.toLocaleLowerCase("vi")} chờ duyệt`} key={kind}>
+            <div className="wf05-section-heading">
+              <div>
+                <p className="workspace-eyebrow">ĐỀ XUẤT {label.toLocaleUpperCase("vi")}</p>
+                <h2>{pending.length} đề xuất chờ xử lý</h2>
+              </div>
+              <button className="workspace-button workspace-button-quiet" type="button" onClick={() => kindQuery.refetch()} disabled={kindQuery.isFetching}>
+                <ArrowClockwise size={16} aria-hidden="true" /> Làm mới
+              </button>
+            </div>
+            {hasUnknownOwner && <p className="wf05-owner-note">Một số bản ghi không có mã người tạo hợp lệ. Có thể xử lý nội dung, nhưng máy chủ cần được xác minh để đảm bảo đúng quyền và lưu lịch sử người duyệt.</p>}
+            {kindQuery.isError ? (
+              <p className="admin-mutation-error" role="alert">Không thể tải đề xuất {label.toLocaleLowerCase("vi")}.</p>
+            ) : pending.length ? (
+              <div className="wf05-rule-list">{pending.map((item) => <article className="wf05-rule-row" key={`${kind}:${item.id}`}>
+                <div className="wf05-rule-copy">
+                  <div className="wf05-rule-meta"><StatusBadge value="pending" label="Chờ duyệt" tone="gold" /><span>{createdAt(item)}</span></div>
+                  <h3>{item[field] || "Chưa có nội dung"}</h3>
+                  <p>{item.description || "Không có mô tả."}</p>
+                  <small>Cách khớp: {Number(item.matchType) === 1 ? "Có chứa" : Number(item.matchType) === 0 ? "Khớp chính xác" : Number(item.matchType) === 2 ? "Biểu thức chính quy" : "Chưa xác định"} · Mức độ: {item.severityLevel ?? "—"} · Hành động: {Number(item.action) === 0 ? "Từ chối" : Number(item.action) === 1 ? "Chuyển kiểm duyệt" : Number(item.action) === 2 ? "Che nội dung" : "Chưa xác định"}</small>
+                </div>
+                <div className="wf05-rule-actions">
+                  <Link className="workspace-button workspace-button-quiet" to={path}>Mở danh mục</Link>
+                  <button className="workspace-button workspace-button-quiet" type="button" disabled={decision.isPending || lockedId === item.id} onClick={() => { setNotice(""); decision.mutate({ kind, id: item.id, targetStatus: 0 }); }}><X size={16} aria-hidden="true" /> Trả về nháp</button>
+                  <button className="workspace-button" type="button" disabled={decision.isPending || lockedId === item.id} onClick={() => { setNotice(""); decision.mutate({ kind, id: item.id, targetStatus: 2 }); }}><Check size={16} aria-hidden="true" /> Duyệt</button>
+                </div>
+              </article>)}</div>
+            ) : (
+              <div className="wf05-empty"><Clock size={25} aria-hidden="true" /><h3>Chưa có đề xuất</h3><p>{emptyDescription}</p></div>
+            )}
+          </section>
+        );
+      })}
       {notice && <p className="workspace-inline-success" role="status">{notice}</p>}
       {decision.isError && <p className="admin-mutation-error" role="alert"><WarningCircle size={17} aria-hidden="true" /> {decision.error.message}</p>}
       {lockedId && <div className="wf05-reconcile" role="alert"><strong>Kết quả quyết định chưa rõ</strong><p>Không gửi lại quyết định này cho tới khi trạng thái được đối chiếu với máy chủ.</p><button className="workspace-button workspace-button-quiet" type="button" onClick={reconcile}><ArrowClockwise size={16} aria-hidden="true" /> Đối chiếu bằng GET</button></div>}

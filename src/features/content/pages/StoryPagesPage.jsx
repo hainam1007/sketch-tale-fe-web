@@ -20,7 +20,8 @@ import { queryKeys } from "../../../lib/api/queryKeys";
 import { ANIMATION_PRESETS } from "../utils/storyAnimationPresets";
 import { animationDuration, clipsConflict, createId, evaluateSlotAnimation, pageAnimationClips } from "../utils/storyAnimation";
 import { compactAudioFilename, normalizeStoryAudioTracks, stopStoryAudio, syncStoryAudio } from "../utils/storyAudio";
-import { parseStoryComposition, serializeCompositionString } from "../services/storyComposition";
+import { parseSrtSubtitles, readSrtFile } from "../utils/parseSrt";
+import { parseStoryComposition, serializeCompositionString, STORY_COMPOSITION_MAX_SUBTITLES } from "../services/storyComposition";
 import { readEditorRecovery, writeEditorRecovery } from "../services/editorRecovery";
 
 const emptyPage = { text: "", backgroundAssetId: "", backgroundUrl: "", backgroundMode: "none", backgroundOffsetX: 0, backgroundOffsetY: 0, backgroundScale: 1, narration: "", subtitles: null, imageObjects: [], audioTracks: [], sequence: [], animationClips: [] };
@@ -277,6 +278,8 @@ export default function StoryPagesPage() {
   const playheadRef = useRef(0);
   const [isDrawingPath, setIsDrawingPath] = useState(false);
   const [audioDurations, setAudioDurations] = useState({});
+  const [subtitleImportMessage, setSubtitleImportMessage] = useState(null);
+  const subtitleFileInputRef = useRef(null);
   const audioPlayersRef = useRef(new Map());
   const playStartRef = useRef(0);
   const playheadStartRef = useRef(0);
@@ -439,6 +442,9 @@ export default function StoryPagesPage() {
     emptyPageActionRef.current?.focus();
   }, [story.pages.length]);
   const selectedPageKey = selectedPage?.id;
+  const selectedPageKeyRef = useRef(selectedPageKey);
+  selectedPageKeyRef.current = selectedPageKey;
+  useEffect(() => { setSubtitleImportMessage(null); }, [selectedPageKey]);
   const selectedPageDraft = selectedPage ? pageDrafts[selectedPage.id] : undefined;
   const pageDraft = useMemo(() => selectedPageDraft || pageValues(selectedPage), [selectedPage, selectedPageDraft]);
   const selectedImage = (pageDraft.imageObjects || []).find((item) => item.id === selectedSlotId);
@@ -573,6 +579,41 @@ export default function StoryPagesPage() {
     if (!selectedPage) return;
     const pageId = selectedPage.id;
     commitDraftChange((current) => ({ ...current, pageDrafts: { ...current.pageDrafts, [pageId]: { ...pageValues(selectedPage), ...current.pageDrafts[pageId], [name]: value } } }), { key: `page:${pageId}:${name}` });
+  }
+
+  async function importSubtitleFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !selectedPage) return;
+    if (!file.name.toLowerCase().endsWith(".srt")) {
+      setSubtitleImportMessage({ type: "error", text: "Hãy chọn file có đuôi .srt." });
+      return;
+    }
+    if (file.size > 1024 * 1024) {
+      setSubtitleImportMessage({ type: "error", text: "File SRT vượt quá giới hạn 1 MB." });
+      return;
+    }
+
+    const pageId = selectedPage.id;
+    try {
+      const parsedCues = parseSrtSubtitles(await readSrtFile(file));
+      if (parsedCues.length > STORY_COMPOSITION_MAX_SUBTITLES) throw new Error(`Mỗi trang hỗ trợ tối đa ${STORY_COMPOSITION_MAX_SUBTITLES} dòng phụ đề.`);
+      if (selectedPageKeyRef.current !== pageId) {
+        setSubtitleImportMessage({ type: "error", text: "Trang đã thay đổi trong lúc đọc file. Hãy chọn lại trang rồi nhập SRT." });
+        return;
+      }
+      if ((pageDraft.subtitles || []).length && !window.confirm("Thay toàn bộ phụ đề hiện tại của trang này bằng nội dung trong file SRT?")) return;
+
+      const cues = parsedCues.map((cue) => ({ id: uid("subtitle"), ...cue }));
+      const composition = serializeCompositionString({ ...pageDraft, subtitles: cues }, assets, pageDraft.compositionData || parseStoryComposition(selectedPage.compositionJson).value);
+      if (!composition.ok) throw new Error(composition.issues[0]?.message || "Không thể nhập phụ đề vào bố cục trang hiện tại.");
+      updatePageField("subtitles", cues);
+      setSelectedMedia({ field: "subtitles", id: cues[0].id });
+      updatePlayhead(cues[0].startMs);
+      setSubtitleImportMessage({ type: "success", text: `Đã nhập ${cues.length} dòng phụ đề từ ${file.name}. Hãy lưu trang để đồng bộ lên máy chủ.` });
+    } catch (error) {
+      setSubtitleImportMessage({ type: "error", text: error?.message || "Không thể đọc file SRT." });
+    }
   }
 
   function updateBackgroundTransform(patch) {
@@ -1255,7 +1296,10 @@ export default function StoryPagesPage() {
         {activeTool === "images" && selectedPage && (selectedImage || selectedSlotRecord) && <div className="story-image-object-fields"><div className="story-studio-panel-heading story-inspector-section-heading"><h3>{selectedImage?.name || selectedSlotRecord?.role.name}</h3></div>{selectedImage ? <SlotFields values={selectedImage} assets={assets} onChange={(name, value) => changeCanvasTransform(selectedImage.id, { [name]: value })} /> : <SlotFields key={selectedSlotRecord.slot.id} values={slotDraft} assets={assets} onChange={updateSlotField} />}</div>}
         {activeTool === "audio" && selectedPage && <AudioSequence values={pageDraft.audioTracks || []} assets={assets} audioDurations={audioDurations} onDuration={(id, length) => setAudioDurations((previous) => previous[id] === length ? previous : { ...previous, [id]: length })} onChange={(value) => updatePageField("audioTracks", value)} onUpload={uploadAudio} isUploading={uploadAudioMutation.isPending} uploadError={uploadAudioMutation.error?.message} />}
         {activeTool === "subtitles" && selectedPage && <section className="story-subtitle-editor" aria-label="Chỉnh sửa phụ đề">
-          <div className="story-subtitle-actions"><button type="button" className="workspace-button" onClick={() => { const cue = { id: uid("subtitle"), text: "", startMs: Math.round(playheadMs), durationMs: 2000 }; updatePageField("subtitles", [...(pageDraft.subtitles || []), cue]); setSelectedMedia({ field: "subtitles", id: cue.id }); }}> <Plus size={16} /> Thêm phụ đề</button></div>
+          <input ref={subtitleFileInputRef} className="story-srt-input" type="file" accept=".srt,application/x-subrip,text/plain" aria-label="Chọn file phụ đề SRT" onChange={importSubtitleFile} />
+          <div className="story-subtitle-actions"><button type="button" className="workspace-button" onClick={() => { const cue = { id: uid("subtitle"), text: "", startMs: Math.round(playheadMs), durationMs: 2000 }; updatePageField("subtitles", [...(pageDraft.subtitles || []), cue]); setSelectedMedia({ field: "subtitles", id: cue.id }); }}> <Plus size={16} /> Thêm phụ đề</button><button type="button" className="workspace-button workspace-button-quiet" disabled={mutation.isPending || mutationOutcomeBlocked} onClick={() => subtitleFileInputRef.current?.click()}><UploadSimple size={16} aria-hidden="true" /> Nhập SRT</button></div>
+          <small>Nhập nội dung và thời gian từ file .srt. Kiểu chữ/định vị riêng chưa được áp dụng; thao tác sẽ hỏi trước khi thay phụ đề hiện tại.</small>
+          {subtitleImportMessage && <p className={`story-subtitle-import-status${subtitleImportMessage.type === "error" ? " is-error" : ""}`} role={subtitleImportMessage.type === "error" ? "alert" : "status"}>{subtitleImportMessage.text}</p>}
           <label className="story-source-text">Nội dung truyện<textarea aria-label="Nội dung truyện" rows="5" value={pageDraft.text || ""} onChange={(event) => updatePageField("text", event.target.value)} /></label>
 
           {!pageDraft.subtitles?.length && <button type="button" className="workspace-button" disabled={!pageDraft.text?.trim()} onClick={() => updatePageField("subtitles", [{ id: uid("subtitle"), text: pageDraft.text || "", startMs: 0, durationMs: pageDurationMs }])}>Đặt thời gian cho phụ đề</button>}

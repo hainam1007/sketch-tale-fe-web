@@ -89,10 +89,10 @@ function titleForPath(pathname) {
   if (pathname.includes("/parent/children")) return "Hồ sơ bé";
   if (pathname.startsWith("/parent")) return "Parent Portal";
   if (pathname === "/content") return "Tổng quan Content Manager";
-  if (pathname === "/content/moderation") return "Kiểm duyệt";
+  if (pathname === "/content/moderation") return "Nội dung cấm";
   if (pathname.startsWith("/content")) return "Content Manager";
   if (pathname === "/admin") return "Tổng quan Admin";
-  if (pathname === "/admin/moderation") return "Hàng chờ đề xuất";
+  if (pathname === "/admin/moderation") return "Đề xuất cấm";
   if (pathname === "/admin/subscription-plans") return "Gói sử dụng";
   if (pathname === "/admin/credit-costs") return "Chi phí credit";
   if (pathname === "/admin/education-themes") return "Chủ đề giáo dục";
