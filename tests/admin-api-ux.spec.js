@@ -372,3 +372,101 @@ test("education themes use Vietnamese and English DTO fields and compact filters
   await expect.poll(() => payload).toMatchObject({ nameVi: "Gia đình và bạn bè", nameEn: "Family", status: 2 });
   expect(payload).not.toHaveProperty("name");
 });
+
+// Dashboard fixtures are isolated HTTP responses for UI verification only.
+// Production dashboard always uses forceReal GET requests.
+test.describe("dashboard analytics", () => {
+  function dashboardData() {
+    const metric = { currentPeriod: 120, previousPeriod: 0, totalAllTime: 450 };
+    return {
+      overview: { revenue: metric, parentsCount: metric, readingSessionsCount: metric, creditsUsed: metric },
+      revenue: { totalRevenue: 120000, totalSuccessfulTransactions: 9, totalPayingParents: 4, revenueByTime: [{ period: "2026-12-01", revenue: 120000 }, { period: "2026-12-02", revenue: 0 }], revenueByPlan: [{ planName: "Gói kiểm thử", totalRevenue: 120000, transactionsCount: 9 }] },
+      users: { totalUsers: 17, totalParents: 10, totalChildren: 7, activeUsersInPeriod: 5, activityByTime: [{ period: "2026-12-01", newParentsCount: 2, newChildrenCount: 1, activeUsersCount: 5, activeChildrenCount: 3 }] },
+      subscriptions: { totalActivePaidSubscriptions: 3, newPurchasesInPeriod: 2, renewalsInPeriod: 1, planBreakdown: [{ planName: "Gói kiểm thử", price: 40000, currentActiveParentsCount: 3, newPurchasesCount: 2, renewalsCount: 1 }, { planName: "Miễn phí", price: 0, currentActiveParentsCount: 7 }] },
+      stories: { totalStoryTemplates: 2, publishedStoryTemplates: 1, draftOrPendingStoryTemplates: 1, inactiveStoryTemplates: 0, totalPersonalizedStories: 3, storiesByTheme: [{ themeNameVi: "Chủ đề kiểm thử", totalTemplatesCount: 2, publishedTemplatesCount: 1 }], mostReadStories: [{ title: "Truyện kiểm thử", totalReadingSessions: 5, completedReadingSessions: 2 }] },
+      reading: { totalReadingSessions: 5, totalReadDurationMinutes: 12, completionRatePercentage: 40, totalQuizAnswers: 0, quizAccuracyPercentage: 0, readingByTime: [{ period: "2026-12-01", totalSessions: 5, completedSessions: 2, completionRatePercentage: 40, totalQuizAnswers: 0, quizAccuracyPercentage: 0 }] },
+      "ai-credits": { totalCreditsUsed: 18, totalCreditsGranted: 30, totalCreditsRefunded: 0, totalAiTokensUsed: 0, totalAiCostAmount: 18, successfulAiCharacterGenerations: 3, failedAiCharacterGenerations: 1, aiCreditsByTime: [{ period: "2026-12-01", creditsUsed: 18, successfulAiGenerations: 3 }], creditsByFeature: [{ featureNameVi: "Tạo nhân vật", totalCreditsUsed: 18 }] },
+      moderation: { pendingReportsCount: 2, processingReportsCount: 1, totalPendingCharactersApprovalCount: 4, pendingRestrictedKeywordsCount: 5, pendingProhibitedThemesCount: 2, reportsByStatus: [{ status: "Pending", count: 2 }], reportsByTargetType: [{ targetType: "Story", count: 3 }] },
+    };
+  }
+  test("dashboard analytics preserves contracts, date scopes and responsive charts", async ({ page }) => {
+    const data = dashboardData();
+    const requests = [];
+    const writes = [];
+    page.on("request", (request) => { if (request.url().includes("/api/") && request.method() !== "GET") writes.push(request.method()); });
+    await page.route("**/api/admin/dashboard/**", (route) => {
+      const url = new URL(route.request().url()); requests.push(url);
+      return route.fulfill({ json: data[url.pathname.split("/").pop()] });
+    });
+    await page.goto("/admin");
+    const business = page.getByRole("region", { name: "Kinh doanh", exact: true });
+    await expect(business.getByText("120.000 VND", { exact: true }).first()).toBeVisible();
+    const active = page.getByRole("article", { name: "Thuê bao trả phí đang hoạt động theo gói", exact: true });
+    await expect(active.getByText("3 người", { exact: true })).toBeVisible();
+    await expect(active.getByText("Miễn phí", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Chưa đủ cơ sở so sánh kỳ trước", { exact: false }).first()).toBeVisible();
+    const quiz = page.getByRole("region", { name: "Hoạt động đọc và quiz", exact: true }).locator(".ao-metric").filter({ hasText: "Độ chính xác quiz" });
+    await expect(quiz.locator("strong")).toHaveText("—");
+    await page.getByRole("button", { name: "7 ngày", exact: true }).click();
+    await expect.poll(() => requests.filter((url) => url.searchParams.get("fromDate") && url.searchParams.get("groupBy") === "day").length).toBeGreaterThanOrEqual(8);
+    const latest = requests.filter((url) => url.pathname.endsWith("/revenue")).at(-1).searchParams;
+    const days = (Date.parse(latest.get("toDate")) - Date.parse(latest.get("fromDate"))) / 86400000;
+    expect(days).toBe(6);
+    await page.getByRole("button", { name: "6 tháng", exact: true }).click();
+    await expect.poll(() => requests.filter((url) => url.searchParams.get("groupBy") === "month").length).toBe(4);
+    await page.getByRole("button", { name: "Tùy chỉnh", exact: true }).click();
+    await page.getByLabel("Từ ngày", { exact: true }).fill("2026-10-01");
+    await page.getByLabel("Đến ngày", { exact: true }).fill("2026-10-14");
+    await page.getByLabel("Gom nhóm").selectOption("day");
+    await page.getByRole("button", { name: "Áp dụng", exact: true }).click();
+    await expect.poll(() => requests.filter((url) => url.searchParams.get("fromDate") === "2026-10-01").length).toBe(6);
+    for (const url of requests.filter((item) => item.searchParams.get("fromDate") === "2026-10-01")) expect(url.searchParams.get("toDate")).toBe("2026-10-14");
+    for (const url of requests.filter((item) => /\/(stories|moderation)$/.test(item.pathname))) expect(url.searchParams.has("fromDate")).toBe(false);
+    const revenueChart = page.getByRole("article", { name: "Doanh thu theo thời gian", exact: true });
+    await revenueChart.locator("svg g[tabindex]").first().focus();
+    await expect(revenueChart.locator(".ao-tooltip")).toContainText("120.000 VND");
+    await revenueChart.getByText("Xem bảng dữ liệu", { exact: true }).click();
+    await expect(revenueChart.getByRole("cell", { name: "0", exact: true })).toBeVisible();
+    for (const width of [1366, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.getByRole("heading", { level: 1 }).scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({ path: `artifacts/dashboard-redesign-${width}.png`, fullPage: true });
+    }
+    expect(writes).toEqual([]);
+  });
+  test("dashboard analytics isolates loading, failure and retry without hiding other groups", async ({ page }) => {
+    const data = dashboardData(); let fail = true; let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    await page.route("**/api/admin/dashboard/**", async (route) => {
+      const section = new URL(route.request().url()).pathname.split("/").pop();
+      if (section === "revenue") { await gate; if (fail) return route.fulfill({ status: 500, json: { message: "Lỗi kiểm thử riêng doanh thu" } }); }
+      return route.fulfill({ json: data[section] });
+    });
+    await page.goto("/admin");
+    const business = page.getByRole("region", { name: "Kinh doanh", exact: true });
+    await expect(business.getByRole("status")).toBeVisible();
+    await expect(page.getByRole("article", { name: "Credit sử dụng theo tính năng" }).getByText("18 credit")).toBeVisible();
+    release();
+    await expect(business.getByRole("alert")).toBeVisible();
+    fail = false;
+    await business.getByRole("button", { name: "Thử lại Kinh doanh" }).click();
+    await expect(business.getByRole("alert")).toHaveCount(0);
+    await expect(business.getByText("120.000 VND", { exact: true }).first()).toBeVisible();
+    fail = true;
+    await business.getByRole("button", { name: "Thử lại Kinh doanh" }).click();
+    await expect(business.getByRole("alert")).toContainText("Đang hiển thị bản đã tải trước đó");
+    await expect(business.getByText("120.000 VND", { exact: true }).first()).toBeVisible();
+  });
+  test("dashboard analytics keeps absent values distinct from zero and empty collections", async ({ page }) => {
+    await page.route("**/api/admin/dashboard/**", (route) => route.fulfill({ json: { totalRevenue: 0, revenueByTime: [], revenueByPlan: [{ planName: "Thiếu số liệu", totalRevenue: null, transactionsCount: null }], activityByTime: [], readingByTime: [], storiesByTheme: [], mostReadStories: [], aiCreditsByTime: [], creditsByFeature: [], reportsByStatus: [], reportsByTargetType: [] } }));
+    await page.route("**/api/content-reports", (route) => route.fulfill({ json: [] }));
+    await page.goto("/admin");
+    const business = page.getByRole("region", { name: "Kinh doanh", exact: true });
+    await expect(business.locator(".ao-metric").first().locator("strong")).toHaveText("0 VND");
+    await expect(business.locator(".ao-metric").nth(1).locator("strong")).toHaveText("—");
+    await expect(page.getByRole("article", { name: "Doanh thu theo thời gian", exact: true }).getByText("Không có dữ liệu trong phạm vi này.")).toBeVisible();
+    await expect(page.getByRole("article", { name: "Cơ cấu doanh thu theo gói", exact: true }).getByText("Các giá trị chưa được cung cấp (—).")).toBeVisible();
+    await expect(page.getByText("Không có báo cáo chờ xử lý hoặc đang xem xét.")).toBeVisible();
+  });
+});
