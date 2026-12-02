@@ -39,7 +39,7 @@ export default function ParentCheckoutPage() {
   if (hasProPlan(user))
     return (
       <div className="parent-checkout-page family-workspace">
-        <Link className="family-back" to="/parent/plan"><ArrowLeft /> Quay lại gói sử dụng</Link>
+        <Link className="workspace-button workspace-button-quiet family-back" to="/parent/plan"><ArrowLeft /> Quay lại</Link>
         <section className="family-panel" role="status">
           <h1>Gói Pro đang được sử dụng</h1>
           <p>Gia đình đã đăng ký Pro nên không thể đăng ký gói khác.</p>
@@ -78,7 +78,7 @@ export default function ParentCheckoutPage() {
     if (!checkoutEnabled) {
       return (
         <div className="parent-checkout-page family-workspace">
-          <Link className="family-back" to="/parent/plan"><ArrowLeft /> Quay lại gói sử dụng</Link>
+          <Link className="workspace-button workspace-button-quiet family-back" to="/parent/plan"><ArrowLeft /> Quay lại</Link>
           <section className="family-panel" role="status">
             <h1>Thanh toán PayOS chưa được bật</h1>
             <p>Gói và giá đã được tải từ Backend. Checkout thật sẽ mở khi môi trường được cấu hình và Backend xác nhận đầy đủ trạng thái giao dịch.</p>
@@ -92,8 +92,8 @@ export default function ParentCheckoutPage() {
 
   return (
     <div className="parent-checkout-page family-workspace">
-      <Link className="family-back" to="/parent/plan">
-        <ArrowLeft /> Quay lại gói sử dụng
+      <Link className="workspace-button workspace-button-quiet family-back" to="/parent/plan">
+        <ArrowLeft /> Quay lại
       </Link>
       <header>
         <p className="workspace-eyebrow">THÊM NHỮNG CÂU CHUYỆN MỚI</p>
@@ -267,14 +267,13 @@ function PayOsCheckout({ plan, price, mutation }) {
 
   return (
     <div className="parent-checkout-page family-workspace">
-      <Link className="family-back" to="/parent/plan">
-        <ArrowLeft /> Quay lại gói sử dụng
+      <Link className="workspace-button workspace-button-quiet family-back" to="/parent/plan">
+        <ArrowLeft /> Quay lại
       </Link>
       <header className="checkout-heading">
         <div>
           <p className="workspace-eyebrow">THANH TOÁN GÓI GIA ĐÌNH</p>
           <h1>Tiếp tục với PayOS</h1>
-          <p>Kiểm tra lựa chọn rồi mở trang thanh toán do Backend tạo.</p>
         </div>
         <span className="checkout-heading-icon" aria-hidden="true">
           <CreditCard size={27} />
@@ -283,16 +282,11 @@ function PayOsCheckout({ plan, price, mutation }) {
 
       <div className="checkout-layout">
         <section className="checkout-placeholder-card payos-checkout-card">
-          <span className="checkout-placeholder-icon" aria-hidden="true">
-            <ShieldCheck size={26} />
-          </span>
           <p className="workspace-eyebrow">CỔNG THANH TOÁN</p>
-          <h2>Thanh toán an toàn qua PayOS</h2>
-          <p>Backend sẽ tạo liên kết thanh toán theo mã gói và giá hiện được lưu trong danh mục.</p>
-          <div className="checkout-placeholder-note">
-            <ShieldCheck size={18} aria-hidden="true" />
-            <span>Không nhập thông tin thẻ trên SketchTale. PayOS xử lý giao dịch ở trang riêng.</span>
-          </div>
+          <h2 className="payos-checkout-title">
+            <span aria-hidden="true"><ShieldCheck size={23} /></span>
+            Thanh toán an toàn qua PayOS
+          </h2>
           {mutation.isError && (
             <p className="payos-payment-error" role="alert">
               {mutation.error.message || "Chưa tạo được liên kết thanh toán. Vui lòng thử lại."}
@@ -309,27 +303,26 @@ function PayOsCheckout({ plan, price, mutation }) {
             disabled={!canPay || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
-            {mutation.isPending ? "Đang tạo liên kết…" : "Tiếp tục đến PayOS"}
+            {mutation.isPending ? "Đang link tới trang thanh toán…" : "Thanh toán"}
             {!mutation.isPending && <ArrowSquareOut size={18} aria-hidden="true" />}
           </button>
-          {mutation.isPending && (
-            <p className="payos-payment-pending" role="status">
-              Đang chờ Backend tạo liên kết. Không đóng trang lúc này.
-            </p>
-          )}
         </section>
 
         <aside className="checkout-order-card">
           <p className="workspace-eyebrow">LỰA CHỌN CỦA GIA ĐÌNH</p>
           <h2>Gói {plan.name}</h2>
-          <p className="checkout-order-price">{price}</p>
-          <p>{plan.durationDays ? `${plan.durationDays} ngày sử dụng` : "Thời hạn theo gói"}</p>
+          <p className="checkout-order-price">
+            {price}
+            {plan.durationDays === 30 && <small>/ tháng</small>}
+            {plan.durationDays && plan.durationDays !== 30 && (
+              <small>/{plan.durationDays} ngày</small>
+            )}
+          </p>
           <ul>
             {(plan.highlights || plan.limits || []).slice(0, 5).map((item) => (
               <li key={item}><CheckCircle size={17} aria-hidden="true" />{item}</li>
             ))}
           </ul>
-          <p>Thanh toán hoàn tất sau khi Backend xác nhận giao dịch và áp dụng quyền lợi.</p>
         </aside>
       </div>
     </div>
