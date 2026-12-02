@@ -110,7 +110,7 @@ export default function AdminContentReportsPage() {
 
   function setFilter(key, value) {
     const next = new URLSearchParams(searchParams);
-    if (value && value !== "all") next.set(key, value);
+    if (value && (key === "status" || value !== "all")) next.set(key, value);
     else next.delete(key);
     if (key !== "page") next.delete("page");
     setSearchParams(next, { replace: key === "search" });
