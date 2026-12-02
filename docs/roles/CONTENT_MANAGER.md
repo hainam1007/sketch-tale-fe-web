@@ -1,5 +1,16 @@
 # Content Manager — soạn và phát hành truyện
 
+## Tối ưu lưu Story Editor — 02/12/2026
+
+- Lưu composition trước đây GET preflight → PUT → GET xác nhận → tải toàn bộ editor → tải toàn bộ editor lần nữa. Nay bỏ lần tải thứ hai khi không còn field overlay cũ che dữ liệu server; vẫn tải lại khi cần gỡ overlay. Ghi field chỉ-local đã cập nhật query cache không còn kéo thêm toàn bộ truyện.
+- `getBackendEditor` đọc slots và vocabulary đồng thời, giới hạn 4 request mỗi nhóm. Vẫn chờ đủ dữ liệu, giữ kiểm tra composition/xung đột/read-back, hàng đợi mutation và trạng thái dirty khi có lỗi.
+- Hai ca intercept mới xác nhận một lần refresh sau lưu composition và vocabulary không phải chờ slots. Chưa đo thời gian API Render thực tế; chưa chuyển sang lưu theo batch hoặc refresh riêng từng trang.
+- Kiểm tra: build qua (còn cảnh báo bundle lớn); lint không lỗi, 7 cảnh báo ở các dòng ngoài phần sửa. Bộ `content-integration.spec.js`: 36/39 qua; 3 ca lỗi tìm UI ở vocabulary/Parent reader (`Đường dẫn âm thanh (không bắt buộc)`, ghi chú bản nháp, `Nảy mầm`). Không coi toàn bộ regression đã xanh.
+
+## Kho tài sản — FE source 01/12/2026
+
+`assetService.listAssets` ở mode real đã gọi `GET /api/upload/content-manager-images` để lấy lại URL ảnh của CM từ Backend, cùng ảnh tham chiếu trong truyện và ảnh upload thành công được ghi nhớ ở thiết bị. Seed mock không còn trộn vào danh sách real. Khi gallery GET lỗi, màn hiện cảnh báo và vẫn cho xem các ảnh có nguồn còn tải được. Endpoint chỉ trả mảng URL: ảnh từ thiết bị khác chưa có tên/loại/kích thước thật, được xếp vào nhóm “Ảnh chưa phân loại” và vẫn có thể chọn trong Story Editor; không có API xóa asset server. Chưa nghiệm thu runtime/cross-device. Kế hoạch tiếp theo: [Product completion](../plans/PRODUCT_COMPLETION.md).
+
 ## WF-05 / F-07 — đề xuất quy tắc kiểm duyệt, FE source 26/11/2026
 
 - `/content/moderation` có tab Từ khóa hạn chế/Chủ đề cấm. CM tạo Draft, sửa Draft do mình tạo và gửi Pending; Pending chỉ đọc. Có thể lưu Draft hoặc gửi thẳng Pending.
@@ -8,6 +19,15 @@
 - Form hiện khóa policy ở Contains + Reject; severity chọn trong enum API. Keyword consumer local có substring gate ở ý tưởng nhân vật; prohibited theme chưa có consumer được xác minh. Gửi Active sau khi Admin duyệt không chứng minh nội dung mọi luồng đã được kiểm tra.
 - Sau POST/PATCH FE GET detail xác nhận owner, payload và status. Kết quả không rõ giữ form và khóa gửi lại đến khi GET đối chiếu; không lưu draft cục bộ thay cho server. Chưa runtime/build/test trong delta này; chưa dùng dữ liệu production để mutation.
 - API WF-05 có mặc định `disabled`; ngày 27/11 `.env.development` đã bật `real` để thử flow cơ bản theo yêu cầu, còn production vẫn khóa. Development trỏ Render. Keyword consumer vẫn chưa lọc Active và endpoint chưa có quyền/owner server; không coi test UI là nghiệm thu các điều kiện đó.
+
+## WF-05 — danh mục đang áp dụng, FE source 01/12/2026
+
+- Mỗi tab hiển thị thêm `Danh mục đang áp dụng`, lấy từ GET `/restricted-keywords` hoặc `/prohibited-themes` qua `moderationRuleService.list`. Danh mục chỉ đưa `status === Active (2)` vào kết quả; vẫn hiển thị mục Active do CM khác tạo. Có tìm kiếm theo keyword/tên, mô tả và `matchType`, `severityLevel`, `action`, cùng số lượng, loading, empty, error và thử lại. Mục trong danh mục không có hành động sửa/duyệt.
+- `Đề xuất của tôi` lọc theo `CreateBy == auth user id`; chỉ Draft (0) của người dùng hiện tại có nút sửa. Draft/Pending (1) của người khác không được render ở cả hai danh sách. Kiểm tra trùng hiện tại và read-back GET sau ghi được giữ; sau mutation đã xác nhận, React Query làm GET list mới. Nếu write đã được nhận nhưng kết quả chưa rõ, luồng reconcile tiếp tục chỉ GET để đối chiếu, không tự gửi lại.
+- **Lỗ hổng Backend cần xử lý:** source GET hai controller không có `[Authorize]`; `Program.cs` không đặt fallback authorization policy. Hai service gọi repository `GetAllAsync()` không lọc owner hoặc status; repository generic dùng `DbSet.ToListAsync()`. DTO trả `CreateBy` cùng mọi status và field rule, nên caller có thể nhận Draft/Pending của CM khác và các mục đó lộ trong response. Lọc status/owner tại FE chỉ giới hạn nội dung render, không bảo vệ dữ liệu/API. Backend cần authentication/role policy và contract GET phù hợp (danh mục Active cùng luồng đề xuất cá nhân) trước khi coi quyền riêng tư được đảm bảo.
+- `CommonStatus`: Draft=0, Pending=1, Active=2, Inactive=3, Archived=4. Keyword DTO: `keyword`, `description`, `matchType`, `severityLevel`, `action`, `status`; Theme DTO dùng `name` thay `keyword`; hai DTO kế thừa `id`, `createdAt`, `createBy`, `updatedAt`, `updateBy`.
+- Giữ `VITE_WF05_MODERATION_API_MODE`; `.env.production` hiện đặt `disabled`. `.env.development` và cách bật test được giữ riêng; không gọi mutation trên môi trường thật cho lượt thay đổi này. Không sửa Backend hoặc tạo migration.
+- Kiểm tra 01/12: `npm run build` thành công; Playwright `tests/content-moderation.spec.js` qua 3/3 ca, dùng API interception ở `127.0.0.1:5181` nên không gọi Render. Oxlint các file FE/test qua không warning. Build vẫn báo bundle JS 1,442.28 kB và CSS 546.29 kB vượt ngưỡng 500 kB của Vite; chưa kiểm thử API/runtime Backend.
 
 ## Hiện trạng sau pull 18/11/2026
 
@@ -147,7 +167,7 @@ Người dùng chỉ định tài khoản trong PROJECT_SUMMARY và truyện **T
 2. **DOC-API-02:** `UploadController.cs:20` chỉ alias `content manager`; POST `/upload/background-image` cần hỗ trợ các CM claims chính thức và từ chối role ngoài quyền. Runtime upload chưa thử, không suy 403 hiện tại chỉ từ source. FE đã bỏ avatar workaround; không yêu cầu endpoint animation mới.
 3. **Published hierarchy/ownership:** `StoryRoleTemplateController` GET roles/detail và `CharacterSlotTemplateController` GET slots không attribute; repositories chỉ `!= Inactive`, chưa gate story cha. `GET /role/{id}` bind tham số `roleId` lệch tên. Cần BE JWT/owner/published gate theo policy và binding đúng; test CM/Parent/Child/anonymous/tài khoản khác. FE check ID không thay enforcement này.
 4. **Composition update/concurrency:** page mapping mặc định không có preserve-if-omitted; FE giữ raw JSON khi text-only. BE cần test null/empty/omitted và giới hạn payload, cân nhắc revision/ETag nếu cần chống ghi đè đa client. Không cần BE thiết kế schema v1.
-5. **Media/migration:** endpoint page đủ một narration, role/page file đủ ảnh native. Nhiều audio độc lập/registry ownership/xóa bytes chưa có contract; cần BE xác nhận capability nếu vượt MVP. Migration toàn bộ legacy còn mở, không tuyên bố IndexedDB là cloud.
+5. **Media/migration:** endpoint page đủ một narration, role/page file đủ ảnh native. Audio nhiều track ngoài phạm vi hiện tại; registry ownership/xóa bytes chưa có contract. Migration toàn bộ legacy còn mở, không tuyên bố IndexedDB là cloud.
 6. **Learning:** Parent GET vocab/quizzes của truyện này 200; scoring/reading-log ownership và Child runtime chưa xác minh. Reader đã nối từ vựng và quiz practice: theo trang, feedback sau chọn, quiz không gắn trang ở cuối. Không gửi learning log/scoring; DTO chứa đáp án nên ẩn UI không phải bảo mật. Không bật capability scoring bị 403 theo audit Parent.
 
 Runtime browser 15/11: CM mở được studio 3 trang; Parent context sạch đăng nhập và thấy “Truyện chưa có trang được phát hành”. [Bằng chứng browser](../../artifacts/content-browser-runtime-2026-11-15.json). Snapshot CM chụp khi thư viện media còn tải; chưa nghiệm thu load toàn bộ media. Lần đóng session CM cuối có lỗi session-changed ở logout; không tính là ca logout thành công. Không có mutation nội dung.

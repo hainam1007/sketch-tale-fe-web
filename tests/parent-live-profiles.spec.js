@@ -30,6 +30,7 @@ async function session(page, { empty = false, fail = false } = {}) {
       expect(new URL(route.request().url()).searchParams.get("parentId")).toBe(parentId);
       return route.fulfill({ json: empty ? [] : [child] });
     }
+    if (path === "/api/education-themes" || path === "/api/story-template/stories" || path === `/api/child-profiles/${child.id}/allowed-themes` || path === `/api/child-profiles/${child.id}/story-recommends`) return route.fulfill({ json: [] });
     if (path === `/api/child-profiles/${child.id}`) {
       if (route.request().method() === "PUT") {
         writes.push(route.request().postDataJSON());
@@ -59,7 +60,7 @@ for (const width of [390, 768, 1366]) {
     const writes = await session(page);
     await page.goto("/parent");
     await page.locator('a[href="/parent/children/11111111-1111-1111-1111-111111111111"]').first().click();
-    await page.getByRole("link", { name: "Hồ sơ", exact: true }).click();
+    await page.getByRole("navigation", { name: "Không gian của bé" }).getByRole("link", { name: "Cài đặt" }).click();
     await page.getByLabel("Tên hiển thị của bé").fill("Mây Nhỏ");
     await page.getByLabel("Thời gian sử dụng mỗi ngày (phút)").fill("45");
     await page.getByRole("button", { name: "Lưu thay đổi" }).click();
@@ -97,6 +98,19 @@ test("empty profiles provide account creation", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Tạo tài khoản cho bé" }),
   ).toBeVisible();
+});
+
+test("profile list prefers the JWT-scoped child-profiles route when available", async ({ page }) => {
+  await session(page);
+  let legacyReads = 0;
+  await page.route((url) => url.pathname === "/api/parent-profiles/child", (route) => {
+    legacyReads += 1;
+    return route.fulfill({ status: 500, json: { message: "Legacy route should not be called" } });
+  });
+  await page.route((url) => url.pathname === "/api/child-profiles", (route) => route.fulfill({ json: [{ id: "11111111-1111-1111-1111-111111111111", nickName: "Mây" }] }));
+  await page.goto("/parent/children");
+  await expect(page.getByText("Mây").first()).toBeVisible();
+  expect(legacyReads).toBe(0);
 });
 
 test("failed save preserves input and never reports success", async ({

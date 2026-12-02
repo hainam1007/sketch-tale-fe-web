@@ -35,7 +35,7 @@ const tabs = [
   ["settings", "Cài đặt"],
   ["approvals", "Nhân vật"],
   ["library", "Tủ truyện"],
-  ["progress", "Kết quả quiz"],
+  ["progress", "Tiến độ"],
 ];
 
 function EditableChildName({ child, userId }) {
@@ -456,9 +456,6 @@ function ChildExperience({ child, section, userId, family, isPreview }) {
                 </aside>
               </div>
               <section className="family-panel">
-                <div className="family-section-heading">
-                  <h2>Bố mẹ có thể làm ngay</h2>
-                </div>
                 <div className="family-action-grid">
                   <Link to={`${base}/approvals`}>
                     <ShieldCheck size={25} />

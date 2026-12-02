@@ -1,6 +1,35 @@
 import { test, expect } from "@playwright/test";
 
 const actor = "11111111-1111-1111-1111-111111111111";
+test("unified content rules preserves legacy filters and navigation on mobile", async ({ page }) => {
+  await page.route("**/api/restricted-keywords**", (route) => route.fulfill({ json: [
+    { id: "keyword-1", keyword: "Test keyword", description: "Keyword description", status: 2, matchType: 0, severityLevel: 1, action: 0 },
+  ] }));
+  await page.route("**/api/prohibited-themes**", (route) => route.fulfill({ json: [
+    { id: "theme-1", name: "Test theme", description: "Theme description", status: 2, matchType: 0, severityLevel: 1, action: 0 },
+  ] }));
+  await page.goto("/admin/restrictions?search=missing&status=active");
+  await expect(page).toHaveURL(/moderation\?search=missing&status=active&section=keywords/);
+  await expect(page.getByRole("heading", { name: "Nội dung cấm", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Xóa lọc", exact: true }).click();
+  await expect(page).toHaveURL(/section=keywords/);
+  await expect(page.getByText("Test keyword", { exact: true })).toBeVisible();
+  const navigation = page.getByRole("navigation", { name: "Quản lý nội dung cấm" });
+  await navigation.getByRole("link", { name: "Chủ đề cấm", exact: true }).click();
+  await expect(page.getByText("Test theme", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("Test keyword", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await navigation.getByRole("link", { name: "Đề xuất cấm", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Đề xuất cấm", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: "artifacts/admin-content-rules-mobile.png", fullPage: true });
+  await page.goto("/admin/prohibited-themes");
+  await expect(page).toHaveURL(/moderation\?section=themes/);
+  await expect(page.getByText("Test theme", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.screenshot({ path: "artifacts/admin-content-rules-desktop.png", fullPage: true });
+});
 const audits = Array.from({ length: 12 }, (_, i) => ({ id: `audit-${i}`, createBy: actor, auditAction: "Update", entityName: "StoryTemplate", primaryKey: actor, createdAt: new Date(Date.now() - i * 60000).toISOString(), oldValues: '{"name":"Old"}', newValues: '{"name":"Updated"}' }));
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

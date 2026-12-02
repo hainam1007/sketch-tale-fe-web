@@ -36,16 +36,16 @@ function SlotForm({ roleId, values, pages, onChange, onSubmit, isSaving }) {
   return (
     <form className="slot-form" onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
       <div className="slot-form-main">
-        <EditorField label="Trang" name={`slot-page-${roleId}`} value={values.pageId} onChange={(value) => onChange("pageId", value)}>
-          <select id={`story-editor-slot-page-${roleId}`} value={values.pageId} onChange={(event) => onChange("pageId", event.target.value)}>
+        <EditorField label="Trang" name={`slot-page-${roleId}`} required value={values.pageId} onChange={(value) => onChange("pageId", value)}>
+          <select id={`story-editor-slot-page-${roleId}`} required value={values.pageId} onChange={(event) => onChange("pageId", event.target.value)}>
             <option value="">Chọn trang để đặt nhân vật</option>
             {pages.map((page) => <option key={page.id} value={page.id}>Trang {page.order}</option>)}
           </select>
         </EditorField>
-        <EditorField label="X (%)" name={`slot-x-${roleId}`} type="number" min="0" max="100" value={values.x} onChange={(value) => onChange("x", value)} />
-        <EditorField label="Y (%)" name={`slot-y-${roleId}`} type="number" min="0" max="100" value={values.y} onChange={(value) => onChange("y", value)} />
-        <EditorField label="Kích thước" name={`slot-scale-${roleId}`} type="number" min="0.1" max="5" step="0.1" value={values.scale} onChange={(value) => onChange("scale", value)} />
-        <EditorField label="Lớp hiển thị" name={`slot-layer-${roleId}`} type="number" min="1" value={values.layer} onChange={(value) => onChange("layer", value)} />
+        <EditorField label="X (%)" name={`slot-x-${roleId}`} type="number" min="0" max="100" required value={values.x} onChange={(value) => onChange("x", value)} />
+        <EditorField label="Y (%)" name={`slot-y-${roleId}`} type="number" min="0" max="100" required value={values.y} onChange={(value) => onChange("y", value)} />
+        <EditorField label="Kích thước" name={`slot-scale-${roleId}`} type="number" min="0.1" max="5" step="0.1" required value={values.scale} onChange={(value) => onChange("scale", value)} />
+        <EditorField label="Lớp hiển thị" name={`slot-layer-${roleId}`} type="number" min="1" required value={values.layer} onChange={(value) => onChange("layer", value)} />
       </div>
       <label className="editor-checkbox"><input type="checkbox" checked={values.flip} onChange={(event) => onChange("flip", event.target.checked)} /> Lật nhân vật theo chiều ngang</label>
       <button className="workspace-button workspace-button-quiet" type="submit" disabled={isSaving}><Plus size={16} aria-hidden="true" /> Đặt lên trang</button>
@@ -165,10 +165,10 @@ export default function StoryRolesPage() {
       <div className="editor-form-card">
         <h3>{editingRoleId ? "Sửa nhân vật" : "Thêm nhân vật"}</h3>
         <div className="editor-form-grid">
-          <EditorField label="Tên nhân vật" name="role-name" value={roleDraft.name} onChange={(value) => updateRole("name", value)} placeholder="Ví dụ: Bobby" />
-          {featureApiModes.content === "real" && <label className="editor-field"><span>Loại nhân vật <b>*</b></span><select value={roleDraft.storyRoleType ?? ""} onChange={(event) => updateRole("storyRoleType", event.target.value === "" ? undefined : Number(event.target.value))}><option value="">Chọn loại</option>{roleTypes.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>}
+          <EditorField label="Tên nhân vật" name="role-name" required value={roleDraft.name} onChange={(value) => updateRole("name", value)} placeholder="Ví dụ: Bobby" />
+          {featureApiModes.content === "real" && <label className="editor-field"><span>Loại nhân vật <b className="editor-required-mark" aria-hidden="true">*</b></span><select required value={roleDraft.storyRoleType ?? ""} onChange={(event) => updateRole("storyRoleType", event.target.value === "" ? undefined : Number(event.target.value))}><option value="">Chọn loại</option>{roleTypes.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>}
           <div className="editor-field"><AssetPicker assets={assets} id="story-editor-role-asset" label="Tư thế mặc định" category="character" value={roleDraft.defaultAssetId} allowLocalAssets={featureApiModes.content !== "real"} allowUpload={featureApiModes.content !== "real"} onChange={(value) => updateRole("defaultAssetId", value)} /></div>
-          {featureApiModes.content === "real" && <label className="editor-field"><span>Tải ảnh nhân vật lên (không bắt buộc)</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { const file = event.target.files?.[0] || null; const errors = file ? validateAssetFile(file, "image") : {}; if (Object.keys(errors).length) { setLocalError(Object.values(errors)[0]); event.target.value = ""; return; } setRoleFile(file); updateRole("defaultAssetFileName", file?.name || ""); }} /></label>}
+          {featureApiModes.content === "real" && <label className="editor-field"><span>Tải ảnh nhân vật lên</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { const file = event.target.files?.[0] || null; const errors = file ? validateAssetFile(file, "image") : {}; if (Object.keys(errors).length) { setLocalError(Object.values(errors)[0]); event.target.value = ""; return; } setRoleFile(file); updateRole("defaultAssetFileName", file?.name || ""); }} /></label>}
         </div>
         <div className="editor-checkboxes"><label className="editor-checkbox"><input type="checkbox" checked={roleDraft.custom} onChange={(event) => updateRole("custom", event.target.checked)} /> Nhân vật riêng của truyện</label><label className="editor-checkbox"><input type="checkbox" checked={roleDraft.sensitive} onChange={(event) => updateRole("sensitive", event.target.checked)} /> Nội dung nhạy cảm</label></div>
         {roleEnumBlocked && <p className="editor-help" role="status">{editingRoleId && roleDraft.status == null ? "Không thể lưu thay đổi nhân vật lúc này." : "Chọn loại nhân vật trước khi lưu."}</p>}

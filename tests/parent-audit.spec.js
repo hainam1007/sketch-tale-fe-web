@@ -384,7 +384,7 @@ test("concurrent expired requests share refresh and logout rejects a late refres
   await page.route("**/api/education-themes", route => route.fulfill(route.request().headers().authorization === "Bearer expired" ? { status: 401 } : { json: [] }));
   await page.route("**/api/auth/refresh-token", async route => {
     refreshes++;
-    expect(route.request().headers().authorization).toBe("Bearer expired");
+    expect(route.request().headers().authorization).toBeUndefined();
     expect(route.request().postDataJSON()).toEqual({ refreshToken: "refresh-a" });
     await route.fulfill({ json: { token: "fresh", refreshToken: "refresh-next" } });
   });

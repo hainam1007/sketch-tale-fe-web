@@ -14,7 +14,7 @@ import { useAuth } from "../../auth/useAuth";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { queryKeys } from "../../../lib/api/queryKeys";
-import { adminService } from "../services/adminService";
+import { adminDashboardService } from "../services/adminDashboardService";
 
 const statusTone = { open: "neutral", under_review: "gold", resolved: "success", rejected: "danger" };
 
@@ -39,7 +39,7 @@ export default function AdminOverviewPage() {
 
   const overviewQuery = useQuery({
     queryKey: queryKeys.adminOverview(user.id),
-    queryFn: ({ signal }) => adminService.getOverview({ signal }),
+    queryFn: ({ signal }) => adminDashboardService.getOverviewView({ signal }),
     staleTime: 30_000,
   });
 
@@ -71,7 +71,7 @@ export default function AdminOverviewPage() {
         <OverviewStat icon={Flag} label="Báo cáo chờ xử lý" value={counts.reportsOpen} to="/admin/reports?status=0" tone="gold" />
         <OverviewStat icon={ShieldCheck} label="Báo cáo đang xem xét" value={counts.reportsUnderReview} to="/admin/reports?status=1" tone="gold" />
         <OverviewStat icon={UsersThree} label="Người dùng" value={counts.totalUsers} to="/admin/users" tone="success" />
-        <OverviewStat icon={Package} label="Gói sử dụng đang chạy" value={counts.activePlans} to="/admin/subscription-plans" tone="neutral" />
+        <OverviewStat icon={Package} label="Thuê bao trả phí đang chạy" value={counts.activePlans} to="/admin/subscription-plans" tone="neutral" />
       </section>
 
       <div className="admin-overview-grid">
@@ -90,7 +90,7 @@ export default function AdminOverviewPage() {
               </div>
               <div className="admin-revenue-kpi-body">
                 <span className="admin-revenue-kpi-label">Tổng doanh thu</span>
-                <strong className="admin-revenue-kpi-value">{formatVND(revenue.total)}</strong>
+                <strong className="admin-revenue-kpi-value">{formatVND(revenue.total) || "—"}</strong>
               </div>
             </div>
             <div className="admin-revenue-kpi-card">
@@ -98,8 +98,8 @@ export default function AdminOverviewPage() {
                 <Package size={22} weight="duotone" aria-hidden="true" />
               </div>
               <div className="admin-revenue-kpi-body">
-                <span className="admin-revenue-kpi-label">Gói thuê bao</span>
-                <strong className="admin-revenue-kpi-value">{formatVND(revenue.subscriptionTotal)}</strong>
+                <span className="admin-revenue-kpi-label">Doanh thu 30 ngày</span>
+                <strong className="admin-revenue-kpi-value">{formatVND(revenue.subscriptionTotal) || "—"}</strong>
               </div>
             </div>
             <div className="admin-revenue-kpi-card">
@@ -107,8 +107,8 @@ export default function AdminOverviewPage() {
                 <Coins size={22} weight="duotone" aria-hidden="true" />
               </div>
               <div className="admin-revenue-kpi-body">
-                <span className="admin-revenue-kpi-label">Số credit đã sử dụng</span>
-                <strong className="admin-revenue-kpi-value">{formatVND(revenue.creditUsed)}</strong>
+                <span className="admin-revenue-kpi-label">Credit đã sử dụng</span>
+                <strong className="admin-revenue-kpi-value">{revenue.creditUsed ?? "—"}</strong>
               </div>
             </div>
           </div>
@@ -164,11 +164,11 @@ export default function AdminOverviewPage() {
                     <div>
                       <strong className="admin-revenue-package-title">{pkg.name}</strong>
                       <span className="admin-revenue-package-price">
-                        {pkg.unitPrice > 0 ? `${formatVND(pkg.unitPrice)} / tháng` : "Miễn phí"}
+                        {pkg.unitPrice > 0 ? `Giá gói ${formatVND(pkg.unitPrice)}` : "Giá gói 0 ₫"}
                       </span>
                     </div>
-                    {pkg.rawCount > 0 ? (
-                      <span className="admin-package-status-badge is-active">Đang áp dụng ({pkg.count})</span>
+                      {pkg.rawCount > 0 ? (
+                      <span className="admin-package-status-badge is-active">{pkg.count} lượt mua</span>
                     ) : (
                       <span className="admin-package-status-badge is-idle">0 lượt mua</span>
                     )}
@@ -184,7 +184,7 @@ export default function AdminOverviewPage() {
                     <span className="admin-revenue-package-revenue-label">Doanh thu</span>
                     <strong className="admin-revenue-package-revenue-val">
                       {pkg.amount > 0 ? formatVND(pkg.amount) : "0 ₫"}
-                      {pkg.share > 0 && <small> ({pkg.share}% thị phần)</small>}
+                      {pkg.share > 0 && <small> ({pkg.share}% doanh thu kỳ)</small>}
                     </strong>
                   </div>
                 </div>
@@ -290,6 +290,18 @@ export default function AdminOverviewPage() {
         </section>
       </div>
 
+      <section className="analytics-card" aria-label="Chỉ số nội dung và hoạt động">
+        <div className="analytics-card-heading"><div><p className="workspace-eyebrow">NỘI DUNG VÀ HOẠT ĐỘNG</p><h2>Chỉ số từ Backend</h2></div></div>
+        <div className="workspace-stat-grid admin-overview-stat-grid">
+          <Metric label="Truyện mẫu đã xuất bản" value={data.analytics?.publishedStories} />
+          <Metric label="Truyện cá nhân hóa" value={data.analytics?.personalizedStories} />
+          <Metric label="Lượt đọc trong kỳ" value={data.analytics?.readingSessions} />
+          <Metric label="Tỷ lệ hoàn tất đọc" value={data.analytics?.readingCompletionRate} suffix="%" />
+          <Metric label="Lượt tạo nhân vật AI thành công" value={data.analytics?.successfulAiGenerations} />
+          <Metric label="Quy tắc Draft + Pending" value={data.analytics?.pendingRules} />
+        </div>
+      </section>
+
       <section className="admin-overview-quick-links" aria-label="Truy cập nhanh">
         <Link to="/admin/users">
           <UsersThree size={19} aria-hidden="true" />
@@ -319,14 +331,14 @@ export default function AdminOverviewPage() {
             <small>Kiểm duyệt khiếu nại từ người dùng</small>
           </span>
         </Link>
-        <Link to="/admin/restrictions">
+        <Link to="/admin/moderation?section=keywords">
           <Prohibit size={19} aria-hidden="true" />
           <span>
             <strong>Từ khóa hạn chế</strong>
             <small>Quy tắc kiểm duyệt từ khóa an toàn</small>
           </span>
         </Link>
-        <Link to="/admin/prohibited-themes">
+        <Link to="/admin/moderation?section=themes">
           <Prohibit size={19} aria-hidden="true" />
           <span>
             <strong>Chủ đề cấm</strong>
@@ -338,8 +350,15 @@ export default function AdminOverviewPage() {
   );
 }
 
+function Metric({ label, value, suffix = "" }) {
+  const display = typeof value === "number" && Number.isFinite(value)
+    ? `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(value)}${suffix}`
+    : "—";
+  return <article className="workspace-stat-card"><span className="workspace-stat-label">{label}</span><strong>{display}</strong></article>;
+}
+
 function OverviewStat({ icon: Icon, label, value, to, tone }) {
-  const displayValue = value === null || value === undefined || value === "" ? "" : typeof value === "number" && Number.isFinite(value) ? new Intl.NumberFormat("vi-VN").format(value) : String(value);
+  const displayValue = value === null || value === undefined || value === "" ? "—" : typeof value === "number" && Number.isFinite(value) ? new Intl.NumberFormat("vi-VN").format(value) : String(value);
   return (
     <Link className={`admin-overview-stat admin-overview-stat-${tone}`} to={to}>
       <span className="workspace-stat-icon"><Icon size={20} aria-hidden="true" /></span>

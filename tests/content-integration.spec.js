@@ -360,6 +360,43 @@ for (const failPut of [false, true]) test(`new slot persists extensions or repor
   }
 });
 
+test("composition save verifies the page and refreshes the story only once", async ({ page }) => {
+  const state = await setup(page);
+  await page.evaluate(async () => (await import("/src/features/auth/authService.js")).authService.login({ email: "cm@test.invalid", password: "intercept" }));
+  await page.goto(`/content/stories/${storyId}/pages`);
+  await page.getByRole("button", { name: "Phụ đề", exact: true }).click();
+  await page.getByRole("button", { name: "Đặt thời gian cho phụ đề", exact: true }).click();
+  state.paths.length = 0;
+  await page.getByRole("button", { name: "Lưu ngay", exact: true }).click();
+  await expect(page.locator(".story-studio-identity")).toContainText("Đã lưu");
+  expect(state.writes).toHaveLength(1);
+  expect(state.paths.filter(path => path === `GET /api/storypage-template/page/${pageId}`)).toHaveLength(2);
+  expect(state.paths.filter(path => path === `GET /api/storypage-template/all-pages/${storyId}`)).toHaveLength(1);
+  expect(JSON.parse(state.pages[0].compositionJson).subtitles[0].text).toBe("Before");
+});
+
+test("editor starts vocabulary reads without waiting for slots", async ({ page }) => {
+  await setup(page);
+  let releaseSlots;
+  const heldSlots = new Promise(resolve => { releaseSlots = resolve; });
+  let vocabularyRequested = false;
+  await page.route(`**/api/story-pages/${pageId}/slots`, async route => {
+    await heldSlots;
+    await route.fulfill({ json: [] });
+  });
+  await page.route(`**/api/story-pages/${pageId}/vocabularies`, async route => {
+    vocabularyRequested = true;
+    await route.fulfill({ json: [] });
+  });
+  const loading = page.evaluate(async storyId => (await import("/src/features/content/services/contentService.js")).contentService.getEditor({ storyId }), storyId);
+  try {
+    await expect.poll(() => vocabularyRequested).toBe(true);
+  } finally {
+    releaseSlots();
+    await loading;
+  }
+});
+
 test("edits made during pending save remain dirty and survive reload", async ({ page }) => {
   const state = await setup(page);
   await page.evaluate(async () => (await import("/src/features/auth/authService.js")).authService.login({ email: "cm@test.invalid", password: "intercept" }));

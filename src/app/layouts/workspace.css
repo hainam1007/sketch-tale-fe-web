@@ -920,3 +920,86 @@
   .audit-detail-meta { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .workspace-sidebar, .workspace-spinner { transition: none; animation: none; } }
+
+.story-reader-text-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  min-width: 0;
+  min-height: 320px;
+  max-height: min(66vh, 640px);
+  overflow: hidden;
+  padding: 18px 20px;
+  border: 1px solid #e8e4d8;
+  border-radius: 16px;
+  color: #293a34;
+  background: #fffefa;
+}
+.story-reader-text-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #efede5; }
+.story-reader-text-heading h2 { margin: 3px 0 0; color: #273d34; font-size: 19px; line-height: 1.25; }
+.story-reader-text-kicker,
+.story-reader-vocabulary-detail-heading > div > span { color: #a5750c; font-size: 10px; font-weight: 900; letter-spacing: .12em; }
+.story-reader-caption-count { color: #778076; font-size: 11px; font-weight: 750; white-space: nowrap; }
+.story-reader-narration { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 5px 14px 1px; scrollbar-color: #c9c3b2 transparent; scrollbar-width: thin; }
+.story-reader-narration:focus-visible { outline: 2px solid #d99b14; outline-offset: -2px; border-radius: 8px; }
+.story-reader-narration-line { max-width: 68ch; margin: 0 0 12px; padding: 2px 10px; border-left: 3px solid transparent; border-radius: 5px; color: #39473f; font-size: 16px; line-height: 1.85; overflow-wrap: anywhere; white-space: pre-wrap; transition: color .16s ease, background-color .16s ease, border-color .16s ease; }
+.story-reader-narration-line:last-child { margin-bottom: 0; }
+.story-reader-narration-line.is-current { border-left-color: #d99b14; color: #26372f; background: #fff5d8; }
+.story-reader-narration-empty { margin: 12px 8px; color: #778076; font-size: 14px; line-height: 1.6; }
+.story-reader-vocabulary-word { display: inline; min-height: 30px; padding: 0 1px; border: 0; border-radius: 3px; color: #33483c; background: transparent; font: inherit; font-weight: 750; text-decoration: underline; text-decoration-color: #c58a19; text-decoration-thickness: 1.5px; text-underline-offset: 4px; cursor: pointer; }
+.story-reader-vocabulary-word:hover,
+.story-reader-vocabulary-word.is-selected { color: #74510a; background: #fff0bf; }
+.story-reader-vocabulary-word:focus-visible { outline: 2px solid #c58a19; outline-offset: 2px; }
+.story-reader-vocabulary-status,
+.story-reader-vocabulary-error { margin: 8px 0 0; color: #68756a; font-size: 12px; line-height: 1.5; }
+.story-reader-vocabulary-error { color: #983c37; }
+.story-reader-vocabulary-detail { margin-top: 10px; padding: 12px 13px; border: 1px solid #f0dfa9; border-radius: 12px; background: #fff9e8; }
+.story-reader-vocabulary-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.story-reader-vocabulary-detail-heading h3 { margin: 2px 0 0; color: #263d35; font-size: 18px; }
+.story-reader-vocabulary-detail-heading button { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid #eadfbf; border-radius: 10px; color: #526156; background: #fffefa; cursor: pointer; }
+.story-reader-vocabulary-detail-heading button:focus-visible { outline: 2px solid #c58a19; outline-offset: 2px; }
+.story-reader-vocabulary-detail > p { margin: 7px 0 0; color: #45544a; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.story-reader-vocabulary-detail audio { display: block; width: 100%; min-height: 36px; margin-top: 8px; }
+.story-reader-vocabulary-audio-error { margin: 7px 0 0 !important; color: #983c37 !important; font-size: 12px !important; }
+@media (max-width: 1000px) {
+  .story-reader-text-panel { min-height: 340px; max-height: min(58vh, 520px); }
+  .story-reader-narration-line { font-size: 17px; }
+}
+@media (max-width: 600px) {
+  .story-reader-text-panel { min-height: 320px; max-height: min(56vh, 480px); padding: 15px; border-radius: 14px; }
+  .story-reader-text-heading h2 { font-size: 18px; }
+  .story-reader-narration-line { font-size: 16px; line-height: 1.8; }
+  .story-reader-vocabulary-detail { padding: 10px 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-reader-narration-line { transition: none; }
+  .story-reader-narration { scroll-behavior: auto; }
+}
+
+/* Shared reading surface: keep narration and long definitions independently scrollable. */
+.story-reader-text-panel { display: flex; flex-direction: column; padding: 20px; }
+.story-reader-text-heading { flex: 0 0 auto; align-items: baseline; }
+.story-reader-text-heading h2 { font-size: 22px; letter-spacing: -.025em; }
+.story-reader-reading-tools { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 6px; }
+.story-reader-reading-hint { color: #677268; font-size: 12px; line-height: 1.5; text-wrap: pretty; }
+.story-reader-font-controls { display: flex; flex-shrink: 0; gap: 4px; }
+.story-reader-font-controls button { width: 44px; height: 44px; border: 1px solid #e8e4d8; border-radius: 9px; color: #33483c; background: #fffefa; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background-color .15s ease; }
+.story-reader-font-controls button:hover:not(:disabled) { background: #fff0bf; }
+.story-reader-font-controls button:active:not(:disabled) { background: #f5e4ae; }
+.story-reader-font-controls button:disabled { opacity: .4; cursor: default; }
+.story-reader-font-controls button:focus-visible { outline: 2px solid #a5750c; outline-offset: 2px; }
+.story-reader-narration { flex: 1 1 auto; min-height: 96px; scrollbar-gutter: stable; padding-top: 10px; }
+.story-reader-narration-line { padding: 6px 12px; line-height: 1.9; text-wrap: pretty; }
+.story-reader-text-size-0 .story-reader-narration-line { font-size: 16px; }
+.story-reader-text-size-1 .story-reader-narration-line { font-size: 18px; }
+.story-reader-text-size-2 .story-reader-narration-line { font-size: 21px; }
+.story-reader-vocabulary-detail { flex: 0 1 auto; min-height: 0; max-height: 220px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.story-reader-vocabulary-detail-heading h3 { overflow-wrap: anywhere; }
+.story-reader-vocabulary-detail-heading button { width: 44px; height: 44px; flex-basis: 44px; }
+.story-reader-vocabulary-status, .story-reader-vocabulary-error { flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .story-reader-text-panel { padding: 16px 14px; }
+  .story-reader-text-heading h2 { font-size: 20px; }
+  .story-reader-narration-line { padding-inline: 9px; }
+  .story-reader-reading-tools { gap: 8px; }
+  .story-reader-vocabulary-detail { max-height: 180px; }
+}

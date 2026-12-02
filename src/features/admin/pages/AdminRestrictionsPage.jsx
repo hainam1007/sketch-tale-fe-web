@@ -31,7 +31,7 @@ function mapKeyword(item) {
   };
 }
 
-export default function AdminRestrictionsPage() {
+export default function AdminRestrictionsPage({ embedded = false }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -77,6 +77,7 @@ export default function AdminRestrictionsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-restricted-keywords", user.id] });
       queryClient.invalidateQueries({ queryKey: ["admin-audit", user.id] });
+      queryClient.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
     },
   });
 
@@ -99,6 +100,7 @@ export default function AdminRestrictionsPage() {
       setFormValues(blankKeyword);
       await queryClient.invalidateQueries({ queryKey: ["admin-restricted-keywords", user.id] });
       queryClient.invalidateQueries({ queryKey: ["admin-audit", user.id] });
+      queryClient.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
     },
   });
 
@@ -108,6 +110,7 @@ export default function AdminRestrictionsPage() {
       setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ["admin-restricted-keywords", user.id] });
       queryClient.invalidateQueries({ queryKey: ["admin-audit", user.id] });
+      queryClient.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
     },
   });
 
@@ -146,6 +149,7 @@ export default function AdminRestrictionsPage() {
 
   return (
     <div className="workspace-dashboard admin-restrictions-page">
+      {!embedded && (
       <div className="workspace-page-heading">
         <div>
           <p className="workspace-eyebrow">ADMIN / TỪ KHÓA HẠN CHẾ</p>
@@ -153,6 +157,7 @@ export default function AdminRestrictionsPage() {
         </div>
         <Prohibit size={43} className="admin-heading-icon" aria-hidden="true" />
       </div>
+      )}
 
       <section className="admin-filter-panel">
         <div className="admin-filter-title">
@@ -181,7 +186,7 @@ export default function AdminRestrictionsPage() {
             </select>
           </label>
           {(search || status !== "all") && (
-            <button className="workspace-button workspace-button-quiet admin-clear-filter" type="button" onClick={() => setSearchParams({})}>
+            <button className="workspace-button workspace-button-quiet admin-clear-filter" type="button" onClick={() => { const next = new URLSearchParams(searchParams); next.delete("search"); next.delete("status"); setSearchParams(next); }}>
               <X size={16} aria-hidden="true" /> Xóa lọc
             </button>
           )}

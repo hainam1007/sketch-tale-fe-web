@@ -16,6 +16,7 @@
 .family-section-controls { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
 .family-section-heading p { margin:6px 0 0; }
 .family-section-heading a { display:inline-flex; align-items:center; gap:7px; color:#795614; }
+.family-section-heading a.workspace-button { color:#241b07; }
 .family-picker { padding:28px; background:#fff; border:1px solid #e8e5dc; border-radius:24px; }
 .family-refresh { display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border:1px solid #e3e7eb; background:#fff; border-radius:12px; color:#526076; cursor:pointer; }
 .family-profile-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:18px; }

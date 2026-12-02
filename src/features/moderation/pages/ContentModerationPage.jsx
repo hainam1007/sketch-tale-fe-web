@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { ArrowClockwise, Check, Clock, Plus, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, Clock, MagnifyingGlass, Plus, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
-import { ErrorState, LoadingState } from "../../../components/feedback/States";
+import { EmptyState, ErrorState, LoadingState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { moderationRuleService, isModerationOwner, moderationRuleStatuses, moderationStatus, wf05ApiEnabled } from "../services/moderationRuleService";
 import "../../admin/admin.css";
@@ -19,6 +19,7 @@ const enumOptions = {
 };
 const blankForm = { value: "", description: "", matchType: "", severityLevel: "", action: "", status: "" };
 const activeStatuses = new Set([0, 1, 2]);
+const emptyItems = [];
 
 function normalizeValue(value) {
   return String(value || "").normalize("NFC").trim().toLocaleLowerCase("vi");
@@ -65,6 +66,29 @@ function enumOptionLabel(kind, field, value, label) {
   if (kind === "restrictedKeywords" && field === "matchType" && value === 1) return "Có chứa";
   if (kind === "restrictedKeywords" && field === "action" && value === 0) return "Từ chối";
   return label;
+}
+
+function ruleAttributes(kind, item) {
+  return Object.entries(enumOptions)
+    .filter(([field]) => field !== "status")
+    .map(([field, definition]) => {
+      const value = Number(item[field]);
+      const option = definition.options.find(([optionValue]) => optionValue === value);
+      return {
+        field,
+        label: enumLabel(kind, field),
+        value: option ? enumOptionLabel(kind, field, value, option[1]) : "Chưa xác định",
+        searchValue: option ? `${value} ${option[1]} ${enumOptionLabel(kind, field, value, option[1])}` : String(item[field] ?? ""),
+      };
+    });
+}
+
+function matchesSearch(kind, item, search) {
+  const target = normalizeValue(search);
+  if (!target) return true;
+  const attributes = ruleAttributes(kind, item);
+  const searchable = [valueOf(kind, item), item.description, ...attributes.flatMap(({ label, value, searchValue }) => [label, value, searchValue])];
+  return normalizeValue(searchable.filter(Boolean).join(" ")).includes(target);
 }
 
 function payloadFor(kind, form, status = Number(form.status)) {
@@ -134,6 +158,7 @@ export default function ContentModerationPage() {
   const [formError, setFormError] = useState("");
   const [unresolved, setUnresolved] = useState(false);
   const [notice, setNotice] = useState("");
+  const [activeSearch, setActiveSearch] = useState("");
   const queryKey = ["wf05-moderation-rules", user.id, kind];
   const query = useQuery({
     queryKey,
@@ -154,8 +179,14 @@ export default function ContentModerationPage() {
     },
   });
 
-  const allItems = query.data || [];
+  const allItems = query.data || emptyItems;
   const ownItems = useMemo(() => allItems.filter((item) => isModerationOwner(item, user.id)), [allItems, user.id]);
+  const activeItems = useMemo(() => allItems.filter((item) => moderationStatus(item) === 2), [allItems]);
+  const filteredActiveItems = useMemo(
+    () => activeItems.filter((item) => matchesSearch(kind, item, activeSearch)),
+    [activeItems, activeSearch, kind],
+  );
+  const activeCount = query.isError ? "—" : query.data ? activeItems.length : "…";
   const duplicate = useMemo(() => {
     const target = normalizeValue(form.value);
     if (!target) return null;
@@ -221,9 +252,6 @@ export default function ContentModerationPage() {
   }
 
   if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><p className="workspace-eyebrow">CONTENT MANAGER / NỘI DUNG CẤM</p><h1>Nội dung cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend hiện chưa xác nhận owner scope và áp dụng keyword theo trạng thái Active. Bật API chỉ sau khi các điều kiện này được kiểm tra trên môi trường thử nghiệm.</p></section></main>;
-  if (query.isLoading) return <LoadingState label="Đang tải đề xuất kiểm duyệt" />;
-  if (query.isError && !query.data) return <ErrorState title="Không thể tải đề xuất kiểm duyệt" message={query.error.message} onRetry={() => query.refetch()} />;
-
   return (
     <main className="workspace-dashboard wf05-page">
       <header className="workspace-page-heading">
@@ -232,13 +260,12 @@ export default function ContentModerationPage() {
       </header>
 
       <nav className="wf05-tabs" aria-label="Loại đề xuất">
-        {Object.entries(kinds).map(([key, value]) => <button key={key} type="button" aria-pressed={kind === key} disabled={unresolved || saveMutation.isPending} onClick={() => { setKind(key); setEditor(null); setNotice(""); saveMutation.reset(); }}>{value.label}</button>)}
+        {Object.entries(kinds).map(([key, value]) => <button key={key} type="button" aria-pressed={kind === key} disabled={unresolved || saveMutation.isPending} onClick={() => { setKind(key); setActiveSearch(""); setEditor(null); setNotice(""); saveMutation.reset(); }}>{value.label}</button>)}
       </nav>
 
       <section className="wf05-list-panel" aria-labelledby="wf05-list-title">
         <div className="wf05-section-heading"><div><p className="workspace-eyebrow">CÁ NHÂN</p><h2 id="wf05-list-title">Đề xuất của tôi</h2></div><button className="workspace-button" type="button" onClick={() => openEditor()} disabled={unresolved || saveMutation.isPending}><Plus size={17} aria-hidden="true" /> Tạo đề xuất</button></div>
-        {query.isFetching && <p className="wf05-muted" role="status">Đang đồng bộ với máy chủ…</p>}
-        {ownItems.length ? <div className="wf05-rule-list">{ownItems.map((item) => {
+        {query.isPending ? <p className="wf05-muted" role="status">Đang tải đề xuất của bạn…</p> : query.isError ? <p className="wf05-muted" role="status">Chưa tải được đề xuất. Hãy thử lại ở phần danh mục đang áp dụng bên dưới.</p> : ownItems.length ? <div className="wf05-rule-list">{ownItems.map((item) => {
           const status = moderationStatus(item);
           const editable = status === 0 && !unresolved;
           return <article className="wf05-rule-row" key={item.id}>
@@ -246,6 +273,32 @@ export default function ContentModerationPage() {
             <div className="wf05-rule-actions">{editable ? <><button className="workspace-button workspace-button-quiet" type="button" onClick={() => openEditor(item)} disabled={saveMutation.isPending}>Sửa nháp</button><button className="workspace-button" type="button" onClick={() => sendDraft(item)} disabled={saveMutation.isPending || unresolved}>Gửi duyệt</button></> : status === 1 ? <span className="wf05-muted"><Clock size={15} aria-hidden="true" /> Đang chờ Admin</span> : null}</div>
           </article>;
         })}</div> : <div className="wf05-empty"><Prohibit size={25} aria-hidden="true" /><h3>Chưa có đề xuất của bạn</h3><p>Tạo bản nháp hoặc gửi quy tắc mới vào hàng chờ Admin.</p></div>}
+      </section>
+
+      <section className="wf05-list-panel" aria-labelledby="wf05-active-title">
+        <div className="wf05-section-heading">
+          <div>
+            <p className="workspace-eyebrow">DÙNG CHUNG</p>
+            <h2 id="wf05-active-title">Danh mục đang áp dụng <span className="wf05-active-count">{activeCount}</span></h2>
+          </div>
+        </div>
+        <label className="wf05-active-search">
+          <MagnifyingGlass size={18} aria-hidden="true" />
+          <span className="sr-only">Tìm trong danh mục {kinds[kind].label.toLocaleLowerCase("vi")}</span>
+          <input type="search" aria-label={`Tìm trong danh mục ${kinds[kind].label.toLocaleLowerCase("vi")}`} value={activeSearch} onChange={(event) => setActiveSearch(event.target.value)} placeholder={`Tìm ${kinds[kind].valueLabel.toLocaleLowerCase("vi")}, mô tả hoặc thuộc tính quy tắc`} />
+        </label>
+        {!query.isPending && !query.isError && <p className="wf05-active-results" aria-live="polite">Hiển thị {filteredActiveItems.length} / {activeItems.length} quy tắc đang áp dụng.</p>}
+        {query.isFetching && !query.isPending && <p className="wf05-muted" role="status">Đang đồng bộ với máy chủ…</p>}
+        {query.isPending ? <LoadingState label="Đang tải danh mục đang áp dụng" /> : query.isError ? <ErrorState title="Không thể tải danh mục đang áp dụng" message={query.error.message} onRetry={() => query.refetch()} /> : activeItems.length === 0 ? <EmptyState icon={Prohibit} title="Chưa có quy tắc đang áp dụng" message={`Chưa có ${kinds[kind].valueLabel.toLocaleLowerCase("vi")} nào ở trạng thái Active.`} /> : filteredActiveItems.length === 0 ? <EmptyState icon={MagnifyingGlass} title="Không tìm thấy quy tắc phù hợp" message="Thử tìm bằng nội dung, mô tả hoặc thuộc tính quy tắc khác." /> : <div className="wf05-rule-list">{filteredActiveItems.map((item) => (
+          <article className="wf05-rule-row wf05-active-rule" key={item.id}>
+            <div className="wf05-rule-copy">
+              <div className="wf05-rule-meta"><StatusBadge value="active" label="Đang áp dụng" tone="success" /></div>
+              <h3>{valueOf(kind, item) || "Chưa có nội dung"}</h3>
+              <p>{item.description || "Không có mô tả."}</p>
+              <dl className="wf05-rule-attributes">{ruleAttributes(kind, item).map((attribute) => <div key={attribute.field}><dt>{attribute.label}</dt><dd>{attribute.value}</dd></div>)}</dl>
+            </div>
+          </article>
+        ))}</div>}
       </section>
 
       {notice && <p className="workspace-inline-success" role="status">{notice}</p>}

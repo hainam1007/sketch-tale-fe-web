@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, CheckCircle, DotsThree, EyeSlash, FloppyDisk, Rocket, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, BookOpen, CheckCircle, DotsThree, EyeSlash, FloppyDisk, Rocket, WarningCircle, X } from "@phosphor-icons/react";
 import { Link, NavLink, Outlet, useBlocker, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
@@ -25,6 +25,7 @@ export default function StoryEditorLayout() {
   const isStudio = location.pathname.replace(/\/$/, "").endsWith("/pages");
   const queryClient = useQueryClient();
   const [validation, setValidation] = useState(null);
+  const [successToast, setSuccessToast] = useState(null);
   const [editorDirty, setEditorDirty] = useState(false);
   const [publishConfirming, setPublishConfirming] = useState(false);
   const publishAttemptRef = useRef(false);
@@ -43,6 +44,12 @@ export default function StoryEditorLayout() {
   const hasPendingContentWork = pendingStoryWork > 0 || pendingAssetUploads > 0;
 
   useEffect(() => { blockerRef.current = blocker; }, [blocker]);
+
+  useEffect(() => {
+    if (!successToast) return undefined;
+    const timeoutId = window.setTimeout(() => setSuccessToast(null), 4500);
+    return () => window.clearTimeout(timeoutId);
+  }, [successToast]);
 
   useEffect(() => {
     const currentBlocker = blockerRef.current;
@@ -95,7 +102,8 @@ export default function StoryEditorLayout() {
         queryClient.invalidateQueries({ queryKey: ["stories", user.id] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.storyPreview(user.id, storyId) }),
       ]);
-      setValidation({ type: "success", message: story.publishMessage || `Đã xuất bản truyện “${story.title}”.` });
+      setValidation(null);
+      setSuccessToast(`Truyện ${story.title} đã xuất bản thành công`);
     },
     onError: () => setValidation(null),
   });
@@ -214,6 +222,7 @@ export default function StoryEditorLayout() {
       return <NavLink key={suffix} to={`/content/stories/${storyId}${suffix}`} end={!suffix}>{label}{count !== undefined && <span className="story-tab-count" aria-label={`${count} mục`}>{count}</span>}</NavLink>;
     })}</nav>
     {visibleValidation && !(hasLocalOnlyChanges && visibleValidation.message.includes("chỉ được lưu trên thiết bị")) && <div className={`story-action-message ${visibleValidation.type === "error" ? "story-action-error" : "story-action-success"}`} role="status">{visibleValidation.type === "error" ? <WarningCircle size={17} aria-hidden="true" /> : <CheckCircle size={17} aria-hidden="true" />} {visibleValidation.message}{visibleValidation.type === "error" && <DismissButton onClick={() => setValidation(null)} />}</div>}
+    {successToast && <div className="story-editor-success-toast" role="status" aria-live="polite"><CheckCircle size={22} weight="fill" aria-hidden="true" /><strong>{successToast}</strong><button type="button" aria-label="Đóng thông báo" onClick={() => setSuccessToast(null)}><X size={18} aria-hidden="true" /></button></div>}
     <PublishIssues error={actionError} />
     <div className="story-editor-outlet" inert={publishMutation.isPending}>
       <Outlet context={{ story, assets: [], queryKey: queryKeys.story(user.id, storyId), setEditorDirty, refetchStory: storyQuery.refetch, onPublish: publish, isPublishing: publishMutation.isPending, publishError: actionError, validation: visibleValidation }} />

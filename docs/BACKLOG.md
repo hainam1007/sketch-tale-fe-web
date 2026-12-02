@@ -1,5 +1,25 @@
 # Backlog đang mở
 
+## FE product delta — 01/12/2026
+
+- CM gallery, Parent allowed themes/story recommends và tủ truyện read-only đã có caller source; các dòng lịch sử bên dưới ghi “chưa nối” là snapshot trước delta này. Còn nghiệm thu trên Render, gallery metadata/registry, reader generated story, favorite bền vững và quiz 403. Xem [kế hoạch sản phẩm](plans/PRODUCT_COMPLETION.md).
+- Audio nhiều track nằm ngoài phạm vi hoàn thiện hiện tại theo quyết định của người dùng.
+
+## FE delta 01/12/2026 — sau nối API `587eba1`
+
+- `ADM-DASH-01`: FE source đã nối 8 GET và hiển thị metric đúng field; còn xác nhận Render release, 401/403, kỳ/timezone, số liệu tiền/credit và tải dataset lớn. Recent subscriptions chưa có list trong aggregate.
+- `PAR-USAGE-01`/`PAR-VOCAB-01`: FE web đã nối GET và PUT reset theo thao tác Parent; POST event Child chỉ có adapter, chưa có màn Child web và chưa nghiệm thu Mobile. BE owner fail-open, nguy cơ đếm trùng/idempotency, client-declared `isCorrect` và reset/log inconsistency vẫn mở. Không xem build/lint là runtime nghiệm thu.
+
+## Sau Backend 01/12/2026 (`587eba1`)
+
+| ID | Source mới / việc còn mở | Điều kiện đóng |
+| --- | --- | --- |
+| ADM-DASH-01 | 8 GET dashboard Admin đã có; FE đã nối source ngày 01/12 nhưng chưa runtime. Source dashboard dùng payment Success và nhiều aggregate trong bộ nhớ. | Xác nhận release/response, 401/403 và từng widget đúng DTO; kiểm tra kỳ/ngày UTC+7, số liệu payment/credit với DB test, tải dữ liệu lớn; không biến missing thành 0. |
+| PAR-USAGE-01 | FE đã nối GET và PUT reset source, POST có adapter nhưng chưa tự phát event. `ValidateChildAccessAsync` có nhánh fail open; tạo nhân vật tự cộng log, POST client có thể cộng trùng; reset không xóa log. | BE fail closed theo JWT/owner, chốt một nguồn event và idempotency, reset nhất quán; Parent A/B/Child test và FE read-back runtime. |
+| PAR-VOCAB-01 | FE đã nối GET và PUT reset source, POST Child có adapter nhưng chưa có màn event. Owner check fail open khi identity/profile không nhận diện; quiz `isCorrect` do client tự khai. | BE owner fail closed, chốt scoring/trust boundary và retry/idempotency; FE/Mobile chỉ gửi event thật, test A/B và read-back runtime. |
+
+Các mục 27/11 và cũ bên dưới là trạng thái lịch sử khi có khác biệt. Chưa kiểm chứng Swagger/Render của commit mới; không sửa BE.
+
 ## P0 sau pull Backend 27/11/2026 (`f0e1ffb`)
 
 | ID | Cần xử lý | Điều kiện đóng |
@@ -73,7 +93,7 @@ Audit Parent 14/11 đã triển khai recovery hồ sơ, identity/session guards,
 | ID | Công việc | Điều kiện đóng |
 | --- | --- | --- |
 | PAR-03 | Approval history/filter/pagination, reason, revision và quyền vai nhạy cảm | Scope đúng bé, lưu/read reason, stale decision bị chặn; permission độc lập approve Character |
-| PAR-04 | Dashboard/progress/settings thật | Summary theo bé, phút đọc/từ vựng từ event, range/timezone; 0 khác missing; nối settings daily caps qua profile |
+| PAR-04 | Dashboard/progress/settings thật | Overview/progress đã nối usage 7/30 ngày và vocabulary lũy kế theo bé trong FE; còn nghiệm thu runtime/owner, nguồn phút đọc và truyện hoàn thành theo kỳ, quiz scoring, settings daily caps; 0 khác missing |
 | PAR-05 | Library riêng, favorite/hide/delete/recommendations | Resource thuộc bé, mutation đọc lại, tham chiếu story rõ; không lấy catalog template thay library |
 | PAY-02 | Lịch sử payment/credit | Order/currency/amount/status/time đúng nguồn; credit log không thay payment history |
 | WEB07–09 | Quiz/vocab, bỏ demo luồng chính sau migration, nghiệm thu/bàn giao Mobile | Scoring/log owner đúng, không fake kết quả; full reader E2E đúng role; Mobile có format/playback fixtures |

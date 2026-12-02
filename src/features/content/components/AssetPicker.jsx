@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { contentService } from "../services/contentService";
-import { assetCategory, validateAssetFile } from "../services/assetService";
+import { assetCategory, ASSET_CATEGORIES, validateAssetFile } from "../services/assetService";
 import { useContentAssets } from "../hooks/useStoryEditor";
 
 /** Shared asset picker with dialog and inline gallery presentations. */
@@ -23,7 +23,7 @@ export default function AssetPicker({ assets: providedAssets, value = "", onChan
   const [previewErrorCount, setPreviewErrorCount] = useState(0);
   const [failedAssetIds, setFailedAssetIds] = useState(() => new Set());
   const assets = useMemo(() => [...new Map([...(providedAssets || assetsQuery.data?.items || []), ...uploadedAssets].map((asset) => [asset.id, asset])).values()], [providedAssets, assetsQuery.data?.items, uploadedAssets]);
-  const visibleAssets = useMemo(() => assets.filter((asset) => (kind === "all" || asset.kind === kind) && (kind !== "image" || !category || assetCategory(asset) === category) && (!search || asset.name.toLowerCase().includes(search.toLowerCase()))), [assets, kind, category, search]);
+  const visibleAssets = useMemo(() => assets.filter((asset) => (kind === "all" || asset.kind === kind) && (kind !== "image" || !category || assetCategory(asset) === category || assetCategory(asset) === ASSET_CATEGORIES.UNSORTED) && (!search || asset.name.toLowerCase().includes(search.toLowerCase()))), [assets, kind, category, search]);
   const selectedAsset = assets.find((asset) => asset.id === value);
   useEffect(() => setPreviewErrorCount(0), [selectedAsset?.id, selectedAsset?.url]);
   const previewUrl = previewErrorCount === 0 ? selectedAsset?.url : "";
@@ -112,7 +112,7 @@ export default function AssetPicker({ assets: providedAssets, value = "", onChan
     {selectedAsset ? <div className="asset-picker-selected">
       {selectedAsset.kind === "audio" ? selectedAsset.url ? <audio controls preload="none" src={selectedAsset.url} aria-label={`Nghe ${selectedAsset.name}`} /> : <div className="asset-picker-missing" role="alert">Tệp âm thanh này không còn khả dụng.</div> : previewUrl ? <img className="asset-picker-preview" src={previewUrl} alt={`Xem trước ${selectedAsset.name}`} onError={() => setPreviewErrorCount(1)} /> : <div className="asset-picker-missing" role="alert">Tệp này không còn khả dụng. Hãy chọn tư liệu khác hoặc tải tệp lên lại.</div>}
       <div className="asset-picker-meta"><strong>{selectedAsset.name}</strong><small>{selectedAsset.mimeType || selectedAsset.kind} · {formatAssetSize(selectedAsset.size)}</small></div>
-    </div> : <p className="asset-picker-empty">{emptyLabel}</p>}
+    </div> : emptyLabel ? <p className="asset-picker-empty">{emptyLabel}</p> : null}
     {dialogOpen && <div className="asset-picker-dialog-backdrop" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") closeDialog(); }} onMouseDown={(event) => { if (event.target === event.currentTarget) closeDialog(); }}>
       <section className="asset-picker-dialog" role="dialog" aria-modal="true" aria-labelledby={`${id}-dialog-title`}>
         <div className="asset-picker-dialog-heading"><div><p className="workspace-eyebrow">KHO TƯ LIỆU</p><h2 id={`${id}-dialog-title`}>Chọn {label.toLowerCase()}</h2></div><button className="icon-button" type="button" onClick={closeDialog} aria-label="Đóng hộp chọn tư liệu"><X size={18} aria-hidden="true" /></button></div>

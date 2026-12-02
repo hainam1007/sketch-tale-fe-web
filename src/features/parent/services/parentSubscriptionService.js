@@ -91,12 +91,11 @@ export const parentSubscriptionService = {
     }
 
     const parentProfile = field(profile, "parentProfile", "ParentProfile");
-    const nestedParentProfileId = field(parentProfile, "parentProfileId", "ParentProfileId");
-    // In the current BE model ParentProfile.Id is the User.Id (the profile
-    // repository resolves it with p.Id == userId). The DTO mapping does not
-    // populate ParentProfileDto.ParentProfileId, so use the already verified
-    // authenticated profile ID when that DTO field is missing or Guid.Empty.
-    const parentProfileId = isUsableId(nestedParentProfileId) ? nestedParentProfileId : profileUserId;
+    const profileId = field(parentProfile, "id", "Id");
+    const legacyProfileId = field(parentProfile, "parentProfileId", "ParentProfileId");
+    // ParentProfileDto now exposes id. Older releases may only return the
+    // previous field, while the current model uses User.Id as profile PK.
+    const parentProfileId = [profileId, legacyProfileId, profileUserId].find(isUsableId);
     if (!isUsableId(parentProfileId)) {
       throw apiError("PARENT_SUBSCRIPTION_PARENT_PROFILE_MISSING", "Hồ sơ tài khoản chưa có mã ParentProfile để tải đăng ký.");
     }

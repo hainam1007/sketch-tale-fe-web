@@ -1,5 +1,13 @@
 # Kế hoạch nối API thật còn mở — cập nhật 27/11/2026
 
+## Điều chỉnh sau Backend `587eba1` — 01/12/2026
+
+Kế hoạch chi tiết có thể giao cho khung chat mới: [NEW_API_INTEGRATION_587eba1.md](NEW_API_INTEGRATION_587eba1.md).
+
+- Admin: 8 dashboard GET đã có trong BE và FE `AdminOverviewPage` đã nối source ngày 01/12. Còn kiểm tra kỳ, timezone, payment Success và field Draft + Pending của moderation trên đúng release; chưa đánh dấu runtime real.
+- Parent: GET daily usage và vocabulary summary/detail đã nối vào progress source; PUT reset chỉ chạy khi Parent bấm xác nhận. POST usage/vocab có adapter nhưng chưa tự gửi event: nguồn event đang có nguy cơ cộng hai lần, retry không idempotent, quiz correctness do client khai và reset limit chưa nhất quán với log.
+- BE `main`/`origin/main` cùng `587eba1`; FE đã thêm route allowlist/caller cho ba nhóm mới. Các bước 27/11 bên dưới là baseline trước delta này. Không sửa Backend hoặc suy source mới đã deploy.
+
 ## Điều chỉnh sau pull `f0e1ffb`
 
 - Bước reader: `GET /api/story-template/stories` và list theo education theme nay chỉ trả Active, route `{id}` theo theme đã bind đúng. Tuy vậy `GET /stories/{id}` vẫn trả các trạng thái khác Inactive; FE phải giữ kiểm tra Active và BE cần gate direct read. Child list tổng dùng hợp allowed themes/recommendations nếu có cấu hình; list theo theme chỉ xét allowed themes, cần BE thống nhất policy.

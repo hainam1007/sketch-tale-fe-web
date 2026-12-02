@@ -10,10 +10,10 @@ export const MAX_AUDIO_SIZE = 25 * 1024 * 1024;
 export const IMAGE_MIME_TYPES = Object.freeze(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 export const AUDIO_MIME_TYPES = Object.freeze(["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/webm", "audio/mp4", "audio/aac"]);
 
-export const ASSET_CATEGORIES = Object.freeze({ CHARACTER: "character", BACKGROUND: "background" });
+export const ASSET_CATEGORIES = Object.freeze({ CHARACTER: "character", BACKGROUND: "background", UNSORTED: "unsorted" });
 
 export function assetCategory(asset) {
-  if (asset?.category === ASSET_CATEGORIES.CHARACTER || asset?.category === ASSET_CATEGORIES.BACKGROUND) return asset.category;
+  if ([ASSET_CATEGORIES.CHARACTER, ASSET_CATEGORIES.BACKGROUND, ASSET_CATEGORIES.UNSORTED].includes(asset?.category)) return asset.category;
   const identity = `${asset?.id || ""} ${asset?.name || ""}`.toLocaleLowerCase();
   if (/^asset-bobby-(garden|hallway|living-room)$/.test(asset?.id || "")) return ASSET_CATEGORIES.BACKGROUND;
   return /role-default|asset-bobby|bobby|nhan-vat|nhân vật|character|pose/.test(identity) ? ASSET_CATEGORIES.CHARACTER : ASSET_CATEGORIES.BACKGROUND;
@@ -204,11 +204,55 @@ export function uploadAsset({ file, signal, category = ASSET_CATEGORIES.BACKGROU
   });
 }
 
+export function uploadContentAudio({ file, signal }) {
+  const validationErrors = validateAssetFile(file, "audio");
+  if (Object.keys(validationErrors).length) {
+    const error = new Error(Object.values(validationErrors)[0]);
+    error.fieldErrors = validationErrors;
+    return Promise.reject(error);
+  }
+
+  if (featureApiModes.content !== "real") return uploadAsset({ file, signal });
+
+  const body = new FormData();
+  body.append("file", file, file.name || "audio");
+  return contentRequest({ path: "/upload/content-manager-audio", method: "POST", body, signal }).then((response) => {
+    const url = response?.audioUrl ?? response?.AudioUrl;
+    if (typeof url !== "string" || !url.trim()) {
+      throw new ApiError({ status: 502, code: "CONTENT_AUDIO_UPLOAD_RESPONSE_INVALID", message: "Backend không trả về đường dẫn âm thanh đã tải lên." });
+    }
+    return {
+      id: `audio-upload-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`,
+      name: file.name || "audio",
+      kind: "audio",
+      size: file.size,
+      mimeType: file.type,
+      url,
+      source: "cloudinary",
+      uploadedToBackend: true,
+    };
+  });
+}
+
 export async function listAssets({ signal } = {}) {
   if (featureApiModes.content === "real") {
-    const backend = await listBackendAssets(signal);
-    const { items: mockItems } = await listMockAssets({ signal });
-    const uploadedAssets = (await listLocalAssets()).filter((record) => record.uploadedToBackend && record.remoteUrl).map((record) => ({
+    const [backendResult, galleryResult, localRecords] = await Promise.all([
+      listBackendAssets(signal).then((value) => ({ value, error: null }), (error) => {
+        if (signal?.aborted) throw error;
+        return { value: { items: [] }, error };
+      }),
+      contentRequest({ path: "/upload/content-manager-images", signal })
+        .then((value) => ({ value, error: null }), (error) => {
+          if (signal?.aborted) throw error;
+          return { value: [], error };
+        }),
+      listLocalAssets(),
+    ]);
+    const backend = backendResult.value;
+    const galleryValid = Array.isArray(galleryResult.value)
+      && galleryResult.value.every((url) => typeof url === "string" && url.trim());
+    const galleryResponse = galleryValid ? galleryResult.value : [];
+    const uploadedAssets = localRecords.filter((record) => record.uploadedToBackend && record.remoteUrl).map((record) => ({
       id: record.assetId,
       name: record.name || "image",
       kind: record.kind || "image",
@@ -221,9 +265,32 @@ export async function listAssets({ signal } = {}) {
       readOnly: true,
       createdAt: new Date(record.updatedAt || Date.now()).toISOString(),
     }));
-    const uniqueAssets = new Map([...backend.items.map((asset) => ({ ...asset, category: assetCategory(asset) })), ...mockItems, ...uploadedAssets].map((asset) => [asset.id, asset]));
-    const items = [...uniqueAssets.values()];
-    return { ...backend, items, total: items.length, pageSize: items.length || 1, totalPages: 1 };
+    if (backendResult.error && (galleryResult.error || !galleryValid) && uploadedAssets.length === 0) throw backendResult.error;
+    const localByUrl = new Map(uploadedAssets.map((asset) => [asset.url, asset]));
+    const galleryAssets = galleryResponse.map((url) => localByUrl.get(url) || {
+      id: `gallery:${url}`,
+      name: url.split("/").pop()?.split("?")[0] || "Ảnh đã tải lên",
+      kind: "image",
+      category: ASSET_CATEGORIES.UNSORTED,
+      mimeType: "image/*",
+      size: 0,
+      url,
+      source: "cloudinary",
+      uploadedToBackend: true,
+      readOnly: true,
+    });
+    const itemsByUrl = new Map();
+    for (const asset of [...backend.items.map((item) => ({ ...item, category: assetCategory(item) })), ...uploadedAssets, ...galleryAssets]) {
+      if (!itemsByUrl.has(asset.url)) itemsByUrl.set(asset.url, asset);
+    }
+    const items = [...itemsByUrl.values()];
+    return {
+      ...backend, items, total: items.length, pageSize: items.length || 1, totalPages: 1,
+      warnings: [
+        ...(backendResult.error ? ["Chưa tải được ảnh tham chiếu trong truyện. Ảnh upload vẫn được hiển thị."] : []),
+        ...(galleryResult.error || !galleryValid ? ["Chưa tải được ảnh đã upload từ máy chủ. Ảnh trong truyện và ảnh đã ghi nhớ trên thiết bị vẫn được hiển thị."] : []),
+      ],
+    };
   }
   const response = await contentRequest({ path: "/content/assets", signal });
   if (!isFeatureMockMode("content")) return response;

@@ -62,12 +62,12 @@ export function EditorMutationMessage({ mutation, showSuccess = true }) {
   return null;
 }
 
-export function EditorField({ label, name, value, onChange, error, children, ...props }) {
+export function EditorField({ label, name, value, onChange, error, required = false, children, ...props }) {
   const id = `story-editor-${name}`;
   return (
     <div className="editor-field">
-      <label htmlFor={id}>{label}</label>
-      {children || <input id={id} name={name} value={value} onChange={(event) => onChange(event.target.value)} {...props} />}
+      <label htmlFor={id}>{label}{required && <span className="editor-required-mark" aria-hidden="true"> *</span>}</label>
+      {children || <input id={id} name={name} value={value} required={required} onChange={(event) => onChange(event.target.value)} {...props} />}
       {error && <small className="editor-field-error">{error}</small>}
     </div>
   );

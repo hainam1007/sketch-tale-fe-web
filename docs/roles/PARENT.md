@@ -1,5 +1,27 @@
 # Parent — trạng thái và contract sử dụng
 
+## Danh sách hồ sơ bé — FE source 02/12/2026
+
+`parentProfileService.list` ưu tiên `GET /api/child-profiles` theo JWT Parent từ source Backend mới. Nếu release đang chạy chưa có route này và trả 404/501, FE mới gọi route cũ `GET /api/parent-profiles/child?parentId=...`; 401/403/500 hoặc response sai không được đổi route. Hai ca intercept route mới/cũ qua. Swagger Render timeout sau 25 giây nên chưa xác nhận release đang dùng route nào.
+
+`parentSubscriptionService` đã chuyển sang ưu tiên `parentProfile.id` từ `/auth/profile`, sau đó mới xét field cũ và User ID. Production vẫn disabled cho GET subscription; không suy payment thành công chỉ từ return URL.
+
+## Cài đặt và tủ truyện bé — FE source 01/12/2026
+
+Trang Cài đặt hồ sơ thật đọc/ghi `GET/PUT /api/child-profiles/{id}/allowed-themes` và `/story-recommends`; PUT được GET lại để xác nhận. Nút “Đề xuất truyện” ở reader dùng cùng API cho từng bé, thay cho lưu demo khi đang ở Parent live. Nếu lưu nhiều bé lỗi giữa chừng, UI báo có thể đã lưu một phần và tải lại. Tủ truyện hồ sơ thật đọc `GET /api/generated-stories/child-profiles/{id}` và `GET /api/reading-logs/child-profiles/{id}/completed`, ghép tên/cover từ log hoặc catalog; liên kết “Đọc truyện mẫu” không phải reader bản generated. Danh sách “Đã lưu” ở thư viện Parent vẫn chỉ trên trình duyệt và được ghi nhãn. Đây là FE source + intercept, chưa nghiệm thu Render; xem [kế hoạch](../plans/PRODUCT_COMPLETION.md).
+
+## Tổng quan bé — nối API 01/12/2026
+
+Với hồ sơ thật, `/parent/children/:childId` đi qua `ParentChildExperience → LiveChildSection` nên trước đây hiện bốn dấu `—` dù `/progress` đã có caller. Overview nay dùng `GET /child-daily-usage-logs/child-profiles/{id}?fromDate&toDate` cho phút dùng ứng dụng, lượt đọc, nhân vật tạo và nhật ký 7/30 ngày; `GET /child-vocabulary-progresses/child-profiles/{id}` cho số từ đã học lũy kế. Nhãn theo đúng DTO BE, phân biệt `0`, đang tải và lỗi. Route tab Tiến độ trong nhánh hồ sơ thật nay render `LiveChildProgressPage` thay vì chỉ quiz history. Chưa nghiệm thu response/runtime trên Render; `ReadingLog` và quiz chưa đủ nguồn để gọi các số trên là phút đọc, truyện hoàn thành hoặc tỷ lệ quiz theo kỳ.
+
+## FE tiến độ bé đã nối source — 01/12/2026
+
+`/parent/children/:childId/progress` dùng `LiveChildProgressPage` và `childLearningService`: GET usage hôm nay/7 hoặc 30 ngày/ngày chọn, GET vocab tổng quan/từ/truyện/trang. Lượt đọc và phút dùng app không được ghi nhầm thành truyện hoàn thành/phút đọc; vocab là tổng toàn thời gian, còn quiz history dùng capability riêng. Nút reset daily limits và từng từ yêu cầu xác nhận rồi refetch; BE reset daily limits chưa đồng bộ log hôm nay, nên kết quả có thể thay đổi sau lần ghi tiếp. Adapter POST event đã có nhưng không được tự gọi từ web Parent. FE source build/lint qua, chưa nghiệm thu API thật; owner gate BE vẫn là vấn đề cần sửa, dù lượt nối FE này không đợi nó.
+
+## Usage và từ vựng của bé — BE source 01/12/2026 (`587eba1`)
+
+BE có `GET /api/child-daily-usage-logs/child-profiles/{id}/today`, `/by-date/{logDate}` và summary theo `fromDate/toDate`; `GET /api/child-vocabulary-progresses/child-profiles/{id}` cùng detail theo từ/truyện/trang. DTO có phút dùng app, lượt tạo nhân vật/đọc truyện, remaining limits, từ đã học/mastered và accuracy. **FE Parent đã thêm caller trong lượt 01/12 ở trên**, nhưng PAR-04 chưa nghiệm thu runtime và thiếu nguồn cho phút đọc/truyện hoàn thành/từ trong kỳ. API ghi usage nhận delta do client gửi; tạo nhân vật còn tự cộng count ở BE. Vocab quiz nhận `isCorrect` từ client. Các service owner-check chưa fail closed khi JWT/profile không nhận diện được; cần BE xử lý và kiểm tra Parent A/B, Child A/B trước khi dùng dữ liệu thật. Reset daily limits không xóa log nên lần ghi kế tiếp có thể trừ lại. Xem [contract](../api/CONTRACTS.md) và [backlog](../BACKLOG.md).
+
 ## Ảnh hưởng pull Backend 27/11/2026 (`f0e1ffb`)
 
 Parent catalog `GET /api/story-template/stories` nay chỉ nhận story Active. Route theo education theme đã sửa `{id}` binding và cũng chỉ nhận Active. Tuy nhiên detail `GET /api/story-template/stories/{id}` vẫn trả Draft/Pending/Archived khi biết ID; cần BE chặn direct read trước khi coi library an toàn. Child catalog có thêm lọc allowed themes/recommendations, nhưng khi cả hai danh sách rỗng thì vẫn trả toàn bộ Active; list theo theme không áp dụng ngoại lệ recommendation. BE cần chốt policy và kiểm thử với Parent/Child thật. FE hiện vẫn chọn reader route `pages` ở hai file env; route source `published` của BE local chưa được xác nhận trên deploy. Job hết hạn subscription đã bỏ `AsNoTracking` ở repository, còn cần DB test và xử lý trường hợp thiếu FREEPLAN. Xem [contract](../api/CONTRACTS.md).
@@ -50,7 +72,8 @@ Audit cập nhật 16/11/2026; `source-wired` không đồng nghĩa runtime veri
 | Character approvals | `parentApprovalService` + `ParentApprovalsLive`, real | **Đã nối 4 API**; nghiệm thu quyền và refetch; chưa history/reason/revision/sensitive permission |
 | Checkout / return | `parentPaymentService`, real; `ParentPaymentReturnPage` GET lại `/auth/profile` | Checkout trả checkoutUrl; return giữ trạng thái chờ, chỉ đọc lại profile; BE local chưa đồng bộ plan vào ParentProfile sau webhook |
 | Subscription | `parentSubscriptionService`, development real theo yêu cầu; production disabled | FE lấy ParentProfileId từ `/auth/profile`; nếu DTO thiếu/Guid.Empty thì dùng User.Id đã xác minh (BE local model/repository dùng cùng ID). Đọc `GET /subscriptions/parent-profile/{id}`, kiểm tra owner/session ở UI. BE route chưa Authorize/owner scope nên không coi là an toàn và không bật production; BE mapper cũng cần điền ParentProfileId rõ ràng |
-| Dashboard, library cá nhân, settings mở rộng, exports/report | Core mock/thiếu contract | Có nhãn mô phỏng; catalog template không phải thư viện riêng của bé |
+| Progress usage/vocabulary | `childLearningService`, real | Màn `/progress` đã nối GET/PUT; chưa nghiệm thu runtime, POST Child chưa có consumer web, owner/reset BE còn hở |
+| Dashboard tổng, library cá nhân, settings mở rộng, exports/report | Core mock/thiếu contract | Có nhãn mô phỏng; catalog template không phải thư viện riêng của bé |
 
 ## Duyệt nhân vật: contract đã xác định từ BE
 
@@ -78,7 +101,7 @@ Path dưới đây có prefix `/api`. Mode là `.env.production` trong repo, kh�
 | UI/action | Caller/service | Method/path | Payload → response / lưu-đọc | Quyền/ownership | Mode | Trạng thái | Thiếu sót | Ưu tiên | Nghiệm thu |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Login / khôi phục profile | AuthPage → authService/AuthProvider | POST auth/login; GET auth/profile | identifier/password → cặp token; profile envelope data | JWT identity; UI guard theo role | real | S, R 200 | Chưa runtime expired/revoked | P0 | Đúng role/profile, không giữ cache account cũ |
-| Refresh | httpClient | POST auth/refresh-token | Bearer cũ + refreshToken → cặp mới | Local lifetime exception chỉ refresh; rotation cần BE test | real | S, I single-flight/logout race | Rotation nguyên tử/reuse, token binding | P0 | Concurrent refresh nhất quán; logout không hồi sinh phiên |
+| Refresh | httpClient | POST auth/refresh-token | refreshToken → cặp mới | Refresh credential kiểm tra và xoay vòng ở BE; access JWT có thể hết hạn khi rời app | real | S, I single-flight/logout race | Rotation nguyên tử/reuse | P0 | Quay lại từ PayOS vẫn giữ phiên; concurrent refresh nhất quán; logout không hồi sinh phiên |
 | Logout | authService → AuthProvider | POST auth/logout | Không body → message; clear token/cache | JWT; chưa chứng minh mọi thiết bị bị revoke | real | S, R 200; I late response | Multi-tab runtime/restart blacklist | P0 | Logout lỗi vẫn xóa local; response cũ không đọc lại bằng tài khoản mới |
 | Hồ sơ Parent / đổi mật khẩu | ProfilePage → authService | GET auth/profile; POST auth/change-password | currentPassword/newPassword → message | Tài khoản JWT; không dùng PUT users dành Admin | real | S; R profile | Không có self-profile update caller/contract; password chưa runtime | P1 | Không báo đã sửa tên/avatar khi chưa có API; password lỗi giữ form |
 | Tạo bé | NewChildPage → registerChildAccount | POST auth/register/child; GET `parent-profiles/child?parentId={authProfileId}` sau tạo | username/password/nickName → message, childProfileId ở local; đọc lại danh sách | Parent JWT; endpoint list chỉ lọc theo query parentId, chưa bind với JWT | real Auth | S, I; R GET theo hai Parent: đúng route trả đúng danh sách; chưa mutation runtime | BE cần owner gate | P0 | Gửi một lần; GET retry không POST lại; Parent B không đọc danh sách A |
