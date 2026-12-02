@@ -53,7 +53,6 @@ export default function LiveChildSection({ child, userId, section }) {
     return <>
       <LiveChildProfilePage childId={child.id} />
       <ChildPreferencesLive childId={child.id} />
-      <Unavailable title="Cài đặt mở rộng" message="Mục tiêu đọc, lịch nhắc và quyền chia sẻ chưa khả dụng." />
     </>;
   }
   if (section === "library") {

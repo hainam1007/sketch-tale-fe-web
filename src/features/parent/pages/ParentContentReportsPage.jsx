@@ -8,6 +8,7 @@ import "../parent-content-reports.css";
 
 const statusLabels = { 0: "Chờ xử lý", 1: "Đang xem xét", 2: "Đã giải quyết", 3: "Không vi phạm" };
 const statusStyles = { 0: "pending", 1: "processing", 2: "resolved", 3: "dismissed" };
+const targetTypeLabels = { 0: "NHÂN VẬT", 1: "TRUYỆN", 2: "TRANG TRUYỆN" };
 
 function formatDate(value) {
   if (!value || Number.isNaN(Date.parse(value))) return "—";
@@ -43,7 +44,7 @@ export default function ParentContentReportsPage() {
           {query.data.map((report) => (
             <article className="parent-content-report-row" key={report.id}>
               <div>
-                <p className="workspace-eyebrow">TRUYỆN · {formatDate(report.createdAt)}</p>
+                <p className="workspace-eyebrow">{targetTypeLabels[report.targetType] || "NỘI DUNG"} · {formatDate(report.createdAt)}</p>
                 <h2>{report.targetTitle || "Nội dung truyện"}</h2>
                 <p>{report.reason}</p>
               </div>

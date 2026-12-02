@@ -1,4 +1,5 @@
-import { Palette } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
+import { Palette, X } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/feedback/States";
 import { parentApprovalService } from "../services/parentApprovalService";
@@ -13,10 +14,22 @@ function statusLabel(value) {
 }
 
 export default function ParentCharactersLive({ child, userId }) {
+  const [selectedCharacter, setSelectedCharacter] = useState(null);
+  const dialogRef = useRef(null);
   const query = useQuery({
     queryKey: ["parent-child-characters", userId, child.id],
     queryFn: ({ signal }) => parentApprovalService.listCharactersForChild({ childId: child.id, signal }),
   });
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!selectedCharacter || !dialog || dialog.open) return undefined;
+
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, [selectedCharacter]);
 
   return (
     <section className="family-panel parent-character-gallery" aria-labelledby="parent-character-gallery-title">
@@ -36,7 +49,14 @@ export default function ParentCharactersLive({ child, userId }) {
                 <article className="parent-character-tile" key={character.id}>
                   <div className="parent-character-image">
                     {character.characterImageUrl || character.originalDrawingImageUrl
-                      ? <img src={character.characterImageUrl || character.originalDrawingImageUrl} alt={`Nhân vật ${character.characterName || "chưa đặt tên"}`} loading="lazy" />
+                      ? <button
+                        className="parent-character-image-trigger"
+                        type="button"
+                        aria-label={`Xem ảnh lớn của ${character.characterName || "nhân vật"}`}
+                        onClick={() => setSelectedCharacter(character)}
+                      >
+                        <img src={character.characterImageUrl || character.originalDrawingImageUrl} alt={`Nhân vật ${character.characterName || "chưa đặt tên"}`} loading="lazy" />
+                      </button>
                       : <Palette size={36} aria-hidden="true" />}
                   </div>
                   <div className="parent-character-copy">
@@ -46,6 +66,30 @@ export default function ParentCharactersLive({ child, userId }) {
                 </article>
               ))}
             </div>}
+      {selectedCharacter && (
+        <dialog
+          className="parent-character-lightbox"
+          ref={dialogRef}
+          aria-labelledby="parent-character-lightbox-title"
+          onClose={() => setSelectedCharacter(null)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) event.currentTarget.close();
+          }}
+        >
+          <header className="parent-character-lightbox-heading">
+            <h2 id="parent-character-lightbox-title">{selectedCharacter.characterName || "Nhân vật chưa đặt tên"}</h2>
+            <button className="parent-character-lightbox-close" type="button" aria-label="Đóng ảnh" onClick={() => dialogRef.current?.close()}>
+              <X size={21} aria-hidden="true" />
+            </button>
+          </header>
+          <div className="parent-character-lightbox-stage">
+            <img
+              src={selectedCharacter.characterImageUrl || selectedCharacter.originalDrawingImageUrl}
+              alt={`Ảnh đầy đủ của ${selectedCharacter.characterName || "nhân vật"}`}
+            />
+          </div>
+        </dialog>
+      )}
     </section>
   );
 }

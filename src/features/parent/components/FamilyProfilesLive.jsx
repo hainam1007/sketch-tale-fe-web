@@ -1,5 +1,5 @@
 import { ArrowClockwise, Plus } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { parentProfileService } from "../services/parentProfileService";
@@ -12,6 +12,7 @@ import "../parent-experience.css";
 
 export default function FamilyProfilesLive({ showAddAction = false, showMascot = showAddAction }) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: ["parent-live-profiles-v2", user.id],
     queryFn: ({ signal }) => parentProfileService.list({ user, signal }),
@@ -43,7 +44,10 @@ export default function FamilyProfilesLive({ showAddAction = false, showMascot =
             type="button"
             aria-label="Làm mới hồ sơ"
             disabled={query.isFetching}
-            onClick={() => query.refetch()}
+            onClick={() => {
+              query.refetch();
+              queryClient.invalidateQueries({ queryKey: ["child-daily-usage-today", user.id] });
+            }}
           >
             <ArrowClockwise size={19} aria-hidden="true" /> Làm mới
           </button>
@@ -56,6 +60,7 @@ export default function FamilyProfilesLive({ showAddAction = false, showMascot =
             profile={profile}
             index={index}
             userId={user.id}
+            liveUsage
             key={profile.id}
           />
         ))}

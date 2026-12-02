@@ -49,6 +49,66 @@ function collectionItems(response, label) {
   throw new Error(`Backend trả danh sách ${label} không đúng định dạng.`);
 }
 
+async function getContentReportRecord({ reportId, signal }) {
+  const item = await moduleApiRequest("adminReports", {
+    path: `/content-reports/${encodeURIComponent(reportId)}`,
+    signal,
+  });
+  if (!item || typeof item !== "object" || Array.isArray(item) || item.id !== reportId) {
+    throw new Error("Backend trả chi tiết báo cáo không hợp lệ.");
+  }
+  return item;
+}
+
+async function getContentReportEnrichment({ item, signal }) {
+  const [usersResult, pagesResult] = await Promise.allSettled([
+    loadUserDirectory(signal),
+    Number(item.targetType) === 1
+      ? moduleApiRequest("adminReports", {
+          path: `/storypage-template/pages/by-story/${encodeURIComponent(item.targetId)}`,
+          signal,
+        })
+      : Promise.resolve([]),
+  ]);
+  const usersMap = usersResult.status === "fulfilled" ? usersResult.value : {};
+  let targetPages = [];
+  let targetPagesError = "";
+  if (Number(item.targetType) === 1) {
+    if (pagesResult.status === "rejected") {
+      targetPagesError = pagesResult.reason?.message || "Không thể tải các trang truyện.";
+    } else {
+      try {
+        targetPages = collectionItems(pagesResult.value, "trang truyện")
+          .filter((page) => {
+            const storyId = page.storyTemplateId ?? page.StoryTemplateId;
+            return !storyId || storyId.toLowerCase() === item.targetId.toLowerCase();
+          })
+          .map((page) => ({
+            ...page,
+            id: page.id ?? page.Id,
+            pageNumber: page.pageNumber ?? page.PageNumber,
+            rawText: page.rawText ?? page.RawText,
+            backgroundUrl: page.backgroundUrl ?? page.BackgroundUrl,
+            audioNarrationUrl: page.audioNarrationUrl ?? page.AudioNarrationUrl,
+          }))
+          .sort((left, right) => Number(left.pageNumber) - Number(right.pageNumber));
+      } catch (error) {
+        targetPagesError = error.message || "Backend trả danh sách trang truyện không hợp lệ.";
+      }
+    }
+  }
+  const reporter = resolveUserFromDirectory(item.createBy, usersMap);
+  const targetOwner = resolveUserFromDirectory(item.targetOwnerId, usersMap);
+  return {
+    reporterName: reporter.name,
+    reporterEmail: reporter.email,
+    targetOwnerName: targetOwner.name,
+    targetOwnerEmail: targetOwner.email,
+    targetPages,
+    targetPagesError,
+  };
+}
+
 function mapAdminUser(user, profile = null) {
   profile = user?.parentProfile ?? profile;
   if (!user || typeof user !== "object" || Array.isArray(user) || typeof user.id !== "string") {
@@ -214,68 +274,26 @@ export const adminService = {
     }));
   },
 
+  getContentReportRecord,
+  getContentReportEnrichment,
   getContentReport: async ({ reportId, signal }) => {
-    const item = await moduleApiRequest("adminReports", {
-      path: `/content-reports/${encodeURIComponent(reportId)}`,
-      signal,
-    });
-    if (!item || typeof item !== "object" || Array.isArray(item) || item.id !== reportId) {
-      throw new Error("Backend trả chi tiết báo cáo không hợp lệ.");
-    }
-    const [usersResult, pagesResult] = await Promise.allSettled([
-      loadUserDirectory(signal),
-      Number(item.targetType) === 1
-        ? moduleApiRequest("adminReports", {
-            path: `/storypage-template/pages/by-story/${encodeURIComponent(item.targetId)}`,
-            signal,
-          })
-        : Promise.resolve([]),
-    ]);
-    const usersMap = usersResult.status === "fulfilled" ? usersResult.value : {};
-    let targetPages = [];
-    let targetPagesError = "";
-    if (Number(item.targetType) === 1) {
-      if (pagesResult.status === "rejected") {
-        targetPagesError = pagesResult.reason?.message || "Không thể tải các trang truyện.";
-      } else {
-        try {
-          targetPages = collectionItems(pagesResult.value, "trang truyện")
-            .filter((page) => {
-              const storyId = page.storyTemplateId ?? page.StoryTemplateId;
-              return !storyId || storyId.toLowerCase() === item.targetId.toLowerCase();
-            })
-            .map((page) => ({
-              ...page,
-              id: page.id ?? page.Id,
-              pageNumber: page.pageNumber ?? page.PageNumber,
-              rawText: page.rawText ?? page.RawText,
-              backgroundUrl: page.backgroundUrl ?? page.BackgroundUrl,
-              audioNarrationUrl: page.audioNarrationUrl ?? page.AudioNarrationUrl,
-            }))
-            .sort((left, right) => Number(left.pageNumber) - Number(right.pageNumber));
-        } catch (error) {
-          targetPagesError = error.message || "Backend trả danh sách trang truyện không hợp lệ.";
-        }
-      }
-    }
-    const reporter = resolveUserFromDirectory(item.createBy, usersMap);
-    const targetOwner = resolveUserFromDirectory(item.targetOwnerId, usersMap);
-    return {
-      ...item,
-      reporterName: reporter.name,
-      reporterEmail: reporter.email,
-      targetOwnerName: targetOwner.name,
-      targetOwnerEmail: targetOwner.email,
-      targetPages,
-      targetPagesError,
-    };
+    const item = await getContentReportRecord({ reportId, signal });
+    return { ...item, ...await getContentReportEnrichment({ item, signal }) };
   },
 
-  updateContentReportStatus: async ({ reportId, status, suspendTargetOwner = false, suspensionDays, restoreTargetOwner = false, decisionNote, signal }) => {
+  updateContentReportStatus: async ({ reportId, targetType, targetId, reason, status, suspendTargetOwner = false, suspensionDays, restoreTargetOwner = false, decisionNote, signal }) => {
     return moduleApiRequest("adminReports", {
       path: `/content-reports/${encodeURIComponent(reportId)}`,
       method: "PATCH",
-      body: mutationBody({ status: Number(status), suspendTargetOwner: Boolean(suspendTargetOwner), restoreTargetOwner: Boolean(restoreTargetOwner), ...(decisionNote !== undefined ? { decisionNote: String(decisionNote).trim() } : {}), ...(suspendTargetOwner ? { suspensionDays: Number(suspensionDays) } : {}) }),
+      body: mutationBody({
+        targetType: targetType === undefined ? undefined : Number(targetType),
+        targetId,
+        reason,
+        status: Number(status),
+        ...(suspendTargetOwner ? { suspendTargetOwner: true, suspensionDays: Number(suspensionDays) } : {}),
+        ...(restoreTargetOwner ? { restoreTargetOwner: true } : {}),
+        ...(decisionNote?.trim() ? { decisionNote: String(decisionNote).trim() } : {}),
+      }),
       signal,
       forceReal: true,
     });

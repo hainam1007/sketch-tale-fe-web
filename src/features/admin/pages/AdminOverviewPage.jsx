@@ -78,7 +78,7 @@ function presetRange(preset) {
   };
 }
 function scope(data, filter) {
-  return `${dateLabel(data?.fromDate ?? filter.fromDate)} – ${dateLabel(data?.toDate ?? filter.toDate)} · theo ${(data?.groupBy ?? filter.groupBy) === "month" ? "tháng" : "ngày"}`;
+  return `${dateLabel(data?.fromDate ?? filter.fromDate)} – ${dateLabel(data?.toDate ?? filter.toDate)}`;
 }
 function validRate(row, rate, denominator) {
   return number(row?.[denominator]) &&
@@ -90,11 +90,20 @@ function validRate(row, rate, denominator) {
     : null;
 }
 
-function Metric({ label, value, unit, note, to }) {
+function Metric({ label, value, unit, note, to, change }) {
   const content = (
     <>
       <span>{label}</span>
-      <strong>{fmt(value, unit)}</strong>
+      <div className="ao-metric-value">
+        <strong>{fmt(value, unit)}</strong>
+        {number(change) && (
+          <small
+            className={`ao-metric-change ${change > 0 ? "positive" : change < 0 ? "negative" : "neutral"}`}
+          >
+            {change > 0 ? "+" : ""}{fmt(change)}%
+          </small>
+        )}
+      </div>
       {note && <small>{note}</small>}
     </>
   );
@@ -117,24 +126,6 @@ function Group({ title, query, children, label }) {
         <div>
           <h2>{title}</h2>
           {label && <p>{label}</p>}
-        </div>
-        <div className="ao-update">
-          <span>
-            {query.isFetching
-              ? "Đang tải…"
-              : query.dataUpdatedAt
-                ? `Đã tải ${new Date(query.dataUpdatedAt).toLocaleString("vi-VN")}`
-                : "Chưa có bản cập nhật"}
-          </span>
-          <button
-            type="button"
-            className="workspace-button workspace-button-quiet"
-            disabled={query.isFetching}
-            onClick={() => query.refetch()}
-            aria-label={`Thử lại ${title}`}
-          >
-            <ArrowClockwise size={16} /> {query.isError ? "Thử lại" : "Làm mới"}
-          </button>
         </div>
       </header>
       {query.isError && (
@@ -165,6 +156,7 @@ function Chart({
   unit,
   period,
   temporal = false,
+  pie = false,
 }) {
   const [active, setActive] = useState(null);
   const data = list(rows);
@@ -172,6 +164,46 @@ function Chart({
     data?.flatMap((row) => lines.map(({ key }) => row[key]).filter(number)) ??
     [];
   const max = unit === "%" ? 100 : Math.max(...values, 1);
+  const pieEntries =
+    pie && data && lines.length
+      ? data.filter((row) => number(row[lines[0].key]) && row[lines[0].key] >= 0)
+      : [];
+  const pieRows = pieEntries.filter((row) => row[lines[0].key] > 0);
+  const pieTotal = pieRows.reduce((total, row) => total + row[lines[0].key], 0);
+  let pieAngle = -Math.PI / 2;
+  const pieSlices = pieRows.map((row, index) => {
+    const value = row[lines[0].key];
+    const sweep = (value / pieTotal) * Math.PI * 2;
+    const startX = 120 + 108 * Math.cos(pieAngle);
+    const startY = 120 + 108 * Math.sin(pieAngle);
+    pieAngle += sweep;
+    const endX = 120 + 108 * Math.cos(pieAngle);
+    const endY = 120 + 108 * Math.sin(pieAngle);
+    const path =
+      pieRows.length === 1
+        ? null
+        : `M 120 120 L ${startX} ${startY} A 108 108 0 ${sweep > Math.PI ? 1 : 0} 1 ${endX} ${endY} Z`;
+    return {
+      row,
+      index: pieEntries.indexOf(row),
+      value,
+      path,
+      percentage: new Intl.NumberFormat("vi-VN", {
+        maximumFractionDigits: 1,
+      }).format((value / pieTotal) * 100),
+    };
+  });
+  const pieLegend = pieEntries.map((row, index) => {
+    const value = row[lines[0].key];
+    return {
+      row,
+      index,
+      value,
+      percentage: new Intl.NumberFormat("vi-VN", {
+        maximumFractionDigits: 1,
+      }).format(pieTotal ? (value / pieTotal) * 100 : 0),
+    };
+  });
   const width = Math.max(580, (data?.length ?? 0) * 76 + 100);
   const plotWidth = width - 100;
   const step = plotWidth / Math.max(data?.length ?? 0, 1);
@@ -181,26 +213,76 @@ function Chart({
     <article className="ao-chart" aria-label={title}>
       <h3>{title}</h3>
       <p className="ao-scope">{period}</p>
-      <div className="ao-legend">
-        {lines.map((line, index) => (
-          <span key={line.key}>
-            <i className={`ao-color-${index % 4}`} aria-hidden="true" />
-            {index + 1}. {line.label}
-          </span>
-        ))}
-      </div>
+      {!pie && (
+        <div className="ao-legend">
+          {lines.map((line, index) => (
+            <span key={line.key}>
+              <i className={`ao-color-${index % 4}`} aria-hidden="true" />
+              {index + 1}. {line.label}
+            </span>
+          ))}
+        </div>
+      )}
       {!data ? (
         <p className="ao-empty">Chưa có dữ liệu cho biểu đồ này.</p>
       ) : !data.length ? (
         <p className="ao-empty">Không có dữ liệu trong phạm vi này.</p>
+      ) : pie ? (
+        pieSlices.length ? (
+          <div className="ao-pie-layout">
+            <svg
+              className="ao-pie-chart"
+              viewBox="0 0 240 240"
+              role="img"
+              aria-label={`${title}: ${pieLegend.map(({ row, percentage }) => `${row[category] || "—"} ${percentage}%`).join(", ")}`}
+            >
+              <title>{title}</title>
+              {pieSlices.map(({ row, index, value, path, percentage }) =>
+                path ? (
+                  <path
+                    key={`${row[category]}-${index}`}
+                    d={path}
+                    className={`ao-pie-slice ao-color-${index % 4}`}
+                  >
+                    <title>{`${row[category] || "—"}: ${fmt(value, unit)} (${percentage}%)`}</title>
+                  </path>
+                ) : (
+                  <circle
+                    key={`${row[category]}-${index}`}
+                    cx="120"
+                    cy="120"
+                    r="108"
+                    className={`ao-pie-slice ao-color-${index % 4}`}
+                  >
+                    <title>{`${row[category] || "—"}: ${fmt(value, unit)} (${percentage}%)`}</title>
+                  </circle>
+                ),
+              )}
+            </svg>
+            <ul className="ao-pie-legend">
+              {pieLegend.map(({ row, index, value, percentage }) => (
+                <li key={`${row[category]}-${index}`}>
+                  <i className={`ao-color-${index % 4}`} aria-hidden="true" />
+                  <span className="ao-pie-entry">
+                    <strong>{row[category] || "—"}</strong>
+                    <small>{fmt(value, unit)} · {percentage}%</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="ao-empty">Không có doanh thu theo gói trong khoảng thời gian này.</p>
+        )
       ) : !values.length ? (
         <p className="ao-empty">Các giá trị chưa được cung cấp (—).</p>
       ) : temporal ? (
         <>
-          <p className="ao-tooltip" aria-live="polite">
-            {tooltip ||
-              `Đơn vị: ${unit}. Di chuột hoặc dùng Tab vào điểm dữ liệu để xem chi tiết.`}
-          </p>
+          {tooltip && (
+            <p className="ao-tooltip" aria-live="polite">
+              {tooltip}
+            </p>
+          )}
           <div
             className="ao-chart-scroll"
             tabIndex={0}
@@ -314,17 +396,12 @@ function Chart({
               </text>
             </svg>
           </div>
-          <p className="ao-chart-note">
-            Chỉ hiển thị các kỳ API trả về; kỳ vắng không được tự điền 0. Cuộn
-            ngang để xem thêm.
-          </p>
         </>
       ) : (
         <div
           className="ao-horizontal"
           aria-label={`Trục ngang: ${unit}; trục dọc: danh mục`}
         >
-          <p className="ao-axis-caption">Danh mục / {unit} →</p>
           {data.map((row, rowIndex) => (
             <div className="ao-bar-row" key={`${row[category]}-${rowIndex}`}>
               <strong>{row[category] || "—"}</strong>
@@ -396,7 +473,6 @@ export default function AdminOverviewPage() {
   const { user } = useAuth();
   const [preset, setPreset] = useState("30");
   const [filter, setFilter] = useState(() => presetRange("30"));
-  const [draft, setDraft] = useState(filter);
   const queries = useQueries({
     queries: sections.map((section) => ({
       queryKey: [
@@ -416,7 +492,6 @@ export default function AdminOverviewPage() {
     sections.map((key, index) => [key, queries[index]]),
   );
   const d = Object.fromEntries(sections.map((key) => [key, q[key].data ?? {}]));
-  const selectedScope = scope(null, filter);
   const paidPlans = list(d.subscriptions.planBreakdown)?.filter(
     (plan) =>
       number(plan.price) &&
@@ -447,110 +522,44 @@ export default function AdminOverviewPage() {
         )
         .slice(0, 10)
     : [];
-  const invalidRange =
-    !draft.fromDate || !draft.toDate || draft.fromDate > draft.toDate;
   const changePreset = (value) => {
     setPreset(value);
-    if (value !== "custom") {
-      const next = presetRange(value);
-      setFilter(next);
-      setDraft(next);
-    }
+    setFilter(presetRange(value));
   };
+  const presetLabel = { 7: "7 ngày", 30: "30 ngày", "6m": "6 tháng" }[preset];
   return (
     <div className="workspace-dashboard ao-dashboard">
       <header className="ao-heading">
         <div>
           <p className="workspace-eyebrow">ADMIN / TỔNG QUAN</p>
-          <h1>Nhịp vận hành SketchTale</h1>
-          <p>Doanh thu, trải nghiệm đọc và những việc cần xử lý.</p>
+          <h1>Tổng quan</h1>
         </div>
-        <button
-          className="workspace-button workspace-button-quiet"
-          type="button"
-          disabled={queries.some((query) => query.isFetching)}
-          onClick={() => queries.forEach((query) => query.refetch())}
-        >
-          <ArrowClockwise size={18} /> Làm mới tất cả
-        </button>
-      </header>
-      <div className="ao-filters">
-        <div className="ao-presets" role="group" aria-label="Khoảng thời gian">
-          {[
-            ["7", "7 ngày"],
-            ["30", "30 ngày"],
-            ["6m", "6 tháng"],
-            ["custom", "Tùy chỉnh"],
-          ].map(([value, label]) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={preset === value}
-              onClick={() => changePreset(value)}
+        <div className="ao-heading-actions">
+          <div className="ao-period-control">
+            <select
+              className="ao-period-select"
+              aria-label="Khoảng thời gian"
+              value={preset}
+              onChange={(event) => changePreset(event.target.value)}
             >
-              {label}
-            </button>
-          ))}
-        </div>
-        <p>{selectedScope}</p>
-        {preset === "custom" && (
-          <form
-            className="ao-custom"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!invalidRange) setFilter({ ...draft });
-            }}
+              <option value="7">7 ngày</option>
+              <option value="30">30 ngày</option>
+              <option value="6m">6 tháng</option>
+            </select>
+            <span className="ao-period-value" aria-hidden="true">
+              {presetLabel}
+            </span>
+          </div>
+          <button
+            className="workspace-button workspace-button-quiet"
+            type="button"
+            disabled={queries.some((query) => query.isFetching)}
+            onClick={() => queries.forEach((query) => query.refetch())}
           >
-            <label>
-              Từ ngày
-              <input
-                type="date"
-                required
-                value={draft.fromDate}
-                onChange={(event) =>
-                  setDraft({ ...draft, fromDate: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              Đến ngày
-              <input
-                type="date"
-                required
-                min={draft.fromDate}
-                value={draft.toDate}
-                onChange={(event) =>
-                  setDraft({ ...draft, toDate: event.target.value })
-                }
-              />
-            </label>
-            <label>
-              Gom nhóm
-              <select
-                value={draft.groupBy}
-                onChange={(event) =>
-                  setDraft({ ...draft, groupBy: event.target.value })
-                }
-              >
-                <option value="day">Theo ngày</option>
-                <option value="month">Theo tháng</option>
-              </select>
-            </label>
-            <button className="workspace-button" disabled={invalidRange}>
-              Áp dụng
-            </button>
-            {invalidRange && (
-              <p role="status">
-                Chọn ngày hợp lệ; ngày kết thúc không trước ngày bắt đầu.
-              </p>
-            )}
-          </form>
-        )}
-        <small>
-          Ngày được gửi theo lịch Việt Nam. BE hiện xử lý biên ngày UTC; các chỉ
-          số hiện tại/toàn thời gian được ghi nhãn riêng.
-        </small>
-      </div>
+            <ArrowClockwise size={18} /> Làm mới
+          </button>
+        </div>
+      </header>
       <Group
         title="Chỉ số trọng tâm"
         query={q.overview}
@@ -578,7 +587,8 @@ export default function AdminOverviewPage() {
                 label={label}
                 value={metric?.currentPeriod}
                 unit={unit}
-                note={`${number(growth) ? `${growth > 0 ? "+" : ""}${fmt(growth, "%")} so với kỳ trước` : "Chưa đủ cơ sở so sánh kỳ trước"} · Toàn thời gian: ${fmt(metric?.totalAllTime, unit)}`}
+                change={growth}
+                note={`Toàn thời gian: ${fmt(metric?.totalAllTime, unit)}`}
               />
             );
           })}
@@ -589,17 +599,12 @@ export default function AdminOverviewPage() {
         query={q.revenue}
         label={scope(d.revenue, filter)}
       >
-        <div className="ao-metrics">
+        <div className="ao-metrics ao-metrics-centered">
           <Metric label="Doanh thu" value={d.revenue.totalRevenue} unit="VND" />
           <Metric
             label="Giao dịch thành công"
             value={d.revenue.totalSuccessfulTransactions}
             unit="lượt"
-          />
-          <Metric
-            label="Phụ huynh thanh toán"
-            value={d.revenue.totalPayingParents}
-            unit="người"
           />
         </div>
         <div className="ao-charts">
@@ -618,6 +623,7 @@ export default function AdminOverviewPage() {
             lines={series(["totalRevenue", "Doanh thu"])}
             unit="VND"
             period={scope(d.revenue, filter)}
+            pie
           />
         </div>
         <Chart
@@ -635,29 +641,20 @@ export default function AdminOverviewPage() {
             label="Tổng người dùng"
             value={d.users.totalUsers}
             unit="người"
-            note={allTime}
             to="/admin/users"
           />
           <Metric
             label="Phụ huynh"
             value={d.users.totalParents}
             unit="người"
-            note={allTime}
           />
           <Metric
             label="Hồ sơ trẻ"
             value={d.users.totalChildren}
             unit="hồ sơ"
-            note={allTime}
-          />
-          <Metric
-            label="Người dùng hoạt động"
-            value={d.users.activeUsersInPeriod}
-            unit="người"
-            note="Trong kỳ chọn"
           />
         </div>
-        <div className="ao-charts">
+        <div className="ao-charts ao-charts-single">
           <Chart
             title="Phụ huynh và trẻ mới"
             temporal
@@ -669,22 +666,7 @@ export default function AdminOverviewPage() {
             unit="người / hồ sơ"
             period={scope(d.users, filter)}
           />
-          <Chart
-            title="Hoạt động người dùng"
-            temporal
-            rows={d.users.activityByTime}
-            lines={series(
-              ["activeUsersCount", "Người dùng hoạt động"],
-              ["activeChildrenCount", "Trẻ hoạt động"],
-            )}
-            unit="người"
-            period={scope(d.users, filter)}
-          />
         </div>
-        <p className="ao-note">
-          Hoạt động theo cách tính của hệ thống (nhật ký sử dụng, đọc và dữ liệu
-          người dùng); không cộng các kỳ để suy ra số người duy nhất.
-        </p>
       </Group>
       <Group
         title="Thuê bao"

@@ -65,14 +65,12 @@ export const parentProfileService = {
         message: "Không tìm thấy mã tài khoản phụ huynh để tải danh sách hồ sơ bé.",
       });
     }
-    let response;
-    try {
-      response = await apiRequest({ path: "/child-profiles", signal, forceReal: true });
-    } catch (error) {
-      if (signal?.aborted || ![404, 501].includes(error.status)) throw error;
-      const query = new URLSearchParams({ parentId });
-      response = await apiRequest({ path: `/parent-profiles/child?${query}`, signal, forceReal: true });
-    }
+    const query = new URLSearchParams({ parentId });
+    const response = await apiRequest({
+      path: `/parent-profiles/child?${query}`,
+      signal,
+      forceReal: true,
+    });
     const rows = Array.isArray(response)
       ? response
       : response?.items ?? response?.childProfiles ?? response?.ChildProfiles;
