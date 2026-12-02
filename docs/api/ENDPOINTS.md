@@ -1,5 +1,33 @@
 # Endpoint BE local và Swagger live
 
+## Delta source 01/12/2026 (`main` 587eba1)
+
+| Method/path (prefix `/api`) | Quyền trong controller | Ý nghĩa |
+| --- | --- | --- |
+| GET `/admin/dashboard/overview` | Admin | 7 metric hiện tại/kỳ trước/toàn thời gian |
+| GET `/admin/dashboard/revenue` | Admin | Doanh thu payment Success theo thời gian/gói |
+| GET `/admin/dashboard/subscriptions` | Admin | Gói đang dùng, mua mới/gia hạn |
+| GET `/admin/dashboard/users` | Admin | Số user theo role, user mới/hoạt động |
+| GET `/admin/dashboard/stories` | Admin | Template/generated story theo theme, top truyện đọc |
+| GET `/admin/dashboard/reading` | Admin | Lượt/phút đọc và quiz accuracy |
+| GET `/admin/dashboard/ai-credits` | Admin | AI generation/cost và credit |
+| GET `/admin/dashboard/moderation` | Admin | Báo cáo, keyword/theme, character chờ duyệt |
+| POST `/child-daily-usage-logs` | Child/Parent | Cộng delta usage theo bé/ngày |
+| GET `/child-daily-usage-logs/child-profiles/{id}/today` | Parent/Child | Usage hôm nay và hạn mức |
+| GET `/child-daily-usage-logs/child-profiles/{id}/by-date/{logDate}` | Parent/Child | Usage ngày `yyyy-MM-dd` |
+| GET `/child-daily-usage-logs/child-profiles/{id}` | Parent/Child | Summary, `fromDate`/`toDate` tùy chọn |
+| PUT `/child-daily-usage-logs/child-profiles/{id}/reset-daily-limits` | Parent | Khôi phục remaining limits |
+| POST `/child-vocabulary-progresses/listen` | Child | Cộng lượt nghe từ |
+| POST `/child-vocabulary-progresses/quiz-attempt` | Child | Cộng lượt trả lời đúng/sai do client khai |
+| GET `/child-vocabulary-progresses/child-profiles/{id}` | Parent/Child | Summary từ vựng của bé |
+| GET `/child-vocabulary-progresses/child-profiles/{id}/vocabularies/{vocabularyId}` | Parent/Child | Một từ |
+| GET `/child-vocabulary-progresses/child-profiles/{id}/stories/{storyId}` | Parent/Child | Từ theo truyện |
+| GET `/child-vocabulary-progresses/child-profiles/{id}/story-pages/{pageId}` | Parent/Child | Từ theo trang |
+| PUT `/child-vocabulary-progresses/{id}/reset` | Parent/Child | Reset một tiến độ từ |
+| GET `/story-template/all-stories` | ContentManager/Admin | Admin mới được thêm quyền |
+
+Đây là inventory source, chưa chứng minh endpoint đã deploy. FE đã thêm caller dashboard, usage và vocabulary ngày 01/12; POST Child có adapter nhưng chưa có màn gửi event. Xem [contract](CONTRACTS.md) về owner/idempotency và số liệu.
+
 ## Delta source 27/11/2026 (`main` f0e1ffb)
 
 | Method/path | Thay đổi source | Cần lưu ý |
@@ -73,7 +101,7 @@ Local có, live không công bố:
 | POST `/api/auth/confirm-email` | ConfirmEmailPost | — |
 | POST `/api/auth/resend-confirmation-email` | ResendConfirmationEmail | — |
 | POST `/api/auth/logout` | Logout | JWT |
-| POST `/api/auth/refresh-token` | RefreshToken | JWT |
+| POST `/api/auth/refresh-token` | RefreshToken | Refresh token trong body |
 | GET `/api/auth/current-role` | GetCurrentUserRole | JWT |
 
 ## [CharacterController](../../../SEP490Backend/sketch-tale-backend/sketch_tale.API/Controllers/CharacterController.cs)

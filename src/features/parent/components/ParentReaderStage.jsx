@@ -13,7 +13,7 @@ function formatTime(milliseconds) {
 }
 
 // Key this component by page and session to dispose playback on navigation.
-export default function ParentReaderStage({ story, page, onFinished }) {
+export default function ParentReaderStage({ story, page, onFinished, renderNarration }) {
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [muted, setMuted] = useState(false);
@@ -67,7 +67,8 @@ export default function ParentReaderStage({ story, page, onFinished }) {
     setPlaying(value => !value);
   }
   const progress = duration ? Math.min(100, time / duration * 100) : 0;
-  return <section className="parent-reader-playback" aria-label={`Trang ${page.pageNumber}`}>
+  return <div className="parent-reader-spread-grid">
+    <section className="parent-reader-playback" aria-label={`Trang ${page.pageNumber}`}>
     <div className="parent-video-player">
       <button className="parent-video-screen" type="button" onClick={togglePlayback} aria-label={playing ? "Tạm dừng truyện" : "Phát truyện"}>
         <StoryPageRenderer story={story} page={page} assets={page.assets} playheadMs={time} isPlaying={playing} showBranding={false} showPageText={false} stageSubtitle={subtitleAt(page, time)} />
@@ -101,6 +102,8 @@ export default function ParentReaderStage({ story, page, onFinished }) {
         </div>
       </div>
     </div>
-    {error && <p role="alert">{error}</p>}
-  </section>;
+      {error && <p role="alert">{error}</p>}
+    </section>
+    {renderNarration?.({ isPlaying: playing, playheadMs: time })}
+  </div>;
 }

@@ -237,6 +237,7 @@ export default function ParentLibraryPage() {
               <button
                 className="family-save-filter"
                 aria-pressed={savedOnly}
+                title="Danh sách đã lưu chỉ có trên trình duyệt này"
                 onClick={() => setSavedOnly(!savedOnly)}
               >
                 <Heart weight={savedOnly ? "fill" : "regular"} size={20} /> Đã

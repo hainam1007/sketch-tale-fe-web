@@ -2,17 +2,25 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle, Sparkle, XCircle } from "@phosphor-icons/react";
 import { useAuth } from "../../auth/useAuth";
-import { getReaderQuizzes, getReaderVocabulary } from "../services/parentReaderActivities";
+import { getReaderQuizzes } from "../services/parentReaderActivities";
 
 // Practice only. No reading-log/scoring mutation or Child impersonation.
 export default function ParentReaderActivities({ story, page, isLastPage, isPageComplete = false }) {
   const { user } = useAuth();
+  const quizzes = useQuery({ queryKey: ["reader-quizzes", user.id, story.id, story.pages.map(item => item.compositionJson)], queryFn: ({ signal }) => getReaderQuizzes({ story, signal }) });
+  return <>
+    {quizzes.isPending && <p role="status">Đang tải câu hỏi…</p>}
+    {quizzes.isError && <p role="alert">{quizzes.error.message} <button className="parent-text-link" type="button" onClick={() => quizzes.refetch()}>Thử tải lại câu hỏi</button></p>}
+    <ReaderQuizActivities quizzes={quizzes.data || []} page={page} isLastPage={isLastPage} isPageComplete={isPageComplete} />
+  </>;
+}
+
+// Shared presentation for saved Content previews and published Parent stories.
+export function ReaderQuizActivities({ quizzes, page, isLastPage, isPageComplete = false }) {
   const [answers, setAnswers] = useState({});
   const [activeQuizIndex, setActiveQuizIndex] = useState(0);
   const [quizDismissed, setQuizDismissed] = useState(false);
-  const vocabulary = useQuery({ queryKey: ["reader-vocabulary", user.id, story.id, page.id], queryFn: ({ signal }) => getReaderVocabulary({ pageId: page.id, signal }) });
-  const quizzes = useQuery({ queryKey: ["reader-quizzes", user.id, story.id, story.pages.map(item => item.compositionJson)], queryFn: ({ signal }) => getReaderQuizzes({ story, signal }) });
-  const visibleQuizzes = (quizzes.data || []).filter(quiz => quiz.pageId === page.id || (!quiz.pageId && isLastPage));
+  const visibleQuizzes = quizzes.filter(quiz => quiz.pageId?.toLowerCase() === page.id?.toLowerCase() || (!quiz.pageId && isLastPage));
   const activeQuiz = visibleQuizzes[activeQuizIndex];
   const hasAnswered = activeQuiz && Object.prototype.hasOwnProperty.call(answers, activeQuiz.id);
   const isCorrect = hasAnswered && Number(answers[activeQuiz.id]) === Number(activeQuiz.correctIndex);
@@ -36,9 +44,6 @@ export default function ParentReaderActivities({ story, page, isLastPage, isPage
   }
 
   return <section className="parent-reader-activities" aria-label="Cùng bé ôn lại">
-    {[vocabulary, quizzes].some(query => query.isPending) && <p role="status">Đang tải từ vựng và câu hỏi…</p>}
-    {[vocabulary, quizzes].map((query, index) => query.isError && <p role="alert" key={index}>{query.error.message} <button className="parent-text-link" onClick={() => query.refetch()}>Thử tải lại {index === 0 ? "từ vựng" : "câu hỏi"}</button></p>)}
-    {!!vocabulary.data?.length && <section className="family-panel"><h2>Từ vựng trang này</h2><dl>{vocabulary.data.map(word => <div key={word.id}><dt><strong>{word.word}</strong></dt><dd>{word.meaning}{word.audioUrl && <audio controls preload="none" src={word.audioUrl} aria-label={`Nghe từ ${word.word}`} />}</dd></div>)}</dl></section>}
     {showQuiz && <div className="parent-reader-quiz-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setQuizDismissed(true); }}>
       <section className="parent-reader-quiz-dialog" role="dialog" aria-modal="true" aria-labelledby="parent-reader-quiz-title" onKeyDown={event => { if (event.key === "Escape") setQuizDismissed(true); }}>
         <div className="parent-reader-quiz-heading">

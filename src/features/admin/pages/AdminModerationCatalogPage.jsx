@@ -85,7 +85,7 @@ function valuesFrom(kind, item) {
   return values;
 }
 
-export default function AdminModerationCatalogPage({ kind }) {
+export default function AdminModerationCatalogPage({ kind, embedded = false }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const queryKey = ["admin-moderation-catalog", user.id, kind];
@@ -138,6 +138,7 @@ export default function AdminModerationCatalogPage({ kind }) {
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey });
       await client.invalidateQueries({ queryKey: ["admin-audit", user.id] });
+      client.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
     },
   });
 
@@ -157,6 +158,7 @@ export default function AdminModerationCatalogPage({ kind }) {
       setEditor(null);
       await client.invalidateQueries({ queryKey });
       await client.invalidateQueries({ queryKey: ["admin-audit", user.id] });
+      client.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
     },
   });
   const remove = useMutation({
@@ -166,6 +168,7 @@ export default function AdminModerationCatalogPage({ kind }) {
       setDeleteTarget(null);
       await client.invalidateQueries({ queryKey });
       await client.invalidateQueries({ queryKey: ["admin-audit", user.id] });
+      client.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
     },
   });
 
@@ -229,12 +232,15 @@ export default function AdminModerationCatalogPage({ kind }) {
 
   return (
     <div className="workspace-dashboard admin-restrictions-page">
+      {!embedded && (
       <div className="workspace-page-heading">
         <div>
           <p className="workspace-eyebrow">ADMIN / DANH MỤC KIỂM DUYỆT</p>
           <h1>{titles[kind]}</h1>
         </div>
       </div>
+      )}
+
       <section className="admin-filter-panel">
         <div className="admin-filter-title">
           <label className="admin-search">

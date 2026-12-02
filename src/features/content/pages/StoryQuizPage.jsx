@@ -19,6 +19,7 @@ export default function StoryQuizPage() {
   const [values, setValues] = useState(() => emptyQuiz(defaultPageId));
   const [baseline, setBaseline] = useState(() => emptyQuiz(defaultPageId));
   const [mediaFiles, setMediaFiles] = useState({ questionFile: null, audioFile: null });
+  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [validationError, setValidationError] = useState("");
   const [previewChoice, setPreviewChoice] = useState(null);
@@ -35,7 +36,7 @@ export default function StoryQuizPage() {
 
   const dirty = JSON.stringify(values) !== JSON.stringify(baseline);
   const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown);
-  useEditorSaveState({ dirty, isSaving: mutation.isPending, error: mutation.error, onDirtyChange: setEditorDirty });
+  useEditorSaveState({ dirty, isSaving: mutation.isPending || isUploadingAudio, error: mutation.error, onDirtyChange: setEditorDirty });
 
   function update(name, value) {
     setValidationError("");
@@ -60,7 +61,7 @@ export default function StoryQuizPage() {
     setPreviewChoice(null);
   }
 
-  function saveQuiz() {
+  async function saveQuiz() {
     const options = values.options.map((option) => option.trim());
     if (!values.pageId) return setValidationError("Chọn trang chứa câu hỏi này.");
     if (!values.question.trim()) return setValidationError("Nhập câu hỏi.");
@@ -82,6 +83,19 @@ export default function StoryQuizPage() {
       correctIndex,
       ...mediaFiles,
     };
+    if (!isRealApi && mediaFiles.audioFile) {
+      setIsUploadingAudio(true);
+      try {
+        const uploadedAudio = await contentService.uploadContentAudio({ file: mediaFiles.audioFile });
+        payload.audioUrl = uploadedAudio.url;
+        delete payload.audioFile;
+      } catch (error) {
+        setValidationError(error.message || "Không thể tải tệp âm thanh lên.");
+        return;
+      } finally {
+        setIsUploadingAudio(false);
+      }
+    }
     const action = editingId ? "update" : "add";
     mutation.mutate({ action, quizId: editingId, payload }, { onSuccess: () => resetForm(true) });
   }
@@ -115,21 +129,20 @@ export default function StoryQuizPage() {
     mutation.mutate({ action: "delete", quizId: quiz.id }, { onSuccess: () => { if (editingId === quiz.id) resetForm(true); } });
   }
 
-  return <EditorPanel className="story-collection-editor" isSaving={mutation.isPending} eyebrow="CÂU HỎI" title="Câu hỏi sau khi đọc" action={<span className="story-editor-count"><Question size={17} aria-hidden="true" /> {story.quizzes.length} câu</span>}>
+  return <EditorPanel className="story-collection-editor" isSaving={mutation.isPending || isUploadingAudio} eyebrow="CÂU HỎI" title="Câu hỏi sau khi đọc" action={<span className="story-editor-count"><Question size={17} aria-hidden="true" /> {story.quizzes.length} câu</span>}>
     {!story.pages.length ? <div className="editor-empty"><h3>Tạo trang trước khi thêm câu hỏi</h3><Link className="workspace-button" to={`/content/stories/${storyId}/pages`}>Tạo trang đầu tiên</Link></div> : <div className="editor-form-card">
       <div className="editor-form-card-heading"><div><h3>{editingId ? "Sửa câu hỏi" : "Thêm câu hỏi"}</h3></div>{editingId && <button className="workspace-text-link" type="button" onClick={() => { void resetForm(); }}><X size={15} aria-hidden="true" /> Hủy sửa</button>}</div>
       <div className="editor-form-grid">
-        <EditorField label="Trang có câu hỏi" name="quiz-page" value={values.pageId} onChange={(value) => update("pageId", value)}><select id="story-editor-quiz-page" value={values.pageId} onChange={(event) => update("pageId", event.target.value)}><option value="">Chọn trang</option>{story.pages.map((page) => <option key={page.id} value={page.id}>Trang {page.order}</option>)}</select></EditorField>
-        <div className="editor-field editor-field-wide"><label htmlFor="story-editor-quiz-question">Câu hỏi</label><textarea id="story-editor-quiz-question" rows="3" value={values.question} onChange={(event) => update("question", event.target.value)} placeholder="Bé vừa nhìn thấy điều gì?" /></div>
-        {values.options.map((option, index) => <div className="editor-field editor-field-wide quiz-option-field" key={index}><label htmlFor={`story-editor-quiz-option-${index}`}>Đáp án {index + 1}</label><div className="quiz-option-input"><input id={`story-editor-quiz-option-${index}`} value={option} onChange={(event) => updateOption(index, event.target.value)} placeholder="Nhập đáp án" /><label className="quiz-correct-radio"><input type="radio" name="quiz-correct-answer" aria-label={`Chọn đáp án ${index + 1} là đáp án đúng`} checked={values.correctIndex !== null && Number(values.correctIndex) === index} onChange={() => update("correctIndex", index)} /> Đúng</label></div></div>)}
+        <EditorField label="Trang có câu hỏi" name="quiz-page" required value={values.pageId} onChange={(value) => update("pageId", value)}><select id="story-editor-quiz-page" required value={values.pageId} onChange={(event) => update("pageId", event.target.value)}><option value="">Chọn trang</option>{story.pages.map((page) => <option key={page.id} value={page.id}>Trang {page.order}</option>)}</select></EditorField>
+        <div className="editor-field editor-field-wide"><label htmlFor="story-editor-quiz-question">Câu hỏi <span className="editor-required-mark" aria-hidden="true">*</span></label><textarea id="story-editor-quiz-question" required rows="3" value={values.question} onChange={(event) => update("question", event.target.value)} placeholder="Bé vừa nhìn thấy điều gì?" /></div>
+        <div className="editor-field editor-field-wide quiz-correct-answer-label">Đáp án đúng <span className="editor-required-mark" aria-hidden="true">*</span></div>
+        {values.options.map((option, index) => <div className="editor-field editor-field-wide quiz-option-field" key={index}><label htmlFor={`story-editor-quiz-option-${index}`}>Đáp án {index + 1} <span className="editor-required-mark" aria-hidden="true">*</span></label><div className="quiz-option-input"><input id={`story-editor-quiz-option-${index}`} required value={option} onChange={(event) => updateOption(index, event.target.value)} placeholder="Nhập đáp án" /><label className="quiz-correct-radio"><input type="radio" required name="quiz-correct-answer" aria-label={`Chọn đáp án ${index + 1} là đáp án đúng`} checked={values.correctIndex !== null && Number(values.correctIndex) === index} onChange={() => update("correctIndex", index)} /> Đúng</label></div></div>)}
         <div className="editor-field editor-field-wide"><label htmlFor="story-editor-quiz-feedback">Lời giải thích sau khi trả lời</label><textarea id="story-editor-quiz-feedback" rows="3" value={values.feedback} onChange={(event) => update("feedback", event.target.value)} placeholder="Một lời động viên ngắn cho bé." /></div>
-        {isRealApi ? <>
-          <label className="editor-field"><span>Ảnh minh họa (không bắt buộc)</span><input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0] || null; setMediaFiles((current) => ({ ...current, questionFile: file })); update("questionImageFileName", file?.name || ""); }} />{mediaFiles.questionFile && <small>Tệp mới: {mediaFiles.questionFile.name}</small>}</label>
-          <label className="editor-field"><span>Âm thanh câu hỏi (không bắt buộc)</span><input type="file" accept="audio/*" onChange={(event) => { const file = event.target.files?.[0] || null; setMediaFiles((current) => ({ ...current, audioFile: file })); update("audioFileName", file?.name || ""); }} />{mediaFiles.audioFile && <small>Tệp mới: {mediaFiles.audioFile.name}</small>}</label>
-        </> : <EditorField label="Đường dẫn âm thanh (không bắt buộc)" name="quiz-audio" value={values.audioUrl} onChange={(value) => update("audioUrl", value)} placeholder="https://..." />}
+        {isRealApi && <label className="editor-field"><span>Ảnh minh họa</span><input type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0] || null; setMediaFiles((current) => ({ ...current, questionFile: file })); update("questionImageFileName", file?.name || ""); }} />{mediaFiles.questionFile && <small>Tệp mới: {mediaFiles.questionFile.name}</small>}</label>}
+        <label className="editor-field"><span>Tải tệp âm thanh câu hỏi</span><input type="file" accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/ogg,audio/webm,audio/mp4,audio/aac" disabled={mutation.isPending || isUploadingAudio} onChange={(event) => { const file = event.target.files?.[0] || null; event.target.value = ""; if (file) { const errors = validateAssetFile(file, "audio"); if (Object.keys(errors).length) { setMediaFiles((current) => ({ ...current, audioFile: null })); update("audioFileName", ""); setValidationError(Object.values(errors)[0]); return; } setMediaFiles((current) => ({ ...current, audioFile: file })); update("audioFileName", file.name); } }} />{mediaFiles.audioFile && <small>Tệp mới: {mediaFiles.audioFile.name}</small>}{values.audioUrl && !mediaFiles.audioFile && <audio controls preload="none" src={values.audioUrl} aria-label={`Nghe câu hỏi ${values.question || "trắc nghiệm"}`} />}</label>
       </div>
       {validationError && <p className="editor-field-error" role="alert">{validationError}</p>}
-      <div className="quiz-form-actions"><button className="workspace-button" type="button" onClick={saveQuiz} disabled={mutation.isPending || mutationOutcomeBlocked || !story.pages.length}><FloppyDisk size={16} aria-hidden="true" /> {mutation.isPending ? "Đang lưu..." : editingId ? "Lưu câu hỏi" : "Thêm câu hỏi"}</button><button className="workspace-button workspace-button-quiet" type="button" onClick={() => { setPreviewOpen((open) => !open); setPreviewChoice(null); }} aria-expanded={previewOpen} aria-controls="quiz-live-preview" disabled={!values.options.some(Boolean)}>{previewOpen ? "Đóng bản thử" : "Thử câu hỏi"}</button></div>
+      <div className="quiz-form-actions"><button className="workspace-button" type="button" onClick={saveQuiz} disabled={mutation.isPending || isUploadingAudio || mutationOutcomeBlocked || !story.pages.length}><FloppyDisk size={16} aria-hidden="true" /> {isUploadingAudio ? "Đang tải tệp âm thanh..." : mutation.isPending ? "Đang lưu..." : editingId ? "Lưu câu hỏi" : "Thêm câu hỏi"}</button><button className="workspace-button workspace-button-quiet" type="button" onClick={() => { setPreviewOpen((open) => !open); setPreviewChoice(null); }} aria-expanded={previewOpen} aria-controls="quiz-live-preview" disabled={!values.options.some(Boolean)}>{previewOpen ? "Đóng bản thử" : "Thử câu hỏi"}</button></div>
       {previewOpen && values.options.some(Boolean) && <div id="quiz-live-preview" className="quiz-live-preview"><div><p className="workspace-eyebrow">THỬ CÂU HỎI</p><strong>{values.question || "Câu hỏi chưa có nội dung"}</strong></div><div className="quiz-live-options">{values.options.map((option, index) => <button className={previewChoice === index ? "selected" : ""} type="button" key={index} onClick={() => setPreviewChoice(index)}>{option || `Lựa chọn ${index + 1}`}</button>)}</div>{previewChoice !== null && <p className={previewChoice === Number(values.correctIndex) && values.correctIndex !== null ? "quiz-preview-feedback quiz-preview-correct" : "quiz-preview-feedback"}>{previewChoice === Number(values.correctIndex) && values.correctIndex !== null ? "Đúng theo đáp án đang chọn." : (values.feedback || "Đây là bản thử nội bộ, chưa ghi kết quả.")}</p>}</div>}
     </div>}
     <EditorMutationMessage mutation={mutation} showSuccess={false} />

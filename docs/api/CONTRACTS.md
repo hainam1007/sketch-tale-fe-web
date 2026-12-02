@@ -1,5 +1,39 @@
 # Contract API — nguồn hiện hành
 
+## Hiệu năng lưu trang — FE 02/12/2026
+
+Không đổi endpoint/payload: lưu trang vẫn GET detail trước PUT và GET detail sau PUT để kiểm tra text/status/composition. Editor bỏ GET toàn truyện lặp sau lưu composition nếu không cần gỡ overlay cũ; slots và vocabulary được tải đồng thời, tối đa 4 request mỗi nhóm. Chưa có batch save/revision/ETag; chưa đo latency Backend thực tế.
+
+## FE caller sản phẩm bổ sung — 01/12/2026
+
+- Danh sách bé (FE 02/12): ưu tiên `GET /child-profiles` theo JWT trong source Backend mới. Chỉ khi route trả 404/501 mới thử `GET /parent-profiles/child?parentId=...` của release cũ; không fallback sau lỗi 401/403/500 hoặc schema sai. `GET /auth/profile` cho Subscription ưu tiên `parentProfile.id`, sau đó field cũ/User ID.
+- Kho ảnh CM: `GET /upload/content-manager-images` trả `string[]` URL theo CM. FE real đã nối; khi GET lỗi, các ảnh nguồn truyện/local upload vẫn hiển thị kèm cảnh báo. Không có ID/loại/tên/xóa từ gallery response.
+- Cài đặt bé: `GET/PUT /child-profiles/{id}/allowed-themes` với `{themeIds: UUID[]}` và `/story-recommends` với `{storyTemplateIds: UUID[]}`. PUT trả message; FE GET lại mảng DTO để xác nhận ID. Reader Parent dùng cùng route để đề xuất cho nhiều bé, mỗi bé là một PUT riêng.
+- Tủ truyện bé: `GET /generated-stories/child-profiles/{id}` trả GeneratedStoryDetailsDto, có template ID/status nhưng không có title/cover; FE ghép từ `GET /story-template/stories` hoặc completed log. `GET /reading-logs/child-profiles/{id}/completed` trả CompletedReadingLogDto gồm title, cover, thời gian hoàn thành. FE chỉ đọc; chưa có reader generated story Web.
+- Đã thêm các route trên vào FE allowlist. Ba ca intercept qua; chưa xác nhận runtime/phiên bản deploy. [Kế hoạch còn mở](../plans/PRODUCT_COMPLETION.md).
+
+## FE caller mới — 01/12/2026
+
+`src/features/admin/services/adminDashboardService.js` gọi 8 dashboard GET và map `AdminOverviewPage`; reports queue vẫn đọc `/content-reports`. `src/features/parent/services/childLearningService.js` khai báo tất cả route usage/vocab mới; `LiveChildProgressPage` dùng các GET và PUT reset với refetch, không tự gửi POST event Child. FE kiểm tra `childProfileId` trong response để tránh hiển thị nhầm bé; điều đó không thay owner gate BE. Build/lint source FE qua, chưa xác nhận request/runtime trên Render. Các rủi ro BE trong bảng dưới vẫn mở.
+
+## Delta source Backend — 01/12/2026, `587eba1`
+
+| Nhóm | Contract trong source | Giới hạn / việc cần xác nhận |
+| --- | --- | --- |
+| Admin dashboard | 8 GET `/api/admin/dashboard/{overview,revenue,subscriptions,users,stories,reading,ai-credits,moderation}`; class `[Authorize(Roles="Admin,admin")]`. Overview trả 7 metric `{currentPeriod,previousPeriod,totalAllTime,growthPercentage}`; revenue từ payment `Success`; các GET theo kỳ nhận `fromDate,toDate`, revenue/users/reading/ai-credits thêm `groupBy=day|month`; stories có `topLimit` mặc định 10. | Chưa có caller FE. `moderation.pendingRestrictedKeywordsCount`/`pendingProhibitedThemesCount` tính **Draft + Pending**, không phải riêng hàng chờ Admin. Date filter mặc định 30 ngày, giá trị đảo chiều được tự đổi; BE cần xác nhận timezone và nguồn dữ liệu trên release. |
+| Child daily usage | `POST /api/child-daily-usage-logs` (Child/Parent) nhận `{childProfileId?,logDate?,addedDurationSeconds,addedCharacterCreatedCount,addedStoryReadCount}` và cộng dồn; GET `/child-profiles/{id}/today`, `/by-date/{logDate}`, `/child-profiles/{id}?fromDate&toDate`; `PUT /child-profiles/{id}/reset-daily-limits` Parent. Ngày là `yyyy-MM-dd` theo UTC+7 trong service. | FE Parent đã nối GET/PUT reset, POST có adapter nhưng chưa tự phát sự kiện. POST chấp nhận ngày client chọn, chỉ từ chối số âm; không có event ID/idempotency. Tạo nhân vật đã tự tăng `CharacterCreatedCount`; client POST cùng lượt có thể tăng đôi. Reset hạn mức không reset nhật ký hôm nay, lần POST sau có thể trừ lại. Owner check không fail closed nếu JWT ID/profile không nhận diện được. |
+| Child vocabulary progress | `POST /api/child-vocabulary-progresses/listen` nhận `{vocabularyTemplateId,childProfileId?,listenIncrement}`; POST `/quiz-attempt` nhận `{vocabularyTemplateId,childProfileId?,isCorrect}` (Child). GET `/child-profiles/{id}` tổng quan, `/vocabularies/{vocabularyId}`, `/stories/{storyId}`, `/story-pages/{pageId}` (Parent/Child); `PUT /{id}/reset` (Parent/Child). DTO có số lượt nghe, attempts, đúng/sai, accuracy, mastered và metadata từ vựng/truyện. | FE Parent đã nối GET/PUT reset, POST Child có adapter nhưng chưa có màn gửi event. POST quiz nhận `isCorrect` do client tự khai, không liên kết câu trả lời/scoring server. Mỗi lần POST cộng dồn; chưa thấy idempotency. Owner check có nhánh fail open khi không nhận diện JWT ID/profile. Story/page GET cần xác minh status/quan hệ story khi đọc trực tiếp. |
+| StoryTemplate | `GET /api/story-template/all-stories` thêm role Admin bên cạnh ContentManager. | Chỉ role trên action thay đổi; không đóng các vấn đề detail/published và quyền ở delta 27/11. |
+
+Ba nhóm mới đã có FE caller như delta ở đầu file; Swagger/Render và runtime chưa được kiểm chứng. Controller/service mới đọc từ working tree có thêm local changes ở các file khác; không đồng nhất local với commit deploy. Các delta cũ bên dưới là lịch sử khi có khác biệt.
+
+## WF-05 — danh mục áp dụng cho Content Manager — 01/12/2026
+
+- Local source `RestrictedKeywordController.GetAll` và `ProhibitedThemeController.GetAll` trả HTTP 200 với `List<RestrictedKeywordDto>` / `List<ProhibitedThemeDto>`; route là GET `/api/restricted-keywords` và GET `/api/prohibited-themes`. `RestrictedKeywordService.GetAllAsync` / `ProhibitedThemeService.GetAllAsync` map kết quả `GetAllAsync()`; generic repository thực thi `_dbSet.ToListAsync()` không lọc. DTO kế thừa `{id,createdAt,createBy,updatedAt,updateBy}` và trả các field quy tắc `{keyword|name,description,matchType,severityLevel,action,status}`. Enum `CommonStatus`: Draft=0, Pending=1, Active=2, Inactive=3, Archived=4.
+- **Authorization/data exposure gap:** hai controller không khai báo `[Authorize]`; `Program.cs` không khai báo fallback policy. Source GET vì vậy không buộc xác thực theo các action này, đồng thời response chứa bản ghi mọi owner và mọi status, kể cả Draft/Pending của CM khác. Đây là kết luận từ source local, chưa thay cho kiểm tra release/runtime. FE chỉ lọc danh mục thành Active và đề xuất cá nhân theo `CreateBy`; lọc FE không phải security boundary. Cần BE enforce auth/role và owner/status policy, thiết kế response phù hợp với cả shared active catalog và personal proposals.
+- FE Content Manager dùng lại `moderationRuleService.list({kind})` cho hai mục đích; danh mục áp dụng chỉ lọc `status === 2`, có search trên field hiển thị, count, loading/empty/error/retry và chỉ đọc. `Đề xuất của tôi` tiếp tục lọc `CreateBy` theo user; chỉ Draft của user có action sửa. Duplicate preflight vẫn đọc list hiện tại. Sau POST/PATCH + GET detail read-back, query list được invalidated/refetch; kết quả write chưa rõ tiếp tục dùng GET-only reconcile.
+- `.env.production` đặt `VITE_WF05_MODERATION_API_MODE=disabled`; flag mechanism không đổi. Không gọi POST/PATCH/DELETE lên môi trường thật và không sửa Backend/migration trong delta này. UI tests dùng local Vite + API interception, không gửi yêu cầu tới Render.
+
 ## Delta Backend vừa pull — 27/11/2026, `main` `f0e1ffb`
 
 | API/luồng | Source hiện tại | Giới hạn cần nghiệm thu hoặc BE xử lý |
@@ -175,7 +209,7 @@ PublishStoryAsync mới cascade Draft → Active cho page/role/slot/quiz; không
 - Quiz: questionText, options[], correctOptionIndex; update thêm status; media theo controller. GET `/story-template/{storyId}/quizzes` dành đọc dưới JWT; `/all-quizzes` chỉ CM. Không yêu cầu Parent gọi all-quizzes. DTO có correctOptionIndex: ẩn đáp án trên UI không phải bảo mật scoring.
 - Vocabulary mới: wordVi, meaning, audioUrl, liên kết page; FE real API đã map/gửi `wordVi`, còn model UI/demo giữ `word`. Compatibility fallback và RawText validation được giới hạn tại API boundary; audio read-back đang chờ mapping BE. API authoring không đồng nghĩa learning progress.
 - Upload background-image: multipart file, role **`content manager, ContentManager`** ở source 18/11; .jpg/.jpeg/.png/.webp/.gif, tối đa 10 MiB theo controller; trả `{success,imageUrl}`. Upload avatar yêu cầu JWT. Không chuyển sang avatar khi background trả 403 để né quyền.
-- Page audioFile là một narration; chưa endpoint upload nhiều audio độc lập/kho asset với ownership/reference lifecycle. JSON manifest không lưu bytes cloud thay cho upload.
+- Page audioFile là một narration; audio nhiều track nằm ngoài phạm vi hiện tại. JSON manifest không lưu bytes cloud thay cho upload.
 
 ## Parent, thanh toán và authorization
 

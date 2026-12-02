@@ -17,14 +17,14 @@ Cập nhật 18/11/2026: Auth profile nested Parent/Child DTO đổi định dan
 | POST confirm-email | JSON xác thực email; chọn một flow, không gọi đôi |
 | POST resend-confirmation-email | Gửi lại xác thực |
 | POST logout | JWT; không mặc định thu hồi mọi thiết bị |
-| POST refresh-token | Authorize; FE gửi Bearer hiện có + `{refreshToken}` |
+| POST refresh-token | Public endpoint; FE gửi `{refreshToken}`; BE kiểm tra và xoay vòng refresh token |
 | GET current-role | JWT; role từ BE, không cần gọi thêm mỗi lần đã có profile |
 
 ## Điều đã làm rõ từ BE mới
 
 - Register Child trả `childProfileId` ở controller local staged. NickName lưu ở ChildProfiles, không bắt buộc Users.FirstName/LastName có giá trị. Kiểm tra đúng bảng/field trước kết luận mất nickname.
-- Refresh **không còn là câu hỏi chỉ dựa trên `[Authorize]`**: Program.cs có LifetimeValidator riêng cho path kết thúc `/refresh-token`, cho access token hết hạn đi tiếp; vẫn có signature/issuer/audience và blacklist checks. FE `realRequest` nhận `accessToken: pair.accessToken` dù `skipAuth: true`, nên vẫn gửi Bearer tường minh.
-- AuthService chấp nhận body refresh token, đồng thời có nhánh lấy token DB theo JWT user khi body thiếu. Đây là hành vi source hiện có, không phải yêu cầu FE bỏ refresh credential. Cần rà proof-of-possession, rotation nguyên tử/reuse và phạm vi thu hồi.
+- Refresh không phụ thuộc access token còn hạn. Endpoint cho phép gọi ẩn danh vì refresh token trong body là credential; AuthService đối chiếu token với DB, kiểm tra hạn và xoay vòng token. JWT access token tiếp tục được xác thực hạn bình thường trên các endpoint khác.
+- Client không gửi access token đã hết hạn kèm request refresh. Refresh token hiện hết hạn sau 7 ngày; token sai, bị thu hồi hoặc hết hạn yêu cầu đăng nhập lại.
 - FE đã lưu cặp token/remember session, single-flight refresh, Web Locks nếu hỗ trợ, session guard chống response cũ, retry có giới hạn. Không làm lại hạ tầng này từ plan cũ.
 
 ## Chưa được nghiệm thu

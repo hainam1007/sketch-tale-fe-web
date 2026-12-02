@@ -1,8 +1,10 @@
 import ParentReaderStage from "../components/ParentReaderStage";
 import ParentReaderActivities from "../components/ParentReaderActivities";
+import StoryReaderTextPanel from "../../content/components/StoryReaderTextPanel";
+import { getReaderVocabulary } from "../services/parentReaderActivities";
 import { useCallback, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, CaretDown, PaperPlaneTilt } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import { moduleApiModes } from "../../../lib/api/featureApi";
@@ -12,6 +14,7 @@ import ParentContentReportAction from "../components/ParentContentReportAction";
 import { parentProfileService } from "../services/parentProfileService";
 import { previewProfiles, showFamilyProfilePreview } from "../services/familyProfilePreview";
 import { useParentDemo } from "../services/parentDemoState";
+import { childPreferencesService } from "../services/childPreferencesService";
 import "../parent-library.css";
 import "../parent-experience.css";
 import "../parent-library-redesign.css";
@@ -35,7 +38,7 @@ function Reader() {
   const savedChildIds = (recommendations.items || [])
     .filter((item) => item.storyId === storyId)
     .map((item) => item.childId);
-  const [selectedChildIds, setSelectedChildIds] = useState(savedChildIds);
+  const [selectedChildIds, setSelectedChildIds] = useState(isFamilyLive ? null : savedChildIds);
   const [recommendationSaved, setRecommendationSaved] = useState(false);
   const storyQuery = useQuery({
     queryKey: ["parent-story-reader", user?.id, storyId, moduleApiModes.parentCatalog],
@@ -54,23 +57,65 @@ function Reader() {
     : showFamilyProfilePreview
       ? previewProfiles
       : [];
+  const recommendationsQuery = useQuery({
+    queryKey: ["parent-story-recommendations", user?.id, storyId, children.map((child) => child.id).join("|")],
+    queryFn: async ({ signal }) => Promise.all(children.map(async (child) => ({ childId: child.id, stories: await childPreferencesService.getRecommendedStories({ childId: child.id, signal }) }))),
+    enabled: isFamilyLive && recommendationOpen && familyQuery.isSuccess && children.length > 0,
+    refetchOnWindowFocus: false,
+  });
+  const currentSelectedChildIds = selectedChildIds ?? (recommendationsQuery.data || [])
+    .filter((row) => row.stories.some((item) => item.id === storyId))
+    .map((row) => row.childId);
+  const recommendMutation = useMutation({
+    retry: false,
+    mutationFn: async (selectedIds) => {
+      for (const row of recommendationsQuery.data || []) {
+        const current = row.stories.map((item) => item.id);
+        const next = selectedIds.includes(row.childId)
+          ? [...new Set([...current, storyId])]
+          : current.filter((id) => id !== storyId);
+        if (next.length !== current.length || next.some((id) => !current.includes(id))) {
+          await childPreferencesService.saveRecommendedStories({ childId: row.childId, selectedIds: next });
+        }
+      }
+    },
+    onSuccess: async () => {
+      await recommendationsQuery.refetch();
+      setSelectedChildIds(null);
+      setRecommendationSaved(true);
+    },
+    onError: async () => {
+      await recommendationsQuery.refetch();
+      setSelectedChildIds(null);
+    },
+  });
   const story = storyQuery.data || location.state?.story;
   const pages = story?.pages || [];
   const safePageIndex = Math.min(pageIndex, Math.max(pages.length - 1, 0));
   const page = pages[safePageIndex];
+  const vocabularyQuery = useQuery({
+    queryKey: ["reader-vocabulary", user?.id, story?.id, page?.id],
+    queryFn: ({ signal }) => getReaderVocabulary({ pageId: page.id, signal }),
+    enabled: Boolean(page?.id),
+  });
   const finishPagePlayback = useCallback(() => setCompletedPageId(page?.id), [page?.id]);
   function toggleChild(childId) {
-    setSelectedChildIds((current) =>
-      current.includes(childId)
-        ? current.filter((id) => id !== childId)
-        : [...current, childId],
-    );
+    setSelectedChildIds((current) => {
+      const values = current ?? currentSelectedChildIds;
+      return values.includes(childId) ? values.filter((id) => id !== childId) : [...values, childId];
+    });
     setRecommendationSaved(false);
   }
   function saveRecommendations(event) {
     event.preventDefault();
+    if (isFamilyLive) {
+      if (!recommendationsQuery.isSuccess || recommendMutation.isPending) return;
+      setRecommendationSaved(false);
+      recommendMutation.mutate(currentSelectedChildIds);
+      return;
+    }
     const childIds = children.map((child) => child.id ?? child.Id);
-    const selected = new Set(selectedChildIds);
+    const selected = new Set(currentSelectedChildIds);
     const nextItems = (recommendations.items || []).filter(
       (item) => item.storyId !== storyId || !childIds.includes(item.childId),
     );
@@ -122,6 +167,10 @@ function Reader() {
                 <LoadingState label="Đang tải hồ sơ bé" />
               ) : isFamilyLive && familyQuery.isError ? (
                 <ErrorState message={familyQuery.error.message} onRetry={() => familyQuery.refetch()} />
+              ) : isFamilyLive && recommendationsQuery.isPending && children.length ? (
+                <LoadingState label="Đang tải đề xuất của bé" />
+              ) : isFamilyLive && recommendationsQuery.isError ? (
+                <ErrorState message={recommendationsQuery.error.message} onRetry={() => recommendationsQuery.refetch()} />
               ) : children.length ? (
                 <>
                   <div className="parent-reader-recommend-options">
@@ -130,16 +179,17 @@ function Reader() {
                       const name = child.nickName || child.NickName || child.displayName || child.name || "Bé";
                       return (
                         <label key={id}>
-                          <input type="checkbox" checked={selectedChildIds.includes(id)} onChange={() => toggleChild(id)} />
+                          <input type="checkbox" checked={currentSelectedChildIds.includes(id)} disabled={recommendMutation.isPending} onChange={() => toggleChild(id)} />
                           <span>{name}</span>
                         </label>
                       );
                     })}
                   </div>
-                  <button className="workspace-button" type="submit" disabled={!selectedChildIds.length}>
-                    {recommendationSaved ? "Đã đề xuất" : "Đề xuất"}
+                  <button className="workspace-button" type="submit" disabled={recommendMutation.isPending}>
+                    {recommendMutation.isPending ? "Đang lưu…" : recommendationSaved ? "Đã lưu" : "Lưu đề xuất"}
                   </button>
-                  {recommendationSaved && <p className="parent-reader-recommend-status" role="status">Đã đề xuất truyện cho bé.</p>}
+                  {recommendMutation.isError && <p role="alert" className="parent-form-alert">{recommendMutation.error.message} Danh sách có thể đã lưu một phần; hãy tải lại trước khi thử tiếp.</p>}
+                  {recommendationSaved && <p className="parent-reader-recommend-status" role="status">Đã lưu đề xuất và kiểm tra lại với máy chủ.</p>}
                 </>
               ) : (
                 <p>Chưa có hồ sơ bé để chọn.</p>
@@ -173,7 +223,22 @@ function Reader() {
             <span>{story.category || "Câu chuyện"}</span>
             <span>Trang {safePageIndex + 1} / {pages.length}</span>
           </div>
-          <ParentReaderStage key={page.id} story={story} page={page} onFinished={finishPagePlayback} />
+          <ParentReaderStage
+            key={page.id}
+            story={story}
+            page={page}
+            onFinished={finishPagePlayback}
+            renderNarration={({ isPlaying, playheadMs }) => <StoryReaderTextPanel
+              key={`${story.id}:${page.id}`}
+              page={page}
+              vocabulary={vocabularyQuery.data || []}
+              vocabularyLoading={vocabularyQuery.isPending}
+              vocabularyError={vocabularyQuery.isError ? vocabularyQuery.error.message : ""}
+              onRetryVocabulary={() => vocabularyQuery.refetch()}
+              isPlaying={isPlaying}
+              playheadMs={playheadMs}
+            />}
+          />
           <ParentReaderActivities key={`${story.id}:${page.id}`} story={story} page={page} isLastPage={safePageIndex === pages.length - 1} isPageComplete={completedPageId === page.id} />
           <nav className="catalog-pagination parent-reader-pagination" aria-label="Điều hướng trang truyện">
             <button

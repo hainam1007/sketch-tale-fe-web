@@ -1,5 +1,28 @@
 # SketchTale — ngữ cảnh cho chat mới
 
+## Tiếp tục 02/12/2026
+
+Story Editor đã giảm GET lặp sau lưu composition và tải slots/vocabulary đồng thời (4 request mỗi nhóm), giữ preflight và read-back. Hai ca intercept mới qua; chưa đo độ trễ Render. Chi tiết [Content Manager](roles/CONTENT_MANAGER.md).
+
+FE danh sách hồ sơ Parent nay ưu tiên `GET /child-profiles`; chỉ fallback route cũ khi API trả 404/501. Subscription ưu tiên `parentProfile.id` trong DTO mới. Build và 10/10 ca intercept Parent/CM liên quan qua. Swagger Render timeout sau 25 giây, chưa xác nhận deploy hoặc gọi mutation thật. Xem [kế hoạch hoàn thiện Web](plans/PRODUCT_COMPLETION.md).
+
+## Hướng hoàn thiện sản phẩm — 01/12/2026
+
+[Kế hoạch Web](plans/PRODUCT_COMPLETION.md) ghi thứ tự triển khai và những API chức năng còn cần BE; không đưa audio nhiều track vào phạm vi. FE source đã nối gallery ảnh CM, cài đặt `allowed-themes`/`story-recommends` cho Parent, lưu đề xuất truyện từ reader và danh sách truyện bé đã tạo/đọc xong. Chế độ Content real không còn trộn seed asset mock vào kho. Danh sách “Đã lưu” trong thư viện Parent vẫn chỉ ở trình duyệt và có nhãn. Build và 9 ca intercept liên quan qua; chưa xác minh trên Render hoặc gọi mutation thật.
+
+## FE nối API mới — 01/12/2026
+
+- Overview hồ sơ bé thật trước đây vẫn hiện bốn dấu `—` vì `ParentChildExperience` đi qua `LiveChildSection` thay vì route dashboard/progress con. Nay overview đọc usage 7/30 ngày và vocabulary lũy kế từ BE, hiện nhật ký theo ngày; tab Tiến độ render màn `LiveChildProgressPage`. Các nhãn không suy phút dùng app thành phút đọc hoặc lượt đọc thành truyện hoàn thành. Chưa nghiệm thu runtime.
+- `AdminOverviewPage` nay gọi 8 GET `/api/admin/dashboard/*` qua `adminDashboardService`, cùng GET report để giữ link hàng chờ. Doanh thu/toàn thời gian, doanh thu 30 ngày, credit đã dùng, active paid subscriptions và các chỉ số nội dung/đọc/AI lấy từ BE; lỗi từng endpoint hiện riêng, không fallback mock. Recent subscriptions không có trong aggregate mới nên chưa hiện.
+- Route `/parent/children/:childId/progress` nay dùng `LiveChildProgressPage`: GET usage hôm nay, theo khoảng 7/30 ngày, theo ngày; GET vocab tổng quan và chi tiết theo từ/truyện/trang. Màn dùng nhãn **thời gian dùng ứng dụng**, **lượt đọc**, **từ vựng toàn thời gian** đúng contract, giữ quiz history riêng. PUT reset daily limits và reset một từ có nút xác nhận rồi refetch. `childLearningService` có adapter POST usage/listen/quiz-attempt nhưng web Parent không tự ghi event Child khi chỉ xem trang.
+- Đã thêm route allowlist, build/targeted lint qua. Chưa gọi API runtime hoặc mutation; Render/Swagger chưa xác nhận commit `587eba1`. BE vẫn chỉ đọc. Reset daily limits và event counting có giới hạn source đã ghi trong [backlog](BACKLOG.md).
+
+## Backend 01/12/2026 — `main`/`origin/main` `587eba1`
+
+- Ba commit sau `f0e1ffb` thêm 8 GET `api/admin/dashboard/{overview,revenue,subscriptions,users,stories,reading,ai-credits,moderation}` (JWT Admin), 5 route usage của bé gồm POST ghi delta/GET hôm nay/ngày/khoảng và PUT reset, 7 route tiến độ từ vựng gồm listen/quiz-attempt, GET theo bé/từ/truyện/trang và PUT reset. Admin được thêm quyền `GET /api/story-template/all-stories`. Xem [contract](api/CONTRACTS.md) và [endpoint](api/ENDPOINTS.md).
+- **Tại thời điểm chỉ đối chiếu BE trước lượt nối FE**, Admin overview còn dùng aggregate cũ và Parent chưa có caller. Delta FE ở đầu file đã thay trạng thái source đó; vẫn chưa coi là dữ liệu runtime. BE còn nhiều thay đổi local chưa commit; WF-04 local không mặc nhiên là bản trên remote.
+- **Báo BE:** `ChildDailyUsageLogService.ValidateChildAccessAsync` và `ChildVocabularyProgressService.ValidateChildAccessAsync` trả profile khi JWT ID không parse được hoặc không tìm được Parent/Child profile; `RecordVocabulary...` còn nhận child ID client khi không tìm được current Child. Daily usage cho client tự cộng character/story count, trong khi tạo nhân vật cũng tự cộng log; cần xác nhận nguồn sự kiện và idempotency để tránh tính hai lần. Reset daily limits không xóa log hôm nay nên lần ghi tiếp có thể áp lại mức đã dùng. Dashboard date range chuyển ngày UTC+7 thành `DateTimeKind.Utc` và một số aggregate tải toàn bộ record vào bộ nhớ; cần BE xác nhận timezone/hiệu năng. Không build/API/runtime trong lượt tài liệu.
+
 ## Backend vừa pull — 27/11/2026, `main` `f0e1ffb`
 
 - 4 commit sau `3c1e02f` chỉ thay 7 file. `GET /api/story-template/stories` và `/stories/education-theme/{id}` nay chỉ lấy `Status=Active`; `{id}` ở route education-theme đã bind đúng. Với JWT role Child, list và detail dùng `AllowedThemes ∪ StoryTemplateRecommends` để lọc nếu ít nhất một collection không rỗng. Nếu cả hai rỗng, code trả catalog không giới hạn. Theme list chỉ xét AllowedThemes, còn detail vẫn nhận recommendation ngoài theme; cần BE chốt policy và kiểm thử cùng dữ liệu. `GET /stories/{id}` vẫn chỉ loại `Inactive`, nên Parent và các role khác có thể đọc Draft/Pending/Archived qua ID trực tiếp. Xem [contract](api/CONTRACTS.md).
@@ -73,14 +96,14 @@ Audit Parent đã sửa FE và chạy build/lint/intercept; 16/11 runtime GET t�
 | [Content Manager](roles/CONTENT_MANAGER.md) | Story/page/role/slot/vocab/quiz, publish/read-back; **CompositionJson v1 đọc/ghi** | Reader runtime và route release, media durable, save race giữa client, lifecycle Pending/Archived và sửa published |
 | [Admin](roles/ADMIN.md) | Users/catalog/report/audit adapters | Quyền và policy mutation, pagination, revenue/credit metrics, limits/monitoring/statistics |
 
-`.env.production` đặt Auth/Content real; Parent core mock nhưng profile/catalog/payment/approvals **real**, subscription và quiz **disabled** (quiz bị 403 runtime). Theo yêu cầu mới của người dùng, `.env.development` bật đọc subscription cho FE local; route BE hiện thiếu Authorize/owner scope nên đây chỉ là opt-in local, không được bật production. FE lấy ID từ `/auth/profile`; khi DTO thiếu ID, fallback User.Id dựa trên quan hệ PK/FK đã xác nhận ở source local. Intercept đã kiểm tra contract/owner mismatch/lỗi/race; chưa xác minh subscription runtime. BE mới đổi ParentProfileDto sang `id`; FE subscription cần đọc field mới, không còn yêu cầu map field ParentProfileId cũ; xem [contract API](api/CONTRACTS.md). Admin core mock, catalog real; reports mặc định real. Đây là cấu hình repo, không phải xác minh hosting. Xem [kiến trúc](ARCHITECTURE.md).
+`.env.production` đặt Auth/Content real; Parent core mock nhưng profile/catalog/payment/approvals **real**, subscription và quiz **disabled** (quiz bị 403 runtime). Theo yêu cầu mới của người dùng, `.env.development` bật đọc subscription cho FE local; route BE hiện thiếu Authorize/owner scope nên đây chỉ là opt-in local, không được bật production. FE lấy ID từ `/auth/profile`; khi DTO thiếu ID, fallback User.Id dựa trên quan hệ PK/FK đã xác nhận ở source local. Intercept đã kiểm tra contract/owner mismatch/lỗi/race; chưa xác minh subscription runtime. BE mới đổi ParentProfileDto sang `id`; FE subscription cần đọc field mới, không còn yêu cầu map field ParentProfileId cũ; xem [contract API](api/CONTRACTS.md). Admin overview/dashboard, catalog và reports gọi API real; Parent progress usage/vocab cũng gọi real, còn các phần core khác có thể mock. Đây là cấu hình repo, không phải xác minh hosting. Xem [kiến trúc](ARCHITECTURE.md).
 
 ## Quyết định đã chốt
 
 1. API đủ contract/quyền thì nối theo capability. Phần chưa hỗ trợ dùng mock có nhãn; lỗi API thật không tự fallback mock.
 2. Dashboard Parent theo từng bé; không trộn dữ liệu giữa bé/tài khoản. ChildProfile ID, User ID, Character ID và mapping ID phải dùng đúng resource.
 3. FE tự thiết kế **CompositionJson v1**, BE lưu chuỗi; không chờ BE thiết kế schema animation. Mobile cần triển khai theo format FE, không phải điều kiện để FE tiếp tục làm reader web.
-4. MVP đọc web dùng template/default characters, một narration mỗi trang. Upload nhiều file audio, asset registry, analytics và snapshot publish chưa được coi là đã hỗ trợ.
+4. MVP đọc web dùng template/default characters, một narration mỗi trang. Asset registry, analytics và snapshot publish chưa được coi là đã hỗ trợ. Audio nhiều track nằm ngoài phạm vi hiện tại.
 5. Duyệt Character không cấp mặc nhiên quyền vai nhạy cảm; mapping approval là nghiệp vụ khác.
 6. BE source publish cascade Draft → Active cho pages/slots/roles/quizzes và có unpublish Active → Draft. Story Pending/Archived hiện vẫn bị đặt Active; chưa nghiệm thu runtime hoặc immutable version. Không tự thay hide DELETE bằng unpublish.
 
@@ -103,4 +126,4 @@ Tài khoản test đã ghi nhận: `admin@sketch.tale.com`, `manager@sketch.tale
 
 ## Admin audit 16/11/2026
 
-Đã sửa FE Users/CharType/catalog/report/audit và thêm intercept; tạm khóa tạo Child và gán gói Parent theo quyết định người dùng. Runtime Admin login/đọc/logout 200; **anonymous GET audit/reports/ParentProfile cũng 200**, cần BE xử lý P0. Dashboard để trống metric thiếu API/dữ liệu, không dựng nội dung mặc định. Swagger mới 111 paths; không mutation dữ liệu thật. [Ma trận action, bằng chứng và yêu cầu BE](roles/ADMIN.md).
+Đã sửa FE Users/CharType/catalog/report/audit và thêm intercept; tạm khóa tạo Child và gán gói Parent theo quyết định người dùng. Ở mốc runtime trước đây, Admin login/đọc/logout 200; **anonymous GET audit/reports/ParentProfile cũng 200**, cần BE xử lý P0. Dashboard đã nối aggregate mới trong source nhưng chưa nghiệm thu runtime trên release tương ứng; metric thiếu API/dữ liệu hiện `—`. Snapshot Swagger cũ có 111 paths; không dùng con số đó để kết luận release mới. [Ma trận action, bằng chứng và yêu cầu BE](roles/ADMIN.md).

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Eye, MagnifyingGlass, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowLeft, Check, Eye, Flag, MagnifyingGlass, WarningCircle, X } from "@phosphor-icons/react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
@@ -390,28 +390,51 @@ export function AdminContentReportDetailPage() {
   return (
     <div className="workspace-dashboard admin-report-detail-page">
       <div className="admin-detail-back">
-        <Link to="/admin/reports">← Quay lại hàng chờ xử lý</Link>
+        <Link className="workspace-button workspace-button-quiet admin-report-back-button" to="/admin/reports">
+          <ArrowLeft size={17} aria-hidden="true" />
+          Quay lại hàng chờ xử lý
+        </Link>
       </div>
 
-      <div className="workspace-page-heading">
+      <div className="workspace-page-heading admin-report-detail-heading">
         <div>
           <p className="workspace-eyebrow">ADMIN / CHI TIẾT BÁO CÁO</p>
           <h1>Báo cáo vi phạm: {item.reason || formatTargetType(item.targetType)}</h1>
+          <p className="admin-report-heading-meta">{formatTargetType(item.targetType)} · Gửi lúc {formatDateTime(item.createdAt)}</p>
         </div>
-        <StatusBadge
-          value={String(item.status ?? "unknown")}
-          label={reportStatusLabels[item.status] || "Chưa xác định"}
-          tone={reportStatusTones[item.status] || "neutral"}
-        />
+        <div className="admin-report-status-block">
+          <span>Trạng thái hiện tại</span>
+          <StatusBadge
+            value={String(item.status ?? "unknown")}
+            label={reportStatusLabels[item.status] || "Chưa xác định"}
+            tone={reportStatusTones[item.status] || "neutral"}
+          />
+        </div>
       </div>
 
       <section className="admin-report-detail-card">
-        <dl className="admin-user-meta">
+        <div className="admin-report-summary-heading">
+          <span className="admin-report-summary-icon"><Flag size={19} weight="fill" aria-hidden="true" /></span>
+          <div>
+            <p className="workspace-eyebrow">TỔNG QUAN</p>
+            <h2>Thông tin báo cáo</h2>
+          </div>
+        </div>
+        <dl className="admin-user-meta admin-report-meta">
           <div>
             <dt>Loại nội dung bị báo cáo</dt>
             <dd><strong>{formatTargetType(item.targetType)}</strong>{item.targetTitle && <span> · {item.targetTitle}</span>}</dd>
           </div>
-          <div>
+          {Number(item.targetType) === 1 && (
+            <div>
+              <dt>Story Manager viết truyện</dt>
+              <dd>
+                <strong>{item.targetOwnerName || displayActorId(item.targetOwnerId) || "Chưa xác định"}</strong>
+                {item.targetOwnerEmail && <span> · {item.targetOwnerEmail}</span>}
+              </dd>
+            </div>
+          )}
+          <div className="admin-report-reason-field">
             <dt>Lý do khiếu nại</dt>
             <dd>{item.reason || "Chưa có mô tả chi tiết."}</dd>
           </div>
@@ -420,7 +443,7 @@ export function AdminContentReportDetailPage() {
             <dd>
               <strong>{item.reporterName}</strong>
               {item.reporterEmail && (
-                <span style={{ display: "block", color: "#6b7280", fontSize: "12px", marginTop: "2px" }}>
+                <span className="admin-report-reporter-email">
                   {item.reporterEmail}
                 </span>
               )}
@@ -439,7 +462,7 @@ export function AdminContentReportDetailPage() {
         {item.targetTitle && (
           <section className="admin-report-target-preview" aria-label="Xem trước nội dung bị báo cáo">
             {item.targetCoverImageUrl && <img src={item.targetCoverImageUrl} alt={`Bìa truyện ${item.targetTitle}`} />}
-            <div><p className="workspace-eyebrow">NỘI DUNG BỊ BÁO CÁO · CHỈ ĐỌC</p><h2>{item.targetTitle}</h2><p>{item.targetDescription || "Không có mô tả truyện."}</p>{item.targetOwnerId && <small>Tài khoản chịu trách nhiệm: {item.targetOwnerName || displayActorId(item.targetOwnerId)}{item.targetOwnerEmail ? ` · ${item.targetOwnerEmail}` : ""} · {item.targetOwnerLockedOut ? "đang bị khóa" : "đang hoạt động"}{item.suspensionEndsAt ? ` · khóa đến ${formatDateTime(item.suspensionEndsAt)}` : ""}</small>}</div>
+            <div><p className="workspace-eyebrow">NỘI DUNG BỊ BÁO CÁO · CHỈ ĐỌC</p><h2>{item.targetTitle}</h2><p>{item.targetDescription || "Không có mô tả truyện."}</p>{item.targetOwnerId && <small>Tình trạng tài khoản Story Manager: {item.targetOwnerLockedOut ? "đang bị khóa" : "đang hoạt động"}{item.suspensionEndsAt ? ` · khóa đến ${formatDateTime(item.suspensionEndsAt)}` : ""}</small>}</div>
           </section>
         )}
 
@@ -469,7 +492,9 @@ export function AdminContentReportDetailPage() {
 
         <div className="admin-report-actions-box">
           <div className="admin-report-actions-info">
+            <p className="workspace-eyebrow">QUYẾT ĐỊNH</p>
             <h3>Xử lý khiếu nại nội dung</h3>
+            <p>Chọn hành động phù hợp với trạng thái hiện tại.</p>
           </div>
           <div className="admin-report-actions-buttons">
             {item.status === 0 && <button className="workspace-button" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending} onClick={() => updateMutation.mutate({ nextStatus: 1 })}><Eye size={16} aria-hidden="true" /> Nhận xử lý</button>}
@@ -484,7 +509,7 @@ export function AdminContentReportDetailPage() {
                 {suspendTargetOwner && <label>Thời hạn <select value={suspensionDays} onChange={(event) => setSuspensionDays(Number(event.target.value))}><option value={1}>1 ngày</option><option value={7}>7 ngày</option><option value={30}>30 ngày</option><option value={90}>90 ngày</option></select></label>}
               </div>}
               <button className="workspace-button" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2, suspendOwner: suspendTargetOwner })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : Number(item.targetType) === 1 ? "Ẩn truyện" : "Xác nhận"}</button>
-              <button className="workspace-button workspace-button-quiet" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 3 })}><X size={16} aria-hidden="true" /> Từ chối</button>
+              <button className="workspace-button workspace-button-danger" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 3 })}><X size={16} aria-hidden="true" /> Từ chối</button>
             </>}
             {[2, 3].includes(Number(item.status)) && <p className="admin-report-closed-note">Báo cáo đã kết thúc. Hồ sơ được giữ trong lịch sử kiểm duyệt và không còn nằm trong hàng chờ xử lý.</p>}
           </div>

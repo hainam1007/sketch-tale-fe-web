@@ -26,7 +26,7 @@ import LiveChildProfilePage from "../features/parent/pages/LiveChildProfilePage"
 import ChildSettingsPage from "../features/parent/pages/ChildSettingsPage";
 import ChildApprovalsPage from "../features/parent/pages/ChildApprovalsPage";
 import ChildLibraryPage from "../features/parent/pages/ChildLibraryPage";
-import ChildProgressPage from "../features/parent/pages/ChildProgressPage";
+import LiveChildProgressPage from "../features/parent/pages/LiveChildProgressPage";
 import ChildDashboardPage from "../features/parent/pages/ChildDashboardPage";
 import ParentPlanPage from "../features/parent/pages/ParentPlanPage";
 import ParentCheckoutPage from "../features/parent/pages/ParentCheckoutPage";
@@ -40,7 +40,7 @@ import ProfilePage from "../features/profile/pages/ProfilePage";
 import AdminUsersPage from "../features/admin/pages/AdminUsersPage";
 import AdminOverviewPage from "../features/admin/pages/AdminOverviewPage";
 import AdminUserDetailPage from "../features/admin/pages/AdminUserDetailPage";
-import AdminRestrictionsPage from "../features/admin/pages/AdminRestrictionsPage";
+import AdminContentRulesPage, { LegacyContentRulesRedirect } from "../features/admin/pages/AdminContentRulesPage";
 import ContentStoriesPage from "../features/content/pages/ContentStoriesPage";
 import StoryEditorPage from "../features/content/pages/StoryEditorPage";
 import StoryEditorLayout from "../features/content/layouts/StoryEditorLayout";
@@ -58,7 +58,6 @@ import AdminCatalogPage from "../features/admin/pages/AdminCatalogPage";
 import AdminModerationCatalogPage from "../features/admin/pages/AdminModerationCatalogPage";
 import AdminContentReportsPage, { AdminContentReportDetailPage } from "../features/admin/pages/AdminContentReportsPage";
 import ParentContentReportsPage from "../features/parent/pages/ParentContentReportsPage";
-import AdminModerationQueuePage from "../features/admin/pages/AdminModerationQueuePage";
 import ContentModerationPage from "../features/moderation/pages/ContentModerationPage";
 import { ROLES } from "../lib/permissions/roles";
 import { moduleApiModes } from "../lib/api/featureApi";
@@ -92,7 +91,7 @@ function titleForPath(pathname) {
   if (pathname === "/content/moderation") return "Nội dung cấm";
   if (pathname.startsWith("/content")) return "Content Manager";
   if (pathname === "/admin") return "Tổng quan Admin";
-  if (pathname === "/admin/moderation") return "Đề xuất cấm";
+  if (pathname === "/admin/moderation") return "Nội dung cấm";
   if (pathname === "/admin/subscription-plans") return "Gói sử dụng";
   if (pathname === "/admin/credit-costs") return "Chi phí credit";
   if (pathname === "/admin/education-themes") return "Chủ đề giáo dục";
@@ -161,7 +160,7 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="settings" element={<ChildSettingsPage />} />
             <Route path="approvals" element={<ChildApprovalsPage />} />
             <Route path="library" element={<ChildLibraryPage />} />
-            <Route path="progress" element={<ChildProgressPage />} />
+            <Route path="progress" element={<LiveChildProgressPage />} />
             <Route path="exports" element={<ChildExportsPage />} />
           </Route>
           <Route path="parent/plan" element={<ParentPlanPage />} />
@@ -197,13 +196,13 @@ const router = createBrowserRouter(createRoutesFromElements(
           <Route path="admin/users/:userId" element={<AdminUserDetailPage />} />
           <Route path="admin/reports" element={<AdminContentReportsPage />} />
           <Route path="admin/reports/:reportId" element={<AdminContentReportDetailPage />} />
-          <Route path="admin/moderation" element={<AdminModerationQueuePage />} />
-          <Route path="admin/restrictions" element={<AdminRestrictionsPage />} />
+          <Route path="admin/moderation" element={<AdminContentRulesPage />} />
+          <Route path="admin/restrictions" element={<LegacyContentRulesRedirect section="keywords" />} />
           <Route path="admin/subscription-plans" element={<AdminCatalogPage key="plans" kind="plans" />} />
           <Route path="admin/credit-costs" element={<AdminCatalogPage key="credits" kind="credits" />} />
           <Route path="admin/education-themes" element={<AdminCatalogPage key="themes" kind="themes" />} />
           <Route path="admin/char-types" element={<AdminModerationCatalogPage key="charTypes" kind="charTypes" />} />
-          <Route path="admin/prohibited-themes" element={<AdminModerationCatalogPage key="prohibitedThemes" kind="prohibitedThemes" />} />
+          <Route path="admin/prohibited-themes" element={<LegacyContentRulesRedirect section="themes" />} />
           <Route path="admin/audit" element={<AdminAuditPage />} />
           <Route path="admin/permissions" element={<Navigate to="/admin" replace />} />
           <Route path="admin/system-limits" element={<Navigate to="/admin" replace />} />

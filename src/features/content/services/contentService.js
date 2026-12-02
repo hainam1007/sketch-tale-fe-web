@@ -1,7 +1,7 @@
 import { featureApiModes, featureApiRequest } from "../../../lib/api/featureApi";
 import { ApiError } from "../../../lib/api/errors";
 import { SESSION_KEY } from "../../../mocks/mockServer";
-import { deleteAsset, listAssets, uploadAsset } from "./assetService";
+import { deleteAsset, listAssets, uploadAsset, uploadContentAudio } from "./assetService";
 import { mergeContentMockOverlay, mergeMockStoryDraft, readContentMockOverlay, reconcileContentMockOverlay, removeMockSlot, removeMockQuizDraft, removeMockStoryDraftFields, saveMockPageOrder, saveMockSlotDraft, saveMockStoryDraft, summarizeLocalOnlyChanges } from "./contentMockOverlay";
 import { normalizeStory } from "../models";
 import { API_STRING_PLACEHOLDER, DEFAULT_STORY_PAGE_BACKGROUND_URL, EMPTY_STORY_COMPOSITION_JSON, hydratePageFromComposition, isApiStringPlaceholder, normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText, parseStoryComposition, serializeCompositionString } from "./storyComposition";
@@ -584,18 +584,23 @@ async function getBackendEditor({ storyId, signal, includeLocalChanges = true })
   const allQuizRows = responseRows(quizResponse);
   const quizRows = allQuizRows.filter((quiz) => ![3, 4].includes(Number(quiz.status)));
   const slotLoadErrors = new Set();
-  const slotGroups = await mapWithConcurrency(pages, 4, async (page) => {
-    try {
-      const response = await contentRequest({ path: `/story-pages/${page.id}/slots`, signal });
-      const slots = responseRows(response).map((slot) => normalizeBackendSlot(slot, page.id));
-      if (slots.some((slot) => slot.pageId !== page.id)) throw new Error("Slot không thuộc trang.");
-      return slots;
-    } catch (error) {
-      if (signal?.aborted || error?.name === "AbortError") throw error;
-      slotLoadErrors.add(page.id);
-      return [];
-    }
-  });
+  // These reads are independent. Keep each group bounded and await both so a
+  // vocabulary failure cannot leave an unhandled background promise.
+  const [slotGroups, vocabularyGroups] = await Promise.all([
+    mapWithConcurrency(pages, 4, async (page) => {
+      try {
+        const response = await contentRequest({ path: `/story-pages/${page.id}/slots`, signal });
+        const slots = responseRows(response).map((slot) => normalizeBackendSlot(slot, page.id));
+        if (slots.some((slot) => slot.pageId !== page.id)) throw new Error("Slot không thuộc trang.");
+        return slots;
+      } catch (error) {
+        if (signal?.aborted || error?.name === "AbortError") throw error;
+        slotLoadErrors.add(page.id);
+        return [];
+      }
+    }),
+    mapWithConcurrency(backendPages, 4, (page) => listBackendVocabularyForPage(page.id, signal)),
+  ]);
   const slotsByRoleId = new Map(roles.map((role) => [role.id, []]));
   for (const slot of slotGroups.flat()) {
     const roleSlots = slotsByRoleId.get(slot.roleId);
@@ -626,7 +631,6 @@ async function getBackendEditor({ storyId, signal, includeLocalChanges = true })
       return extension ? { ...slot, ...extension, id: slot.id, pageId: slot.pageId, roleId: slot.roleId, source: "backend" } : slot;
     }),
   }));
-  const vocabularyGroups = await mapWithConcurrency(backendPages, 4, (page) => listBackendVocabularyForPage(page.id, signal));
   const vocabulary = vocabularyGroups.flat();
   const quizzes = quizRows.map(normalizeBackendQuiz);
   const quizExtensionOwners = new Map();
@@ -1179,6 +1183,7 @@ export const contentService = {
     ? getBackendStatistics(signal)
     : contentRequest({ path: `/content/statistics?range=${range}`, signal }),
   uploadAsset,
+  uploadContentAudio,
 };
 
 // Serialize the complete preflight/write/read-back operation, including callers

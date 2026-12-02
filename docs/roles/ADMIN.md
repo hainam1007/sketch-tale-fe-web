@@ -1,5 +1,19 @@
 # Admin — audit và tích hợp API
 
+## Gộp trang nội dung cấm — 01/12/2026
+
+Admin dùng một trang `/admin/moderation` với ba mục Chủ đề cấm, Từ cấm và Đề xuất cấm. Sidebar chỉ còn mục Nội dung cấm; query `section=themes|keywords|proposals` lưu mục đang xem. Link moderation cũ vẫn mở hàng chờ; `/admin/restrictions` và `/admin/prohibited-themes` chuyển tới mục tương ứng và giữ bộ lọc URL. Các biểu mẫu, thao tác và cờ WF-05 hiện có được giữ nguyên. Trạng thái từng mục được giữ khi chuyển mục trong trang chung, bao gồm khóa gửi lại quyết định chưa rõ kết quả.
+
+## FE dashboard đã nối source — 01/12/2026
+
+`AdminOverviewPage` dùng `adminDashboardService.getOverviewView()` thay aggregate cũ: gọi 8 GET Admin dashboard và GET content reports để giữ link hàng chờ. Metric lỗi/missing hiện `—` và thông báo, không gán 0; doanh thu 6 tháng là chuỗi `revenueByTime` theo tháng, card 30 ngày từ `overview.revenue.currentPeriod`. Card credit là **credit**, không định dạng VND. Cơ cấu gói hiển thị lượt mua từ `revenueByPlan`, không gọi đó là số gói đang áp dụng. Chưa runtime nghiệm thu; các mô tả FE chưa nối ở mốc source trước 01/12 bên dưới là lịch sử.
+
+## Dashboard source mới — 01/12/2026 (`587eba1`)
+
+`AdminDashboardController` thêm 8 GET Admin-only: `/api/admin/dashboard/{overview,revenue,subscriptions,users,stories,reading,ai-credits,moderation}`. Overview có 7 metric so kỳ hiện tại/kỳ trước/toàn thời gian; revenue từ payment Success; các trang khác có phân tích gói, user, truyện, đọc/quiz, AI/credit và kiểm duyệt. `GET /api/story-template/all-stories` cũng đã cho Admin. Xem [contract](../api/CONTRACTS.md) để biết query và DTO.
+
+**Snapshot trước lượt nối FE 01/12:** `AdminOverviewPage` từng dùng `adminService` aggregate cũ với revenue/credit null; delta FE ở đầu file đã thay. `moderation` đếm Draft + Pending trong hai field tên Pending; UI hàng chờ chỉ lọc Pending. Cần xác minh commit deploy, timezone/filter, dữ liệu thanh toán và hiệu năng trên bộ dữ liệu thật. Các nhận định “BE chưa có aggregate dashboard” phía dưới cũng là snapshot cũ.
+
 ## WF-05 / F-07 — hàng chờ quy tắc kiểm duyệt, FE source 26/11/2026
 
 - `/admin/moderation` tải keyword và prohibited theme, lọc Pending, hiển thị thuộc tính và cho Admin duyệt sang Active hoặc trả về Draft. Cả hai thao tác PATCH full DTO lấy từ GET detail rồi GET xác nhận trạng thái; 5xx/timeout/read-back sai sẽ khóa gửi lại và yêu cầu đối chiếu GET.
@@ -49,7 +63,7 @@ Prefix API `/api`. `A=adminService`, `C=adminCatalogService`, `M=adminModeration
 | UI / action → caller | Method/path | Payload → response | Quyền/policy BE local | Mode / trạng thái | Gap, ưu tiên → nghiệm thu |
 | --- | --- | --- | --- | --- | --- |
 | Login/restore → authService | POST /auth/login; GET /auth/profile | identifier/password → token pair; UserProfile | Public login; JWT profile | Auth real; R-read | AUTH-01: expired/revoked/reuse/multi-tab cần runtime |
-| Refresh/logout → transport/authService | POST /auth/refresh-token; POST /auth/logout | refreshToken; logout bearer → kết quả | JWT lifetime exception refresh; blacklist logout | real; logout 200 | P0: rotation nguyên tử, lock/revoke across instances |
+| Refresh/logout → transport/authService | POST /auth/refresh-token; POST /auth/logout | refreshToken; logout bearer → kết quả | Refresh token được kiểm tra/xoay vòng; blacklist logout | real; logout 200 | P0: rotation nguyên tử, lock/revoke across instances |
 | Guard Admin → RequireRole | Không endpoint mới | profile role → route | FE guard; server từng endpoint | W | Non-Admin bị 403 ở BE, không coi guard là bảo vệ API |
 | Users list/search/filter/page → A.listUsers | GET /users + /parent-profiles | data:[UserProfile]; profile list | users Admin/admin; profiles thiếu auth | forceReal; W/I/R-read users | P0 quyền profiles; P1 server pagination; không suy total từ một page |
 | User detail → A.getUser | GET /users/{id}; /parent-profiles | data:UserProfile | Admin/admin | forceReal; W/I | Phone chưa có; runtime detail từng target còn chờ |

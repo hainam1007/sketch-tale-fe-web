@@ -66,7 +66,6 @@ async function refreshTokens(failedAccessToken, failedSessionId) {
       body: { refreshToken: pair.refreshToken },
       skipAuth: true,
       skipRefresh: true,
-      accessToken: pair.accessToken,
     });
     const accessToken = tokenFrom(payload, "token", "accessToken", "access_token", "jwt", "jwtToken");
     const refreshToken = tokenFrom(payload, "refreshToken", "refresh_token");

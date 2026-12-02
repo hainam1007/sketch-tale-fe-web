@@ -9,8 +9,8 @@ import { moderationOwnerId, moderationRuleService, moderationRuleStatuses, moder
 import "../admin.css";
 
 const ruleKinds = [
-  { kind: "restrictedKeywords", label: "Từ cấm", emptyDescription: "Các từ cấm Content Manager gửi duyệt sẽ xuất hiện tại đây.", field: "keyword", path: "/admin/restrictions" },
-  { kind: "prohibitedThemes", label: "Chủ đề cấm", emptyDescription: "Các chủ đề cấm Content Manager gửi duyệt sẽ xuất hiện tại đây.", field: "name", path: "/admin/prohibited-themes" },
+  { kind: "restrictedKeywords", label: "Từ cấm", emptyDescription: "Các từ cấm Content Manager gửi duyệt sẽ xuất hiện tại đây.", field: "keyword", path: "/admin/moderation?section=keywords" },
+  { kind: "prohibitedThemes", label: "Chủ đề cấm", emptyDescription: "Các chủ đề cấm Content Manager gửi duyệt sẽ xuất hiện tại đây.", field: "name", path: "/admin/moderation?section=themes" },
 ];
 
 function createdAt(item) {
@@ -40,7 +40,7 @@ function isUnknownOutcome(error) {
   return Boolean(error?.mutationAccepted || error?.code === "NETWORK_ERROR" || (Number(error?.status) >= 500));
 }
 
-export default function AdminModerationQueuePage() {
+export default function AdminModerationQueuePage({ embedded = false }) {
   const { user } = useAuth();
   const client = useQueryClient();
   const [lockedId, setLockedId] = useState(null);
@@ -82,13 +82,13 @@ export default function AdminModerationQueuePage() {
     }
   }
 
-  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend chưa xác nhận authorization, owner scope và bộ lọc Active cho keyword consumer. Đề xuất cấm sẽ mở sau khi các điều kiện này được xác minh trên môi trường thử nghiệm.</p><div className="wf05-rule-actions"><Link className="workspace-button workspace-button-quiet" to="/admin/restrictions">Danh mục từ khóa</Link><Link className="workspace-button workspace-button-quiet" to="/admin/prohibited-themes">Danh mục chủ đề cấm</Link></div></section></main>;
+  if (!wf05ApiEnabled) return <section className="workspace-dashboard wf05-page">{!embedded && (<header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>)}<section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend chưa xác nhận authorization, owner scope và bộ lọc Active cho keyword consumer. Đề xuất cấm sẽ mở sau khi các điều kiện này được xác minh trên môi trường thử nghiệm.</p><div className="wf05-rule-actions"><Link className="workspace-button workspace-button-quiet" to="/admin/moderation?section=keywords">Danh mục từ khóa</Link><Link className="workspace-button workspace-button-quiet" to="/admin/moderation?section=themes">Danh mục chủ đề cấm</Link></div></section></section>;
   if (isLoading) return <LoadingState label="Đang tải đề xuất cấm" />;
   if (errors.length && queries.every((query) => query.isError)) return <ErrorState title="Không thể tải đề xuất cấm" message={errors.join(" · ")} onRetry={() => Promise.all(queries.map((query) => query.refetch()))} />;
 
   return (
-    <main className="workspace-dashboard wf05-page">
-      <header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>
+    <section className="workspace-dashboard wf05-page">
+      {!embedded && (<header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>)}
       {errors.length > 0 && <div className="wf05-reconcile" role="alert"><strong>Một số danh mục chưa tải được</strong><p>{errors.join(" · ")}</p><button className="workspace-button workspace-button-quiet" type="button" onClick={() => Promise.all(queries.map((query) => query.refetch()))}>Thử tải lại</button></div>}
       {ruleKinds.map(({ kind, label, emptyDescription, field, path }, index) => {
         const kindQuery = queries[index];
@@ -131,6 +131,6 @@ export default function AdminModerationQueuePage() {
       {notice && <p className="workspace-inline-success" role="status">{notice}</p>}
       {decision.isError && <p className="admin-mutation-error" role="alert"><WarningCircle size={17} aria-hidden="true" /> {decision.error.message}</p>}
       {lockedId && <div className="wf05-reconcile" role="alert"><strong>Kết quả quyết định chưa rõ</strong><p>Không gửi lại quyết định này cho tới khi trạng thái được đối chiếu với máy chủ.</p><button className="workspace-button workspace-button-quiet" type="button" onClick={reconcile}><ArrowClockwise size={16} aria-hidden="true" /> Đối chiếu bằng GET</button></div>}
-    </main>
+    </section>
   );
 }
