@@ -194,9 +194,9 @@ interface BaseFieldDto {
 ### 4.8. `ReportTargetType` (Loại đối tượng bị báo cáo)
 | Giá trị (Int) | Tên Enum | Đối tượng |
 | :---: | :--- | :--- |
-| `0` | `Character` | Nhân vật do AI/Bé tạo |
+| `0` | `Character` | Vai nhân vật đã phát hành trong truyện (StoryRoleTemplate) |
 | `1` | `Story` | Toàn bộ câu chuyện |
-| `2` | `Content` | Nội dung/Trang truyện/Lời thoại |
+| `2` | `Content` | Trang truyện (StoryPageTemplate) |
 
 ### 4.9. `StoryRoleType` (Vai trò của nhân vật trong truyện)
 | Giá trị (Int) | Tên Enum | Nhãn Tiếng Việt |
@@ -496,21 +496,33 @@ interface BaseFieldDto {
 
 | Method | Đường dẫn API | Mô tả |
 | :--- | :--- | :--- |
+| `POST` | `/api/content-reports` | Phụ huynh gửi một báo cáo cho một nhân vật, truyện hoặc trang truyện đã phát hành |
 | `GET` | `/api/content-reports` | Lấy toàn bộ danh sách báo cáo vi phạm |
 | `GET` | `/api/content-reports/{id}` | Xem chi tiết 1 báo cáo |
 | `GET` | `/api/content-reports/users/{userId}` | Lọc báo cáo do 1 phụ huynh cụ thể gửi |
 | `PATCH`| `/api/content-reports/{id}` | **Admin cập nhật trạng thái xử lý khiếu nại** |
 | `DELETE`| `/api/content-reports/{id}`| Xóa bản ghi báo cáo |
 
+- **Body Gửi báo cáo (`POST /api/content-reports`):**
+  ```json
+  {
+    "targetType": 2,
+    "targetId": "77777777-7777-7777-7777-777777777777",
+    "reason": "Trang truyện có nội dung không phù hợp."
+  }
+  ```
+  `targetType`: `0` = Character (ID StoryRoleTemplate), `1` = Story (ID StoryTemplate), `2` = Content (ID StoryPageTemplate). Mỗi lần FE chỉ chọn và gửi một target.
+
 - **Body Cập nhật xử lý báo cáo (`PATCH /api/content-reports/{id}`):**
   ```json
   {
-    "targetType": 0,      // 0: Character, 1: Story, 2: Content
-    "targetId": "77777777-7777-7777-7777-777777777777",
-    "reason": "Hình ảnh nhân vật có chi tiết gây sợ hãi cho trẻ nhỏ",
-    "status": 2           // 0: Pending, 1: Processing, 2: Resolve, 3: Dismissed
+    "status": 1,
+    "decisionNote": null,
+    "suspendTargetOwner": false,
+    "restoreTargetOwner": false
   }
   ```
+  `status`: `1` = Processing, `2` = Resolve, `3` = Dismissed. Kết luận (`2`/`3`) cần `decisionNote`.
 
 ---
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { childPreferencesService } from "../services/childPreferencesService";
 
-function ChoicePanel({ title, description, options, selectedIds, getLabel, onSave }) {
+function ChoicePanel({ title, options, selectedIds, getLabel, onSave }) {
   const [draft, setDraft] = useState(selectedIds);
   const [saved, setSaved] = useState(selectedIds);
   const [search, setSearch] = useState("");
@@ -32,12 +32,12 @@ function ChoicePanel({ title, description, options, selectedIds, getLabel, onSav
   }
 
   return <section className="parent-pending-panel child-preferences-panel" aria-label={title}>
-    <div className="child-preferences-heading"><div><h2>{title}</h2><p>{description}</p></div><strong>{draft.length} đã chọn</strong></div>
+    <div className="child-preferences-heading"><h2>{title}</h2><strong>{draft.length} đã chọn</strong></div>
     <label className="child-preferences-search">Tìm trong danh sách<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Tìm ${title.toLocaleLowerCase("vi")}`} /></label>
     {visible.length ? <div className="child-preferences-options">{visible.map((item) => <label key={item.id} className="child-preferences-option"><input type="checkbox" checked={draft.includes(item.id)} disabled={mutation.isPending} onChange={() => toggle(item.id)} /><span>{labelFor(item)}</span></label>)}</div> : <p>{search ? "Không tìm thấy mục phù hợp." : "Chưa có mục nào khả dụng."}</p>}
     {mutation.isError && <p className="parent-form-alert" role="alert">{mutation.error.message}</p>}
     {message && <p role="status">{message}</p>}
-    <div className="parent-form-actions"><span>{dirty ? "Có thay đổi chưa lưu" : "Đang hiển thị lựa chọn đã lưu"}</span><button className="workspace-button workspace-button-quiet" type="button" disabled={!dirty || mutation.isPending} onClick={() => setDraft(saved)}>Hoàn tác</button><button className="workspace-button" type="button" disabled={!dirty || mutation.isPending} onClick={save}>{mutation.isPending ? "Đang lưu…" : "Lưu lựa chọn"}</button></div>
+    <div className="parent-form-actions">{dirty && <span>Có thay đổi chưa lưu</span>}<button className="workspace-button workspace-button-quiet" type="button" disabled={!dirty || mutation.isPending} onClick={() => setDraft(saved)}>Hoàn tác</button><button className="workspace-button" type="button" disabled={!dirty || mutation.isPending} onClick={save}>{mutation.isPending ? "Đang lưu…" : "Lưu lựa chọn"}</button></div>
   </section>;
 }
 
@@ -53,8 +53,7 @@ export default function ChildPreferencesLive({ childId }) {
 
   const data = query.data;
   return <div className="child-preferences-sections">
-    <ChoicePanel key={`themes:${childId}:${query.dataUpdatedAt}`} title="Chủ đề bé được xem" description="Chọn chủ đề trong thư viện cho hồ sơ này. Khi không chọn chủ đề nào, Backend hiện hiển thị toàn bộ thư viện." options={data.themes} selectedIds={data.allowedThemeIds} getLabel={(item) => item.nameVi || item.nameEn || item.name || "Chủ đề"} onSave={(selectedIds) => childPreferencesService.saveAllowedThemes({ childId, selectedIds })} />
-    <ChoicePanel key={`stories:${childId}:${query.dataUpdatedAt}`} title="Truyện đề xuất cho bé" description="Chọn truyện đã phát hành để đề xuất cho bé." options={data.stories} selectedIds={data.recommendedStoryIds} getLabel={(item) => item.title || "Truyện chưa có tên"} onSave={(selectedIds) => childPreferencesService.saveRecommendedStories({ childId, selectedIds })} />
-    <button className="workspace-button workspace-button-quiet child-preferences-refresh" type="button" disabled={query.isFetching} onClick={() => query.refetch()}>{query.isFetching ? "Đang tải…" : "Tải lại lựa chọn từ máy chủ"}</button>
+    <ChoicePanel key={`themes:${childId}:${query.dataUpdatedAt}`} title="Chủ đề bé được xem" options={data.themes} selectedIds={data.allowedThemeIds} getLabel={(item) => item.nameVi || item.nameEn || item.name || "Chủ đề"} onSave={(selectedIds) => childPreferencesService.saveAllowedThemes({ childId, selectedIds })} />
+    <ChoicePanel key={`stories:${childId}:${query.dataUpdatedAt}`} title="Truyện đề xuất cho bé" options={data.stories} selectedIds={data.recommendedStoryIds} getLabel={(item) => item.title || "Truyện chưa có tên"} onSave={(selectedIds) => childPreferencesService.saveRecommendedStories({ childId, selectedIds })} />
   </div>;
 }

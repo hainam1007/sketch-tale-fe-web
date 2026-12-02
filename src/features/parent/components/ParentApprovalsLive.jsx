@@ -74,7 +74,6 @@ function ApprovalInbox({ child, userId }) {
         <div>
           <p className="workspace-eyebrow">PHỤ HUYNH / PHÊ DUYỆT / {childName.toUpperCase()}</p>
           <h2>Duyệt nhân vật của bé</h2>
-          <p>Xem tranh và nhân vật trước khi duyệt. Quyết định này không cấp quyền cho vai nhạy cảm hoặc duyệt việc gán nhân vật vào truyện.</p>
         </div>
         <span className="parent-feature-icon"><ShieldCheck size={27} aria-hidden="true" /></span>
       </header>

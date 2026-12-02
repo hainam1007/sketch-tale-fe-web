@@ -11,11 +11,11 @@ export const parentContentReportService = {
     return reports;
   },
 
-  create: async ({ targetId, reason, signal }) => {
+  create: async ({ targetType, targetId, reason, signal }) => {
     const report = await moduleApiRequest("parentContentReports", {
       path: "/content-reports",
       method: "POST",
-      body: { targetType: 1, targetId, reason: reason.trim() },
+      body: { targetType, targetId, reason: reason.trim() },
       signal,
     });
     if (!report || typeof report !== "object" || typeof report.id !== "string") {
