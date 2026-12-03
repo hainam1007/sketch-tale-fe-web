@@ -74,7 +74,7 @@ BE trả đầy đủ từng ngày trong khoảng, ngày không có session tr�
 
 ## Phần FE đã triển khai và phần bị chặn
 
-- UI responsive, năm KPI, thông báo thiếu API, vùng xu hướng/top chờ dữ liệu; không vẽ biểu đồ giả hoặc xếp hạng theo danh mục.
+- UI responsive, năm KPI với dấu “—” cho số liệu chưa có, vùng xu hướng/top chờ dữ liệu; không vẽ biểu đồ giả hoặc xếp hạng theo danh mục. Không hiện banner “Chưa có API số liệu hiệu quả” trên trang thống kê hoặc tổng quan.
 - Bảng thật có ảnh bìa/fallback, link truyện, trạng thái, search theo tên, sort tên/trạng thái, phân trang 10 dòng. Chưa cho sort theo chỉ số chưa tồn tại.
 - Loading/lỗi có retry/tập rỗng/phạm vi thiếu owner/chưa bật API thật được phân biệt. GET lỗi không biến thành tổng 0.
 - Selector 7/30 ngày đổi URL và ngày đầu/cuối, ghi rõ khoảng dự kiến chưa áp dụng; không gửi date vào API catalog không hỗ trợ. Không có custom filter hoạt động giả.
