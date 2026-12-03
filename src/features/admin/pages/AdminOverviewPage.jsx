@@ -20,7 +20,6 @@ const sections = [
 ];
 const timeless = new Set(["stories", "moderation", "reports"]);
 const allTime = "Toàn thời gian · không áp dụng bộ lọc ngày";
-const present = "Hiện tại · không áp dụng bộ lọc ngày";
 const number = (value) => typeof value === "number" && Number.isFinite(value);
 const fmt = (value, unit = "") =>
   number(value)
@@ -100,7 +99,8 @@ function Metric({ label, value, unit, note, to, change }) {
           <small
             className={`ao-metric-change ${change > 0 ? "positive" : change < 0 ? "negative" : "neutral"}`}
           >
-            {change > 0 ? "+" : ""}{fmt(change)}%
+            {change > 0 ? "+" : ""}
+            {fmt(change)}%
           </small>
         )}
       </div>
@@ -126,6 +126,18 @@ function Group({ title, query, children, label }) {
         <div>
           <h2>{title}</h2>
           {label && <p>{label}</p>}
+        </div>
+        <div className="ao-update">
+          <button
+            className="workspace-button workspace-button-quiet"
+            type="button"
+            disabled={query.isFetching}
+            onClick={() => query.refetch()}
+            aria-label={`${query.isError ? "Thử lại" : "Làm mới"} ${title}`}
+          >
+            <ArrowClockwise size={16} aria-hidden="true" />{" "}
+            {query.isError ? "Thử lại" : "Làm mới"}
+          </button>
         </div>
       </header>
       {query.isError && (
@@ -166,19 +178,24 @@ function Chart({
   const max = unit === "%" ? 100 : Math.max(...values, 1);
   const pieEntries =
     pie && data && lines.length
-      ? data.filter((row) => number(row[lines[0].key]) && row[lines[0].key] >= 0)
+      ? data.filter(
+          (row) => number(row[lines[0].key]) && row[lines[0].key] >= 0,
+        )
       : [];
   const pieRows = pieEntries.filter((row) => row[lines[0].key] > 0);
   const pieTotal = pieRows.reduce((total, row) => total + row[lines[0].key], 0);
-  let pieAngle = -Math.PI / 2;
-  const pieSlices = pieRows.map((row, index) => {
+  const pieSlices = pieRows.map((row, sliceIndex) => {
     const value = row[lines[0].key];
     const sweep = (value / pieTotal) * Math.PI * 2;
-    const startX = 120 + 108 * Math.cos(pieAngle);
-    const startY = 120 + 108 * Math.sin(pieAngle);
-    pieAngle += sweep;
-    const endX = 120 + 108 * Math.cos(pieAngle);
-    const endY = 120 + 108 * Math.sin(pieAngle);
+    const previousValue = pieRows
+      .slice(0, sliceIndex)
+      .reduce((total, item) => total + item[lines[0].key], 0);
+    const startAngle = -Math.PI / 2 + (previousValue / pieTotal) * Math.PI * 2;
+    const endAngle = startAngle + sweep;
+    const startX = 120 + 108 * Math.cos(startAngle);
+    const startY = 120 + 108 * Math.sin(startAngle);
+    const endX = 120 + 108 * Math.cos(endAngle);
+    const endY = 120 + 108 * Math.sin(endAngle);
     const path =
       pieRows.length === 1
         ? null
@@ -265,14 +282,20 @@ function Chart({
                   <i className={`ao-color-${index % 4}`} aria-hidden="true" />
                   <span className="ao-pie-entry">
                     <strong>{row[category] || "—"}</strong>
-                    <small>{fmt(value, unit)} · {percentage}%</small>
+                    <small>
+                      {fmt(value, unit)} · {percentage}%
+                    </small>
                   </span>
                 </li>
               ))}
             </ul>
           </div>
         ) : (
-          <p className="ao-empty">Không có doanh thu theo gói trong khoảng thời gian này.</p>
+          <p className="ao-empty">
+            {pieEntries.length
+              ? "Không có lượt mua theo gói trong khoảng thời gian này."
+              : "Các giá trị chưa được cung cấp (—)."}
+          </p>
         )
       ) : !values.length ? (
         <p className="ao-empty">Các giá trị chưa được cung cấp (—).</p>
@@ -498,6 +521,13 @@ export default function AdminOverviewPage() {
       plan.price > 0 &&
       plan.subscriptionPlanId !== "66666666-6666-6666-6666-666666666666",
   );
+  const purchasePlans = paidPlans?.map((plan) => ({
+    ...plan,
+    totalPurchases:
+      number(plan.newPurchasesCount) && number(plan.renewalsCount)
+        ? plan.newPurchasesCount + plan.renewalsCount
+        : null,
+  }));
   const reading = list(d.reading.readingByTime)?.map((row) => ({
     ...row,
     completionRatePercentage: validRate(
@@ -643,11 +673,7 @@ export default function AdminOverviewPage() {
             unit="người"
             to="/admin/users"
           />
-          <Metric
-            label="Phụ huynh"
-            value={d.users.totalParents}
-            unit="người"
-          />
+          <Metric label="Phụ huynh" value={d.users.totalParents} unit="người" />
           <Metric
             label="Hồ sơ trẻ"
             value={d.users.totalChildren}
@@ -669,40 +695,40 @@ export default function AdminOverviewPage() {
         </div>
       </Group>
       <Group
-        title="Thuê bao"
+        title="Gói sử dụng"
         query={q.subscriptions}
         label={`${dateLabel(d.subscriptions.fromDate ?? filter.fromDate)} – ${dateLabel(d.subscriptions.toDate ?? filter.toDate)}`}
       >
         <div className="ao-metrics">
           <Metric
-            label="Phụ huynh đang dùng gói trả phí"
+            label="Phụ huynh dùng gói trả phí"
             value={d.subscriptions.totalActivePaidSubscriptions}
             unit="người"
-            note={present}
             to="/admin/subscription-plans"
           />
           <Metric
-            label="Mua mới trong kỳ"
+            label="Mua mới"
             value={d.subscriptions.newPurchasesInPeriod}
             unit="lượt"
           />
           <Metric
-            label="Gia hạn trong kỳ"
+            label="Gia hạn"
             value={d.subscriptions.renewalsInPeriod}
             unit="lượt"
           />
         </div>
         <div className="ao-charts">
           <Chart
-            title="Thuê bao trả phí đang hoạt động theo gói"
-            rows={paidPlans}
+            title="Thống kê gói sử dụng"
+            rows={purchasePlans}
             category="planName"
-            lines={series(["currentActiveParentsCount", "Phụ huynh đang dùng"])}
-            unit="người"
-            period={present}
+            lines={series(["totalPurchases", "Lượt mua"])}
+            unit="lượt mua"
+            period={`${dateLabel(filter.fromDate)} – ${dateLabel(filter.toDate)}`}
+            pie
           />
           <Chart
-            title="Mua mới và gia hạn theo gói trả phí"
+            title="Số lượt mua"
             rows={paidPlans}
             category="planName"
             lines={series(
@@ -710,13 +736,9 @@ export default function AdminOverviewPage() {
               ["renewalsCount", "Gia hạn"],
             )}
             unit="lượt"
-            period={`${dateLabel(filter.fromDate)} – ${dateLabel(filter.toDate)} · tổng trong kỳ`}
+            period={`${dateLabel(filter.fromDate)} – ${dateLabel(filter.toDate)}`}
           />
         </div>
-        <p className="ao-note">
-          Số đang hoạt động phản ánh gói hiện gán cho hồ sơ phụ huynh. Mua
-          mới/gia hạn là lượt đăng ký, không phải lượt giao dịch thanh toán.
-        </p>
       </Group>
       <Group title="Nội dung" query={q.stories} label={allTime}>
         <div className="ao-metrics">
