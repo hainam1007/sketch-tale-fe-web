@@ -32,7 +32,7 @@ export default function StoryEditorLayout() {
   const blocker = useBlocker(editorDirty);
   const blockerRef = useRef(null);
   const confirmToast = useConfirmToast();
-  const storyQuery = useQuery({ queryKey: queryKeys.story(user.id, storyId), queryFn: ({ signal }) => contentService.getEditor({ storyId, signal }) });
+  const storyQuery = useQuery({ queryKey: queryKeys.story(user.id, storyId), queryFn: ({ signal }) => contentService.getEditor({ storyId, signal }), staleTime: 10_000 });
   const storyMutationScope = `content-story-${storyId}`;
   const hasPendingStoryWork = () => queryClient.isMutating({
     predicate: (mutation) => mutation.options.scope?.id === storyMutationScope && mutation.options.meta?.contentOperation !== "publish",

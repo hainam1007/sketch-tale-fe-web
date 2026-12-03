@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, BookOpen, ChartLineUp, CheckCircle, Clock, MagnifyingGlass, Package, PencilSimple, Plus } from "@phosphor-icons/react";
+import { ArrowRight, BookOpen, CheckCircle, Clock, MagnifyingGlass, Package, PencilSimple, Plus } from "@phosphor-icons/react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
@@ -7,6 +7,9 @@ import { contentService } from "../services/contentService";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { storyContinuePath } from "../utils/editorProgress";
+
+import ContentPerformance from "../components/ContentPerformance";
+import "../content-statistics.css";
 
 const views = [
   { status: "all", label: "Tất cả", icon: BookOpen },
@@ -26,7 +29,7 @@ export default function ContentOverviewPage() {
     return { queryKey: queryKeys.stories(user.id, filters), queryFn: ({ signal }) => contentService.listStories({ ...filters, signal }) };
   }) });
   const categoriesQuery = useQuery({ queryKey: queryKeys.contentCategories(user.id), queryFn: ({ signal }) => contentService.listCategories({ signal }), staleTime: 300_000 });
-  const statisticsQuery = useQuery({ queryKey: queryKeys.contentStatistics(user.id, "7d"), queryFn: ({ signal }) => contentService.getStatistics({ range: "7d", signal }) });
+  const statisticsQuery = useQuery({ queryKey: queryKeys.contentStatistics(user.id, "catalog-current"), queryFn: ({ signal }) => contentService.getStatistics({ signal }) });
   const selectedQuery = storyQueries[views.findIndex((item) => item.status === view)];
   const draftQuery = storyQueries[1];
   const activeDraft = draftQuery.data?.items?.[0];
@@ -89,7 +92,7 @@ export default function ContentOverviewPage() {
               <Link className="workspace-button workspace-button-quiet cm-home-secondary" to={`/content/stories/${activeDraft.id}`}>Quản lý nội dung truyện</Link>
             </> : <><h3>Không có bản nháp đang làm</h3><p>Bạn có thể bắt đầu truyện mới hoặc chỉnh sửa truyện trong kho.</p><Link className="workspace-button" to="/content/stories/new">Tạo bản nháp <ArrowRight size={16} aria-hidden="true" /></Link></>}
           </section>
-          <Performance query={statisticsQuery} />
+          <ContentPerformance query={statisticsQuery} />
           <Link className="cm-home-assets" to="/content/assets"><Package size={25} aria-hidden="true" /><span><strong>Kho tài sản</strong><small>Nhân vật, ảnh nền và hình ảnh phụ</small></span><ArrowRight size={18} aria-hidden="true" /></Link>
         </aside>
       </div>
@@ -111,22 +114,6 @@ function RecentStory({ story, category }) {
   </article>;
 }
 
-function Performance({ query }) {
-  const summary = query.data?.summary || {};
-  const hasReads = summary.totalReads !== undefined && summary.totalReads !== null;
-  const hasRate = summary.completionRate !== undefined && summary.completionRate !== null;
-  const topStory = query.data?.topStories?.[0];
-  return <section className="cm-home-performance" aria-labelledby="cm-performance-title">
-    <div className="cm-home-side-title"><ChartLineUp size={19} aria-hidden="true" /><h2 id="cm-performance-title">Hiệu quả nội dung</h2></div>
-    <span className="cm-home-caption">7 ngày gần đây</span>
-    {query.isLoading ? <p role="status">Đang tải số liệu…</p> : query.isError ? <QueryError onRetry={() => query.refetch()} /> : <>
-      <dl><div><dt>Lượt đọc</dt><dd>{metric(summary.totalReads)}</dd></div><div><dt>Hoàn thành</dt><dd>{hasRate ? `${metric(summary.completionRate)}%` : "—"}</dd></div></dl>
-      {(!hasReads || !hasRate || query.data?.errors?.length > 0) && <p className="cm-home-analytics-note">{!hasReads && !hasRate ? "Số liệu đọc và hoàn thành hiện chưa khả dụng." : "Một số số liệu hiện chưa khả dụng."}</p>}
-      {topStory && <Link className="cm-home-top-story" to={`/content/stories/${topStory.id}`}><small>Được đọc nhiều nhất</small><strong>{topStory.title}</strong><span>{metric(topStory.reads)} lượt đọc <ArrowRight size={14} aria-hidden="true" /></span></Link>}
-    </>}
-    <Link className="workspace-button workspace-button-quiet cm-home-compact-button cm-home-performance-link" to="/content/statistics?range=7d">Xem hiệu quả <ArrowRight size={16} aria-hidden="true" /></Link>
-  </section>;
-}
 
 function QueryError({ onRetry }) {
   return <div className="cm-home-query-error" role="status"><p>Chưa tải được dữ liệu.</p><button type="button" className="workspace-button workspace-button-quiet cm-home-compact-button" onClick={onRetry}>Thử lại</button></div>;

@@ -116,6 +116,7 @@
 .parent-form-alert { padding: 13px 16px; margin-bottom: 22px; border: 1px solid #f0cbd0; border-radius: 9px; background: #fff3f4; color: #9d3449; }
 .parent-form-alert strong { font-size: 13px; }
 .parent-form-alert p { margin: 3px 0 0; font-size: 13px; }
+.parent-quota-upgrade-link { margin-top: 12px; }
 .parent-limit-card, .parent-roadmap-card { padding: 30px; border: 1px solid #eadfbf; border-radius: 15px; background: #fffaf0; }
 .parent-limit-card h2, .parent-roadmap-card h2 { margin: 0 0 8px; font-size: 23px; }
 .parent-limit-card p, .parent-roadmap-card p { max-width: 60ch; margin: 0 0 18px; color: #6f6e67; font-size: 14px; }

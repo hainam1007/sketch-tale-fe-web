@@ -1,41 +1,64 @@
-import { BookOpen, ChartLineUp, UsersThree } from "@phosphor-icons/react";
+import { useState } from "react";
+import { BookOpen, ChartLineUp } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { contentService } from "../services/contentService";
 import { queryKeys } from "../../../lib/api/queryKeys";
-import { ErrorState, LoadingState } from "../../../components/feedback/States";
+import { MissingAnalytics } from "../components/ContentPerformance";
+import { metric, performanceMetrics } from "../utils/performanceMetrics";
 import StatusBadge from "../../../components/ui/StatusBadge";
+import "../content-statistics.css";
 
-const ranges = [["7d", "7 ngày gần đây"], ["30d", "30 ngày gần đây"]];
+function dateRange(range) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const end = new Date(`${today}T00:00:00Z`);
+  const start = new Date(end);
+  start.setUTCDate(end.getUTCDate() - (range === "30d" ? 29 : 6));
+  const format = (date) => new Intl.DateTimeFormat("vi-VN", { timeZone: "UTC" }).format(date);
+  return `${format(start)} – ${format(end)}`;
+}
 
 export default function ContentStatisticsPage() {
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const rawRange = searchParams.get("range") || "7d";
-  const range = ranges.some(([value]) => value === rawRange) ? rawRange : "7d";
-  const statisticsQuery = useQuery({ queryKey: queryKeys.contentStatistics(user.id, range), queryFn: ({ signal }) => contentService.getStatistics({ range, signal }) });
+  const [params, setParams] = useSearchParams();
+  const range = params.get("range") === "30d" ? "30d" : "7d";
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("title");
+  const [page, setPage] = useState(1);
+  const query = useQuery({ queryKey: queryKeys.contentStatistics(user.id, "catalog-current"), queryFn: ({ signal }) => contentService.getStatistics({ signal }) });
+  const data = query.data;
+  const stories = (data?.stories || []).filter((story) => story.title.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")))
+    .sort((a, b) => sort === "status" ? a.status.localeCompare(b.status) || a.title.localeCompare(b.title, "vi") : a.title.localeCompare(b.title, "vi") * (sort === "title-desc" ? -1 : 1));
+  const pages = Math.max(1, Math.ceil(stories.length / 10));
+  const currentPage = Math.min(page, pages);
 
-  if (statisticsQuery.isLoading) return <LoadingState label="Đang tải hiệu quả nội dung" />;
-  if (statisticsQuery.isError) return <ErrorState title="Không thể tải hiệu quả nội dung" message={statisticsQuery.error.message} onRetry={() => statisticsQuery.refetch()} />;
-  const data = statisticsQuery.data || {};
-  const summary = data.summary || {};
-  const trend = Array.isArray(data.trend) ? data.trend : [];
-  const topStories = Array.isArray(data.topStories) ? data.topStories : [];
-  const analyticsAvailable = data.analyticsAvailable !== false;
-  const maxReads = Math.max(...trend.map((item) => Number(item.reads) || 0), 1);
-
-  return <div className="workspace-dashboard statistics-page"><div className="workspace-page-heading"><div><p className="workspace-eyebrow">CONTENT / STATISTICS</p><h1>Hiệu quả nội dung</h1><p>Số liệu đọc và hoàn thành trong khoảng đã chọn.</p></div><label className="data-range-control"><span>Khoảng thời gian</span><select id="content-statistics-range" aria-label="Khoảng thời gian hiệu quả nội dung" value={range} onChange={(event) => setSearchParams({ range: event.target.value })}>{ranges.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label></div><div className="workspace-stat-grid"><StatCard icon={BookOpen} label="Story đã publish" value={metric(summary.publishedStories)} suffix="story trong kho" /><StatCard icon={BookOpen} label="Draft đang giữ" value={metric(summary.draftStories)} suffix="draft trong kho" /><StatCard icon={ChartLineUp} label="Lượt đọc" value={analyticsAvailable ? metric(summary.totalReads) : "—"} suffix={analyticsAvailable ? "trong kỳ" : "Chưa có API đọc"} /><StatCard icon={UsersThree} label="Người đọc hoạt động" value={analyticsAvailable ? metric(summary.activeReaders) : "—"} suffix={analyticsAvailable ? "trong kỳ" : "Chưa có API đọc"} /></div>{!analyticsAvailable && <p className="analytics-empty" role="status">Backend hiện chưa cung cấp số lượt đọc, tỷ lệ hoàn thành hoặc xu hướng theo ngày. Dữ liệu này chưa được tính là 0.</p>}<div className="analytics-two-column"><section className="analytics-card"><div className="analytics-card-heading"><div><p className="workspace-eyebrow">TRUYỆN ĐƯỢC ĐỌC NHIỀU</p><h2>Top story</h2></div><span className="analytics-card-note">Hoàn thành {analyticsAvailable ? rate(summary.completionRate) : "—"}</span></div>{topStories.length ? <div className="analytics-story-list">{topStories.map((story) => <article className="analytics-story-item" key={story.id}><div><Link to={`/content/stories/${story.id}`}><strong>{story.title}</strong></Link><span>{metric(story.reads)} lượt đọc · {rate(story.completionRate)} hoàn thành</span></div><StatusBadge value={story.status} tone={story.status === "published" ? "success" : story.status === "hidden" ? "danger" : "gold"} /></article>)}</div> : <div className="analytics-empty">{analyticsAvailable ? "Chưa có dữ liệu truyện trong khoảng này." : "Chưa có API thống kê lượt đọc để xếp hạng truyện."}</div>}</section><section className="analytics-card"><div className="analytics-card-heading"><div><p className="workspace-eyebrow">NHỊP ĐỌC</p><h2>Xu hướng theo ngày</h2></div><span className="analytics-card-note">{trend.length ? `${trend.length} ngày` : analyticsAvailable ? "Chưa có dữ liệu" : "Chưa có API"}</span></div>{trend.length ? <div className="analytics-bar-list">{trend.map((item) => { const reads = Number(item.reads) || 0; return <div className="analytics-bar-row" key={item.label}><span>{item.label}</span><div><i style={{ width: `${reads / maxReads * 100}%` }} /></div><strong>{reads}</strong></div>; })}</div> : <div className="analytics-empty">{analyticsAvailable ? "Chưa có lượt đọc trong khoảng này." : "Chưa có API thống kê lượt đọc theo ngày."}</div>}</section></div></div>;
+  return <div className="workspace-dashboard cm-statistics">
+    <header className="workspace-page-heading"><div><p className="workspace-eyebrow">NỘI DUNG / HIỆU QUẢ</p><h1>Hiệu quả nội dung</h1><p>Theo dõi cách những câu chuyện của bạn đến với người đọc.</p></div><Link className="workspace-button workspace-button-quiet" to="/content">Về tổng quan</Link></header>
+    <section className="cm-statistics-period" aria-label="Khoảng thống kê">
+      <div><label htmlFor="content-statistics-range">Khoảng thời gian</label><select id="content-statistics-range" value={range} onChange={(event) => setParams((previous) => { const next = new URLSearchParams(previous); next.set("range", event.target.value); return next; })}><option value="7d">7 ngày gần đây</option><option value="30d">30 ngày gần đây</option></select></div>
+      <div><strong>{dateRange(range)}</strong><span>Giờ Việt Nam · Khoảng dự kiến, chưa có API để áp dụng</span></div>
+      <p>Khoảng tùy chỉnh chưa được hỗ trợ.</p>
+    </section>
+    <MissingAnalytics />
+    <dl className="cm-statistics-kpis">{performanceMetrics.map(([label, key, unit]) => <div key={key}><dt>{label}</dt><dd>{key === "publishedStories" && !query.isError ? query.isLoading ? "…" : metric(data?.summary?.[key]) : "—"}</dd><small>{unit}</small></div>)}</dl>
+    <div className="cm-statistics-panels">
+      <section className="cm-statistics-panel"><header><h2>Xu hướng theo ngày</h2><span>Lượt đọc & hoàn thành · đơn vị: phiên</span></header><div className="cm-statistics-placeholder"><ChartLineUp size={36} aria-hidden="true" /><h3>Chưa có chuỗi số liệu theo ngày</h3><p>Biểu đồ sẽ hiển thị khi có dữ liệu đọc và hoàn thành trong khoảng đã chọn.</p></div></section>
+      <section className="cm-statistics-panel"><header><h2>Top truyện</h2><span>Xếp hạng theo lượt đọc trong kỳ</span></header><div className="cm-statistics-placeholder"><BookOpen size={36} aria-hidden="true" /><h3>Chưa thể xếp hạng</h3><p>Cần số liệu lượt đọc để xác định những truyện được đọc nhiều nhất.</p></div></section>
+    </div>
+    <section className="cm-statistics-panel" aria-labelledby="story-performance-title">
+      <header><h2 id="story-performance-title">Hiệu quả từng truyện</h2><p>Danh mục hiện tại chỉ gồm truyện có người tạo khớp tài khoản của bạn. Số liệu đọc chưa khả dụng; danh mục không thay đổi theo khoảng ngày.</p></header>
+      {query.isLoading ? <div className="cm-statistics-placeholder" role="status" aria-busy="true">Đang tải danh mục truyện…</div> : query.isError ? <div className="cm-statistics-placeholder" role="alert"><h3>Không tải được danh mục truyện</h3><p>{query.error.message}</p><button className="workspace-button" onClick={() => query.refetch()}>Thử lại</button></div> : !data?.catalogAvailable ? <p className="cm-statistics-placeholder">Danh mục API thật chưa được bật. Không sử dụng dữ liệu mô phỏng cho hiệu quả nội dung.</p> : <>
+        {data.scopeIncomplete && <p className="cm-statistics-warning" role="status">Một số truyện thiếu thông tin người tạo nên đã được loại khỏi danh sách. Chưa thể xác định tổng số truyện đã xuất bản của bạn.</p>}
+        <div className="cm-statistics-tools"><label>Tìm truyện<input type="search" placeholder="Nhập tên truyện…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></label><label><span id="cm-sort-label">Sắp xếp</span><select aria-labelledby="cm-sort-label" value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}><option value="title">Tên: A → Z</option><option value="title-desc">Tên: Z → A</option><option value="status">Trạng thái</option></select></label></div>
+        {stories.length ? <><div className="cm-statistics-table-scroll" tabIndex={0} role="region" aria-label="Bảng hiệu quả truyện, cuộn ngang để xem tất cả cột"><table><thead><tr><th scope="col">Truyện</th><th scope="col">Trạng thái</th><th scope="col">Lượt đọc</th><th scope="col">Hoàn thành</th><th scope="col">Tỷ lệ</th><th scope="col">Người đọc duy nhất</th></tr></thead><tbody>{stories.slice((currentPage - 1) * 10, currentPage * 10).map((story) => <tr key={story.id}><th scope="row"><Link to={`/content/stories/${story.id}`}><Cover story={story} /><span>{story.title || "Chưa đặt tên"}</span></Link></th><td><StatusBadge value={story.status} tone={story.status === "published" ? "success" : "gold"} /></td>{[1, 2, 3, 4].map((column) => <td key={column} aria-label="Chưa có số liệu">—</td>)}</tr>)}</tbody></table></div><footer className="cm-statistics-pagination"><span>{stories.length} truyện · Trang {currentPage}/{pages}</span>{pages > 1 && <div><button className="workspace-button workspace-button-quiet" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Trước</button><button className="workspace-button workspace-button-quiet" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Sau</button></div>}</footer></> : <div className="cm-statistics-placeholder"><h3>{search ? "Không tìm thấy truyện phù hợp" : data.scopeIncomplete ? "Chưa xác định được truyện của bạn" : "Chưa có truyện do bạn tạo"}</h3><p>{search ? "Thử tìm bằng tên khác." : "Danh sách trống không có nghĩa lượt đọc bằng 0."}</p></div>}
+      </>}
+    </section>
+    <p className="cm-statistics-footnote">Truyện đã xuất bản được đếm từ danh mục API có trạng thái Active, không phải số truyện xuất bản trong kỳ. “Người đọc duy nhất” là số hồ sơ trẻ, không phải tài khoản phụ huynh.</p>
+  </div>;
 }
 
-function metric(value) {
-  return value === null || value === undefined ? "—" : new Intl.NumberFormat("vi-VN").format(value);
-}
-
-function rate(value) {
-  return value === null || value === undefined ? "—" : `${value}%`;
-}
-
-function StatCard({ icon: Icon, label, value, suffix }) {
-  return <article className="workspace-stat-card"><span className="workspace-stat-icon"><Icon size={21} aria-hidden="true" /></span><span className="workspace-stat-label">{label}</span><strong>{value}</strong><small>{suffix}</small></article>;
+function Cover({ story }) {
+  const [failed, setFailed] = useState("");
+  return <span className="cm-statistics-cover">{story.coverImageUrl && story.coverImageUrl !== failed ? <img src={story.coverImageUrl} alt="" loading="lazy" onError={() => setFailed(story.coverImageUrl)} /> : <BookOpen size={22} aria-hidden="true" />}</span>;
 }

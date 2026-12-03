@@ -221,7 +221,7 @@ function backendRoleFormData(payload, { creating = false } = {}) {
   return form;
 }
 
-async function mutateBackendStoryAndRefresh(storyId, performMutation, { decorate } = {}) {
+async function mutateBackendStoryAndRefresh(storyId, performMutation, { decorate, verifiedEditor } = {}) {
   let result;
   try {
     result = await performMutation();
@@ -254,7 +254,7 @@ async function mutateBackendStoryAndRefresh(storyId, performMutation, { decorate
 
   let story;
   try {
-    story = await getBackendEditor({ storyId: resolvedStoryId });
+    story = (verifiedEditor ? await verifiedEditor(result) : null) || await getBackendEditor({ storyId: resolvedStoryId });
   } catch (error) {
     const accepted = new ApiError({
       status: 503,
@@ -295,6 +295,44 @@ function normalizeBackendPage(page) {
   };
   const parsed = parseStoryComposition(compositionJson);
   return hydratePageFromComposition(normalized, parsed);
+}
+
+// A verified page read contains every field changed by the page PUT. Rebuild
+// only that page and its composition-backed slot/quiz extensions. Other server
+// entities cannot change as a result of this endpoint.
+function replaceVerifiedPageInEditor(story, savedPage) {
+  const previous = story.pages.find((page) => page.id === savedPage.id);
+  if (!previous || savedPage.storyTemplateId !== story.id) return null;
+  const page = normalizeBackendPage(savedPage);
+  const slotIds = new Set(story.roles.flatMap((role) => role.slots || []).filter((slot) => slot.pageId === page.id && slot.source === "backend").map((slot) => slot.id));
+  const quizIds = new Set(story.quizzes.map((quiz) => quiz.id));
+  const targets = new Set([...slotIds, ...(page.imageObjects || []).map((item) => item.id)]);
+  const issues = [...(page.compositionIssues || [])];
+  for (const clip of page.animationClips || []) if (!targets.has(clip.targetId)) issues.push({ code: "composition.target_missing", entityId: clip.id, message: "Chuyển động tham chiếu đối tượng không thuộc trang." });
+  for (const id of Object.keys(page.slotExtensions || {})) if (!slotIds.has(id)) issues.push({ code: "composition.slot_missing", entityId: id, message: "Tùy chọn nhân vật tham chiếu vị trí không thuộc trang." });
+  for (const id of Object.keys(page.quizExtensions || {})) if (!quizIds.has(id)) issues.push({ code: "composition.quiz_missing", entityId: id, message: "Bố cục tham chiếu câu hỏi không thuộc truyện." });
+  const verifiedPage = {
+    ...page,
+    compositionIssues: issues,
+    slotsUnavailable: previous.slotsUnavailable,
+    ...(page.compositionData?.background?.mode === "inherit" && story.coverImageUrl ? { backgroundAssetId: `story-cover:${story.id}` } : {}),
+  };
+  const roles = story.roles.map((role) => ({ ...role, slots: (role.slots || []).map((slot) => {
+    if (slot.pageId !== page.id || slot.source !== "backend") return slot;
+    const extension = verifiedPage.slotExtensions?.[slot.id] || {};
+    return { ...slot, ...extension, id: slot.id, pageId: slot.pageId, roleId: slot.roleId };
+  }) }));
+  const quizzes = story.quizzes.map((quiz) => {
+    const extension = verifiedPage.quizExtensions?.[quiz.id];
+    if (extension) return { ...quiz, pageId: page.id, feedback: extension.feedback || "" };
+    return quiz.pageId === page.id ? { ...quiz, pageId: "", feedback: "" } : quiz;
+  });
+  const serverStory = normalizeStory({ ...story, pages: story.pages.map((item) => item.id === page.id ? verifiedPage : item), roles, quizzes });
+  const merged = mergeContentMockOverlay(serverStory, activeUserId(), story.id);
+  return {
+    ...merged,
+    hasUnverifiedComposition: merged.pages.some((item) => ["invalid", "unsupported"].includes(item.compositionState) || (item.compositionIssues || []).length > 0),
+  };
 }
 
 function normalizeBackendRole(role) {
@@ -513,7 +551,7 @@ function acceptedPageReadbackError(pageId, cause, mismatch = false) {
   return error;
 }
 
-async function writeBackendPageAndVerify({ pageId, payload, currentPage }) {
+async function writeBackendPageAndVerify({ pageId, payload, currentPage, timings, onProgress }) {
   const baseline = currentPage || await getBackendPage({ pageId });
   const mode = payload.compositionMode || "preserve";
   if (payload.expectedCompositionJson !== undefined
@@ -535,15 +573,21 @@ async function writeBackendPageAndVerify({ pageId, payload, currentPage }) {
   delete updatePayload.compositionMode;
   delete updatePayload.expectedCompositionJson;
 
+  const writeStarted = performance.now();
+  onProgress?.("Đang gửi trang và tệp lên máy chủ…");
   await contentRequest({
     path: `/storypage-template/${pageId}`,
     method: "PUT",
     body: backendPageFormData(updatePayload),
   });
+  if (timings) timings.putMs = performance.now() - writeStarted;
 
   let savedPage;
   try {
+    const readStarted = performance.now();
+    onProgress?.("Đang kiểm tra trang đã lưu…");
     savedPage = await getBackendPage({ pageId });
+    if (timings) timings.readbackMs = performance.now() - readStarted;
   } catch (error) {
     throw acceptedPageReadbackError(pageId, error);
   }
@@ -551,7 +595,9 @@ async function writeBackendPageAndVerify({ pageId, payload, currentPage }) {
   const expectedStatus = updatePayload.status;
   const textMatches = savedPage.rawText === expectedText;
   const statusMatches = expectedStatus == null || String(savedPage.status) === String(expectedStatus);
-  if (!textMatches || !statusMatches || !sameCompositionValue(savedPage.compositionJson, expectedComposition)) {
+  const backgroundMatches = !(payload.backgroundFile instanceof Blob) || (savedPage.backgroundUrl && savedPage.backgroundUrl !== baseline.backgroundUrl);
+  const narrationMatches = !(payload.audioFile instanceof Blob) || (savedPage.audioNarrationUrl && savedPage.audioNarrationUrl !== baseline.audioNarrationUrl);
+  if (!textMatches || !statusMatches || !sameCompositionValue(savedPage.compositionJson, expectedComposition) || !backgroundMatches || !narrationMatches) {
     throw acceptedPageReadbackError(pageId, undefined, true);
   }
   return savedPage;
@@ -802,17 +848,28 @@ async function listBackendStories({ search, status, category, sort, page, pageSi
 }
 
 async function getBackendStatistics(signal) {
+  // No CM analytics endpoint exists in the audited Swagger (2026-12-03).
+  // Never substitute mock analytics or the admin dashboard for this capability.
+  const unavailable = { analyticsAvailable: false, summary: {}, trend: [], topStories: [], stories: [], catalogAvailable: false };
+  if (featureApiModes.content !== "real") return unavailable;
+  const session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || "null");
+  const userId = session?.userId || session?.user?.id;
+  if (!isBackendUuid(userId)) throw new ApiError({ status: 401, code: "CONTENT_STATISTICS_USER_REQUIRED", message: "Không xác định được tài khoản. Vui lòng đăng nhập lại." });
   const response = await contentRequest({ path: "/story-template/all-stories", signal });
-  const rows = responseRows(response).map(normalizeBackendStory);
+  const source = responseRows(response);
+  const scopeIncomplete = source.some((story) => !isBackendUuid(story.createBy));
+  const stories = source
+    .filter((story) => isBackendUuid(story.createBy) && story.createBy.toLowerCase() === userId.toLowerCase())
+    .map((story) => normalizeBackendStory(story, { includeLocalChanges: false }));
   return {
+    ...unavailable,
+    catalogAvailable: true,
+    scopeIncomplete,
+    stories,
     summary: {
-      publishedStories: rows.filter((story) => story.status === "published").length,
-      draftStories: rows.filter((story) => story.status === "draft").length,
+      // Count only a complete, owner-identifiable server catalogue. Never count overlays.
+      publishedStories: scopeIncomplete ? null : stories.filter((story) => story.status === "published").length,
     },
-    trend: [],
-    topStories: [],
-    analyticsAvailable: false,
-    errors: [{ section: "analytics", message: "Swagger hiện chưa có API thống kê lượt đọc." }],
   };
 }
 
@@ -857,13 +914,27 @@ export const contentService = {
     : contentRequest({ path: `/content/stories/${params.storyId}`, signal: params.signal }),
   createStory: async (payload) => {
     if (featureApiModes.content !== "real") return contentRequest({ path: "/content/stories", method: "POST", body: payload });
+    const started = performance.now();
     const createdStory = await mutateBackendStoryAndRefresh(undefined, () => contentRequest({ path: "/story-template", method: "POST", body: backendStoryFormData(payload, { creating: true }) }), {
+      // POST returns the persisted StoryTemplateDto. The age-group PUT still
+      // gets a full editor read-back below; avoid loading that editor twice.
+      verifiedEditor: (result) => payload.ageGroup != null
+        && result?.id && result.educationThemeId === payload.category && result.title === payload.title
+        ? normalizeStory({ ...normalizeBackendStory(result), pages: [], roles: [], vocabulary: [], quizzes: [], versions: [] })
+        : null,
       decorate: (story) => decorateStoryCoverAsset(story, story.id, payload),
     });
-    if (payload.ageGroup == null) return createdStory;
+    const createPhaseMs = performance.now() - started;
+    const recordTiming = () => {
+      if (!import.meta.env.DEV) return;
+      const sample = { createPhaseMs, ageGroupAndReadbackMs: performance.now() - started - createPhaseMs, totalMs: performance.now() - started, coverBytes: payload.coverFile?.size || 0 };
+      (globalThis.__sketchTaleCreateMetrics ||= []).push(sample);
+      console.info("[SketchTale create story]", sample);
+    };
+    if (payload.ageGroup == null) { recordTiming(); return createdStory; }
 
     try {
-      return await mutateBackendStoryAndRefresh(createdStory.id, () => contentRequest({
+      const story = await mutateBackendStoryAndRefresh(createdStory.id, () => contentRequest({
         path: `/story-template/${createdStory.id}`,
         method: "PUT",
         body: backendStoryFormData({
@@ -876,6 +947,8 @@ export const contentService = {
       }), {
         decorate: (story) => decorateStoryCoverAsset(story, story.id, payload),
       });
+      recordTiming();
+      return story;
     } catch (error) {
       const accepted = new ApiError({
         status: 503,
@@ -938,11 +1011,28 @@ export const contentService = {
       totalPageNumbers: Math.max(Number(currentStory.totalPageNumbers) || 0, Number(createdPage.pageNumber) || 0, (currentStory.pages || []).length + 1),
     });
   },
-  updatePage: async ({ storyId, pageId, revision, ...payload }) => {
+  updatePage: async ({ storyId, pageId, revision, currentStory, onProgress, ...payload }) => {
     if (featureApiModes.content !== "real") return contentRequest({ path: `/content/stories/${storyId}/pages/${pageId}`, method: "PATCH", body: revisionBody(payload, revision) });
+    const started = performance.now();
+    const timings = {};
+    onProgress?.("Đang kiểm tra phiên bản trang…");
     const currentPage = await getBackendPage({ pageId });
+    timings.preflightMs = performance.now() - started;
     if (currentPage.storyTemplateId !== storyId) throw new ApiError({ status: 409, code: "CONTENT_PAGE_STORY_MISMATCH", message: "Trang không thuộc truyện đang sửa. Chưa gửi cập nhật." });
-    return mutateBackendStoryAndRefresh(storyId, () => writeBackendPageAndVerify({ pageId, payload, currentPage }));
+    try {
+      return await mutateBackendStoryAndRefresh(storyId, () => writeBackendPageAndVerify({ pageId, payload, currentPage, timings, onProgress }), {
+        verifiedEditor: (savedPage) => {
+          onProgress?.("Đang cập nhật bản nháp trên màn hình…");
+          return currentStory?.id === storyId ? replaceVerifiedPageInEditor(currentStory, savedPage) : null;
+        },
+      });
+    } finally {
+      if (import.meta.env.DEV) {
+        const sample = { pageId, ...timings, refreshAndCacheMs: performance.now() - started - timings.preflightMs - (timings.putMs || 0) - (timings.readbackMs || 0), totalMs: performance.now() - started, compositionBytes: new Blob([payload.compositionJson || ""]).size, backgroundBytes: payload.backgroundFile?.size || 0, audioBytes: payload.audioFile?.size || 0 };
+        (globalThis.__sketchTaleSaveMetrics ||= []).push(sample);
+        console.info("[SketchTale save page]", sample);
+      }
+    }
   },
   deletePage: ({ storyId, pageId, revision }) => featureApiModes.content === "real"
     ? mutateBackendStoryAndRefresh(storyId, () => contentRequest({ path: `/storypage-template/story-pages/${pageId}`, method: "DELETE" }))
@@ -1035,18 +1125,29 @@ export const contentService = {
       throw accepted;
     }
   },
-  updateSlot: async ({ storyId, roleId, slotId, revision, ...payload }) => {
+  updateSlot: async ({ storyId, roleId, slotId, revision, currentStory, ...payload }) => {
     if (featureApiModes.content !== "real") return contentRequest({ path: `/content/stories/${storyId}/roles/${roleId}/slots/${slotId}`, method: "PATCH", body: revisionBody(payload, revision) });
     if (slotId.startsWith("mock-slot:")) {
       saveMockSlotDraft(activeUserId(), storyId, slotId, payload);
       return getBackendEditor({ storyId });
     }
     if (!isBackendUuid(slotId)) throw new ApiError({ status: 501, code: "CONTENT_SLOT_RESOURCE_ID_UNAVAILABLE", message: "Vị trí này không còn khả dụng để lưu. Hãy tải lại truyện trước khi tiếp tục." });
+    const previous = currentStory?.roles.find((role) => role.id === roleId)?.slots.find((slot) => slot.id === slotId);
     return mutateBackendStoryAndRefresh(storyId, () => contentRequest({
       path: `/story-slots/${slotId}`,
       method: "PUT",
       body: backendSlotUpdateBody(payload),
-    }));
+    }), { verifiedEditor: async () => {
+      if (!previous?.pageId || currentStory?.id !== storyId) return null;
+      const response = await contentRequest({ path: `/story-pages/${previous.pageId}/slots` });
+      const saved = responseRows(response).map((slot) => normalizeBackendSlot(slot, previous.pageId)).find((slot) => slot.id === slotId);
+      if (!saved || saved.roleId !== roleId || saved.pageId !== previous.pageId || Number(saved.x) !== Number(payload.x) || Number(saved.y) !== Number(payload.y) || Number(saved.scale) !== Number(payload.scale) || saved.flip !== Boolean(payload.flip) || Number(saved.backendStatus) !== Number(payload.backendStatus)) {
+        throw new ApiError({ status: 502, code: "CONTENT_SLOT_READBACK_MISMATCH", message: "Máy chủ đã nhận cập nhật nhưng vị trí nhân vật đọc lại không khớp. Hãy tải lại truyện trước khi lưu tiếp." });
+      }
+      const extension = currentStory.pages.find((page) => page.id === saved.pageId)?.slotExtensions?.[slotId] || {};
+      const roles = currentStory.roles.map((role) => ({ ...role, slots: (role.slots || []).map((slot) => slot.id === slotId ? { ...saved, ...extension, id: slotId, source: "backend" } : slot) }));
+      return mergeContentMockOverlay(normalizeStory({ ...currentStory, roles }), activeUserId(), storyId);
+    } });
   },
   deleteSlot: async ({ storyId, roleId, slotId, revision }) => {
     if (featureApiModes.content !== "real") return contentRequest({ path: `/content/stories/${storyId}/roles/${roleId}/slots/${slotId}`, method: "DELETE", body: revisionBody({}, revision) });
@@ -1179,9 +1280,7 @@ export const contentService = {
     : contentRequest({ path: `/content/stories/${storyId}/hide`, method: "POST", body: { revision } }),
   listAssets,
   deleteAsset,
-  getStatistics: ({ range = "7d", signal } = {}) => featureApiModes.content === "real"
-    ? getBackendStatistics(signal)
-    : contentRequest({ path: `/content/statistics?range=${range}`, signal }),
+  getStatistics: ({ signal } = {}) => getBackendStatistics(signal),
   uploadAsset,
   uploadContentAudio,
 };

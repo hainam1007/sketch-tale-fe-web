@@ -1,7 +1,7 @@
 import { ApiError } from "../../../lib/api/errors";
 import { apiRequest } from "../../../lib/api/httpClient";
 import { moduleApiModes } from "../../../lib/api/featureApi";
-import { hasProPlan } from "./currentParentPlan";
+import { getCurrentParentPlan, hasProPlan, isPlanDowngrade } from "./currentParentPlan";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -68,11 +68,20 @@ export const parentPaymentService = {
     }
 
     const profileResponse = await apiRequest({ path: "/auth/profile", signal, forceReal: true });
-    if (hasProPlan(profileResponse?.user ?? profileResponse)) {
+    const parentProfile = profileResponse?.user ?? profileResponse;
+    if (hasProPlan(parentProfile)) {
       throw new ApiError({
         status: 409,
         code: "PARENT_PRO_ALREADY_ACTIVE",
         message: "Gia đình đã đăng ký Pro nên không thể đăng ký gói khác.",
+      });
+    }
+    const currentPlan = getCurrentParentPlan(parentProfile);
+    if (isPlanDowngrade(plan, currentPlan)) {
+      throw new ApiError({
+        status: 409,
+        code: "PARENT_PLAN_DOWNGRADE_NOT_ALLOWED",
+        message: `Gia đình đang dùng gói ${currentPlan.name} nên không thể đăng ký gói thấp hơn là ${plan.name}.`,
       });
     }
 

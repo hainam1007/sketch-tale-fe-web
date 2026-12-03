@@ -29,7 +29,6 @@ import ChildLibraryPage from "../features/parent/pages/ChildLibraryPage";
 import LiveChildProgressPage from "../features/parent/pages/LiveChildProgressPage";
 import ChildDashboardPage from "../features/parent/pages/ChildDashboardPage";
 import ParentPlanPage from "../features/parent/pages/ParentPlanPage";
-import ParentCheckoutPage from "../features/parent/pages/ParentCheckoutPage";
 import ParentPaymentReturnPage from "../features/parent/pages/ParentPaymentReturnPage";
 import ParentUnavailableFeature from "../features/parent/components/ParentUnavailableFeature";
 import ChildWorkspaceLayout from "../features/parent/layouts/ChildWorkspaceLayout";
@@ -164,7 +163,7 @@ const router = createBrowserRouter(createRoutesFromElements(
             <Route path="exports" element={<ChildExportsPage />} />
           </Route>
           <Route path="parent/plan" element={<ParentPlanPage />} />
-          <Route path="parent/checkout" element={<ParentCheckoutPage />} />
+          <Route path="parent/checkout" element={<Navigate to="/parent/plan" replace />} />
           <Route path="parent/exports" element={<ParentUnavailableFeature title="Xuất truyện" />} />
           <Route path="parent/library" element={<ParentLibraryPage />} />
           <Route path="parent/library/:storyId/read" element={<ParentStoryReaderPage />} />
