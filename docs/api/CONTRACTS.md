@@ -1,12 +1,22 @@
 # Contract API — nguồn hiện hành
 
+## Hiệu quả nội dung Content Manager — 03/12/2026
+
+Đã đối chiếu source BE `84df1d6` (khớp remote HEAD) và Swagger trực tiếp: chưa có API thống kê dành cho CM. FE chỉ đọc danh mục thật từ `GET /api/story-template/all-stories`, lọc `createBy` theo tài khoản; không gọi dashboard Admin, không dùng fixture hiệu quả. Xem [bảng endpoint/quyền/field, ngữ nghĩa ReadingLog, contract GET đề xuất và phạm vi bị chặn](CONTENT_STATISTICS.md).
+
+## Đối chiếu source 03/12/2026
+
+Backend được đọc tại `main` `84df1d6`; FE Web tại `877e28d` cộng working tree hiện có. `POST /api/child-vocabulary-progresses/mark-learned` nhận `{vocabularyTemplateId,childProfileId?,isLearned}` và trả `ChildVocabularyProgressDto` với `isLearned`, `totalListenCount`; `/quiz-attempt` không còn. Summary có `totalVocabulariesTracked`, `totalLearnedVocabularies`, `totalUnlearnedVocabularies`, `totalListenCount`, `vocabularies`. Web Parent đọc các field này, Mobile gửi mark-learned khi bé đánh dấu đã hiểu. Chưa xác nhận release Backend.
+
+Danh sách bé Web đang gọi `GET /api/parent-profiles/child?parentId=<User.Id>`; Backend lọc theo query này. `GET /api/child-profiles` trong service hiện lấy tất cả hồ sơ, không phải danh sách theo JWT. `.env.production` hiện đặt `real` cho subscription, content reports và WF-05. Các nhận định khác ở các mốc ngày cũ bên dưới là lịch sử, không mô tả trạng thái hiện tại nếu mâu thuẫn với mục này.
+
 ## Hiệu năng lưu trang — FE 02/12/2026
 
-Không đổi endpoint/payload: lưu trang vẫn GET detail trước PUT và GET detail sau PUT để kiểm tra text/status/composition. Editor bỏ GET toàn truyện lặp sau lưu composition nếu không cần gỡ overlay cũ; slots và vocabulary được tải đồng thời, tối đa 4 request mỗi nhóm. Chưa có batch save/revision/ETag; chưa đo latency Backend thực tế.
+Không đổi endpoint/payload: lưu trang vẫn GET detail trước PUT và GET detail sau PUT để kiểm tra text/status/composition, cùng URL mới khi gửi file. Khi editor đã có cache hợp lệ, GET xác nhận cập nhật đúng trang/extension trong cache, không GET toàn truyện; vẫn refetch nếu overlay cũ che dữ liệu server hoặc thiếu cache. PUT slot theo sau bởi GET slots của đúng trang để xác nhận tọa độ/scale/flip. Chưa có batch save/revision/ETag; số đo intercept development và giới hạn nằm tại [báo cáo hiệu năng lưu](../roles/CONTENT_MANAGER_SAVE_PERF.md), chưa đo latency Backend thực tế.
 
 ## FE caller sản phẩm bổ sung — 01/12/2026
 
-- Danh sách bé (FE 02/12): ưu tiên `GET /child-profiles` theo JWT trong source Backend mới. Chỉ khi route trả 404/501 mới thử `GET /parent-profiles/child?parentId=...` của release cũ; không fallback sau lỗi 401/403/500 hoặc schema sai. `GET /auth/profile` cho Subscription ưu tiên `parentProfile.id`, sau đó field cũ/User ID.
+- Danh sách bé: FE hiện gọi `GET /parent-profiles/child?parentId=<User.Id>`. `GET /child-profiles` không được dùng làm danh sách theo JWT. `GET /auth/profile` cho Subscription ưu tiên `parentProfile.id`, sau đó field cũ/User ID.
 - Kho ảnh CM: `GET /upload/content-manager-images` trả `string[]` URL theo CM. FE real đã nối; khi GET lỗi, các ảnh nguồn truyện/local upload vẫn hiển thị kèm cảnh báo. Không có ID/loại/tên/xóa từ gallery response.
 - Cài đặt bé: `GET/PUT /child-profiles/{id}/allowed-themes` với `{themeIds: UUID[]}` và `/story-recommends` với `{storyTemplateIds: UUID[]}`. PUT trả message; FE GET lại mảng DTO để xác nhận ID. Reader Parent dùng cùng route để đề xuất cho nhiều bé, mỗi bé là một PUT riêng.
 - Tủ truyện bé: `GET /generated-stories/child-profiles/{id}` trả GeneratedStoryDetailsDto, có template ID/status nhưng không có title/cover; FE ghép từ `GET /story-template/stories` hoặc completed log. `GET /reading-logs/child-profiles/{id}/completed` trả CompletedReadingLogDto gồm title, cover, thời gian hoàn thành. FE chỉ đọc; chưa có reader generated story Web.

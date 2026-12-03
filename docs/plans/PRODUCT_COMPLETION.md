@@ -1,14 +1,14 @@
 # Kế hoạch hoàn thiện SketchTale Web
 
-Cập nhật 01/12/2026. Phạm vi: Frontend Web và tài liệu; Backend chỉ đọc để xác nhận contract. Ưu tiên làm chức năng chạy ổn; quyền owner không được dùng làm lý do dừng nối FE. API chưa có được giữ dưới dạng trải nghiệm minh họa có nhãn rõ hoặc trạng thái chưa khả dụng, không gửi request tới route tưởng tượng. Không triển khai contract audio nhiều track.
+Cập nhật source 03/12/2026: Web dùng `/parent-profiles/child?parentId=<User.Id>` cho danh sách bé; Backend `/child-profiles` hiện lấy tất cả. Mobile đã nối `POST /child-vocabulary-progresses/mark-learned`; Web Parent dùng DTO từ vựng mới. `.env.production` hiện bật `real` cho subscription, content reports và WF-05. Các kết quả ngày 01/12 bên dưới là snapshot lịch sử. Phạm vi: Frontend Web/Mobile và tài liệu; Backend chỉ đọc để xác nhận contract. Ưu tiên làm chức năng chạy ổn; quyền owner không được dùng làm lý do dừng nối FE. API chưa có được giữ dưới dạng trải nghiệm minh họa có nhãn rõ hoặc trạng thái chưa khả dụng, không gửi request tới route tưởng tượng. Không triển khai contract audio nhiều track.
 
 ## Đã làm ở source FE
 
 | Nhóm | Trạng thái | Bằng chứng cần nghiệm thu tiếp |
 | --- | --- | --- |
 | Kho tài sản CM | Nối `GET /upload/content-manager-images` cùng ảnh từ truyện và ảnh upload đã ghi nhớ trên máy; bỏ seed mock khỏi danh sách khi Content chạy real. Gallery lỗi hiện cảnh báo, vẫn tải được ảnh có nguồn khác. URL không có metadata vào nhóm “Ảnh chưa phân loại” và vẫn chọn được trong Story Editor. | Đăng nhập cùng CM trên thiết bị sạch, upload ảnh thử, reload và kiểm tra URL trong gallery. GET chỉ trả URL nên ảnh mới từ thiết bị khác chưa có tên, loại, kích thước chuẩn. |
-| Danh sách hồ sơ bé | FE ưu tiên `GET /child-profiles` theo JWT trong source BE mới; nếu endpoint trả 404/501 thì dùng route cũ `/parent-profiles/child?parentId=...`. Lỗi khác được hiển thị, không đổi route âm thầm. | Xác nhận route nào đang có trên Render và bỏ fallback cũ khi deploy thống nhất. |
-| Gói Parent | `parentSubscriptionService` ưu tiên `parentProfile.id` từ `/auth/profile`, rồi mới dùng field cũ hoặc User ID nếu thiếu. | Production vẫn tắt subscription GET; khi bật phải đối chiếu response thực và trạng thái gói sau webhook. |
+| Danh sách hồ sơ bé | FE gọi `GET /parent-profiles/child?parentId=<User.Id>`; source Backend lọc theo query. | Xác nhận runtime và kiểm tra ràng buộc Parent với `parentId` phía Backend. |
+| Gói Parent | `parentSubscriptionService` ưu tiên `parentProfile.id` từ `/auth/profile`, rồi mới dùng field cũ hoặc User ID nếu thiếu. | Production hiện bật subscription GET; đối chiếu response thực và trạng thái gói sau webhook. |
 | Cài đặt bé | GET/PUT `allowed-themes` và `story-recommends`, chọn nhiều mục, PUT rồi GET xác nhận. Reader Parent cũng lưu đề xuất cho từng bé bằng API này thay cho trạng thái demo khi dùng hồ sơ thật. | Test với hai bé, lưu, reload, bỏ chọn và xác nhận danh sách đúng. Nếu một trong nhiều bé lưu lỗi, UI báo kết quả có thể đã lưu một phần và tải lại. |
 | Tủ truyện bé | Đọc `generated-stories/child-profiles/{id}` và `reading-logs/child-profiles/{id}/completed`; ghép tên/ảnh bìa từ catalog hoặc log khi có. Chỉ liên kết tới **truyện mẫu** đã phát hành, không gọi đó là bản truyện được tạo. | Xác nhận DTO và response trên release Render. Chưa có màn đọc generated story trên Web. |
 | Thư viện Parent | Catalog/reader dùng API thật; mục “Đã lưu” vẫn lưu trên trình duyệt và đã có nhãn để không bị hiểu là đồng bộ tài khoản. | Nghiệm thu reload và đổi thiết bị; chốt API favorite nếu muốn đồng bộ. |

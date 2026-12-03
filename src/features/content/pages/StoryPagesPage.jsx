@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowCounterClockwise, ArrowLeft, CaretLeft, CaretRight, CheckCircle, Eye, Image as ImageIcon, MagicWand, Plus, SpeakerHigh, Stack, TextT, Trash, UploadSimple, UserPlus, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowLeft, CaretLeft, CaretRight, CheckCircle, Eye, Image as ImageIcon, MagicWand, Plus, SpeakerHigh, TextT, Trash, UploadSimple, UserPlus, X } from "@phosphor-icons/react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
@@ -29,7 +29,7 @@ const emptyPage = { text: "", backgroundAssetId: "", backgroundUrl: "", backgrou
 const emptySlot = { pageId: "", x: 50, y: 50, scale: 1, rotation: 0, flip: false, layer: 1, anchor: "center", assetId: "" };
 const EMPTY_ASSETS = [];
 const STORY_ROLE_TYPES = [[0, "Nhân vật chính"], [1, "Bạn đồng hành"], [2, "Nhân vật hỗ trợ"], [3, "Khác"]];
-const storyTools = [["images", "Hình ảnh", ImageIcon], ["audio", "Âm thanh", SpeakerHigh], ["subtitles", "Phụ đề", TextT], ["motion", "Chuyển động", MagicWand], ["layers", "Asset", Stack]];
+const storyTools = [["images", "Hình ảnh", ImageIcon], ["audio", "Âm thanh", SpeakerHigh], ["subtitles", "Phụ đề", TextT], ["layers", "Nhân vật", UserPlus], ["motion", "Chuyển động", MagicWand]];
 
 function compactAssetName(name = "") {
   const fileName = String(name || "");
@@ -271,6 +271,7 @@ export default function StoryPagesPage() {
   const [pendingRoleToPlace, setPendingRoleToPlace] = useState(null);
   const [localError, setLocalError] = useState("");
   const [isAutoSaving, setIsAutoSaving] = useState(false);
+  const [saveStep, setSaveStep] = useState("");
   const [importBusy, setImportBusy] = useState(false);
   const [draggedPageId, setDraggedPageId] = useState("");
   const [dropTargetPageId, setDropTargetPageId] = useState("");
@@ -382,11 +383,11 @@ export default function StoryPagesPage() {
 
   const mutation = useStoryEditorMutation(({ action, pageId, roleId, slotId, payload, revision }) => {
     if (action === "add") return contentService.addPage({ storyId, revision, ...payload });
-    if (action === "update") return contentService.updatePage({ storyId, pageId, revision, ...payload });
+    if (action === "update") return contentService.updatePage({ storyId, pageId, revision, currentStory: queryClient.getQueryData(queryKeys.story(user.id, storyId)), onProgress: setSaveStep, ...payload });
     if (action === "delete-page") return contentService.deletePage({ storyId, pageId, revision });
     if (action === "add-role") return contentService.addRole({ storyId, revision, ...payload });
     if (action === "add-slot") return contentService.addSlot({ storyId, roleId, revision, ...payload });
-    if (action === "update-slot") return contentService.updateSlot({ storyId, roleId, slotId, revision, ...payload });
+    if (action === "update-slot") return contentService.updateSlot({ storyId, roleId, slotId, revision, currentStory: queryClient.getQueryData(queryKeys.story(user.id, storyId)), ...payload });
     if (action === "delete-slot") return contentService.deleteSlot({ storyId, roleId, slotId, revision });
     return contentService.reorderPages({ storyId, pageIds: payload, revision });
   });
@@ -399,7 +400,7 @@ export default function StoryPagesPage() {
       const hasServerNarration = Boolean(page.audioNarrationUrl);
       if (featureApiModes.content === "real" && !hasServerNarration) {
         const nextStory = await contentService.updatePage({
-          storyId, pageId,
+          storyId, pageId, currentStory: queryClient.getQueryData(queryKeys.story(user.id, storyId)) || story, onProgress: setSaveStep,
           ...(typeof page.compositionJson === "string" ? { compositionJson: page.compositionJson, compositionMode: "preserve", expectedCompositionJson: page.compositionJson } : {}),
           audioFile: file,
         });
@@ -462,7 +463,7 @@ export default function StoryPagesPage() {
       const original = story.roles.flatMap((role) => role.slots || []).find((slot) => slot.id === id);
       return original && (values?.__deleted || JSON.stringify(values) !== JSON.stringify(slotValues(original)));
     });
-  useEditorSaveState({ dirty, isSaving: mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
+  useEditorSaveState({ dirty: dirty || (featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges)), isSaving: mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
 
   useEffect(() => {
     // A conflicting snapshot needs explicit reconciliation; never overwrite it.
@@ -783,8 +784,12 @@ export default function StoryPagesPage() {
     setLocalError("");
     saveCycleInProgressRef.current = true;
     setIsAutoSaving(true);
+    setSaveStep("Đang chuẩn bị thay đổi…");
+    const saveStarted = performance.now();
+    let serializationMs = 0;
     try {
       for (const [pageId, values] of pendingPages) {
+        setSaveStep(`Đang xử lý trang ${story.pages.find((page) => page.id === pageId)?.order || ""}…`);
         const originalPage = story.pages.find((page) => page.id === pageId);
         const original = pageValues(originalPage);
         if (featureApiModes.content === "real") {
@@ -810,6 +815,7 @@ export default function StoryPagesPage() {
           }
           let compositionJson = originalPage?.compositionJson;
           if (compositionChanged) {
+            const serializationStarted = performance.now();
             const parsed = parseStoryComposition(originalPage?.compositionJson);
             if (["invalid", "unsupported"].includes(parsed.kind) || parsed.issues.length) {
               throw new Error(parsed.issues[0]?.message || "Không thể ghi đè bố cục chưa được hỗ trợ.");
@@ -825,6 +831,7 @@ export default function StoryPagesPage() {
               throw new Error(`Trang ${originalPage.order}: ${issue?.message || "Bố cục trang chưa hợp lệ."}`);
             }
             compositionJson = encoded.json;
+            serializationMs += performance.now() - serializationStarted;
             apiChanged = true;
           }
           if (apiChanged) {
@@ -870,6 +877,7 @@ export default function StoryPagesPage() {
         });
       }
       for (const [slotId, values] of pendingSlots) {
+        setSaveStep("Đang lưu vị trí nhân vật…");
         const record = story.roles.flatMap((role) => (role.slots || []).map((slot) => ({ role, slot }))).find(({ slot }) => slot.id === slotId);
         if (!record) continue;
         if (values?.__deleted) {
@@ -946,6 +954,15 @@ export default function StoryPagesPage() {
     } finally {
       saveCycleInProgressRef.current = false;
       setIsAutoSaving(false);
+      setSaveStep("");
+      if (import.meta.env.DEV) {
+        const completed = performance.now();
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const sample = { type: "editor-paint", serializationMs, saveCycleMs: completed - saveStarted, renderAfterSaveMs: performance.now() - completed, totalToPaintMs: performance.now() - saveStarted, pages: pendingPages.length, slots: pendingSlots.length };
+          (globalThis.__sketchTaleSaveMetrics ||= []).push(sample);
+          console.info("[SketchTale save UI]", sample);
+        }));
+      }
     }
   }
 
@@ -1264,8 +1281,8 @@ export default function StoryPagesPage() {
   const isSaving = isAutoSaving || mutation.isPending || uploadAudioMutation.isPending;
   const hasSaveError = Boolean(localError || mutation.error || uploadAudioMutation.error);
   const hasLocalOnlyChanges = featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges);
-  const saveStatus = isSaving ? "Đang lưu…" : hasSaveError ? "Lỗi lưu" : dirty ? "Chờ tự lưu…" : "Đã lưu";
-  const inspectorTitle = activeTool === "images" ? "Hình ảnh" : activeTool === "audio" ? "Âm thanh" : activeTool === "subtitles" ? "Phụ đề" : activeTool === "motion" ? "Chuyển động" : "Asset trên trang";
+  const saveStatus = isSaving ? saveStep || "Đang lưu…" : hasSaveError ? "Lỗi lưu" : dirty ? "Chờ tự lưu…" : hasLocalOnlyChanges ? "Chỉ lưu trên thiết bị" : "Đã lưu";
+  const inspectorTitle = activeTool === "images" ? "Hình ảnh" : activeTool === "audio" ? "Âm thanh" : activeTool === "subtitles" ? "Phụ đề" : activeTool === "motion" ? "Chuyển động" : "Nhân vật";
   const addImageAssetToPage = (assetId, asset) => {
     if (!assetId) return;
     const item = { ...emptySlot, id: uid("image"), assetId, name: asset?.name || "Ảnh phụ", layer: (pageDraft.imageObjects || []).length + 1 };
@@ -1277,7 +1294,7 @@ export default function StoryPagesPage() {
     {recovery?.conflict && <p role="alert" className="editor-field-error">Có bản khôi phục khác dữ liệu máy chủ. Bản gốc được giữ trên thiết bị, chưa tự áp dụng hoặc ghi đè. Hãy đối chiếu dữ liệu trước khi tiếp tục.</p>}
     <header className="story-studio-topbar" inert={importBusy}>
       <Link className="story-studio-back" to="/content/stories" aria-label="Quay lại kho truyện"><ArrowLeft size={17} aria-hidden="true" /><span>Truyện</span></Link>
-      <div className="story-studio-identity"><small>STORY EDITOR</small><strong title={story.title}>{story.title}</strong>{(!hasLocalOnlyChanges || dirty || isSaving || hasSaveError) && <span className={dirty || isSaving || hasSaveError ? "is-dirty" : ""} role="status" aria-live="polite">{saveStatus}</span>}</div>
+      <div className="story-studio-identity"><small>STORY EDITOR</small><strong title={story.title}>{story.title}</strong><span className={dirty || isSaving || hasSaveError || hasLocalOnlyChanges ? "is-dirty" : ""} role="status" aria-live="polite">{saveStatus}</span></div>
       <div className="story-studio-topbar-actions"><button type="button" className="workspace-button workspace-button-quiet" onClick={() => void saveAllDrafts()} disabled={!dirty || isSaving || mutationOutcomeBlocked}>Lưu ngay</button>
         <button className="workspace-button workspace-button-quiet story-studio-undo" type="button" title="Hoàn tác thay đổi gần nhất (Ctrl+Z / ⌘Z)" aria-label="Hoàn tác thay đổi gần nhất" disabled={!undoCount || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={undoDraftChange}><ArrowCounterClockwise size={16} aria-hidden="true" /> Hoàn tác</button>
         <button className="workspace-button workspace-button-quiet" type="button" title="Làm lại (Ctrl+Shift+Z / Ctrl+Y)" disabled={!redoCount || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={redoDraftChange}>Làm lại</button>
@@ -1319,7 +1336,7 @@ export default function StoryPagesPage() {
       <nav className="story-tool-rail" aria-label="Công cụ dựng truyện">
         {storyTools.map(([id, label, Icon]) => <button key={id} type="button" className={activeTool === id ? "active" : ""} aria-pressed={activeTool === id} aria-controls="story-inspector" disabled={!selectedPage} onClick={() => { if ((id === "audio" || id === "motion") && timelineCollapsed) { setTimelineCollapsed(false); if (activeTool === id) return; } setActiveTool((current) => { const next = current === id ? "" : id; if (next !== "motion") setIsDrawingPath(false); return next; }); }}><Icon size={21} aria-hidden="true" /><span>{label}</span></button>)}
       </nav>
-      <aside id="story-inspector" className={`story-studio-panel${activeTool && selectedPage ? "" : " is-collapsed"}`} aria-label={`${activeTool === "motion" ? "Chuyển động" : activeTool === "audio" ? "Âm thanh" : activeTool === "subtitles" ? "Phụ đề" : activeTool === "layers" ? "Asset" : "Hình ảnh"}`}>
+      <aside id="story-inspector" className={`story-studio-panel${activeTool && selectedPage ? "" : " is-collapsed"}`} aria-label={`${activeTool === "motion" ? "Chuyển động" : activeTool === "audio" ? "Âm thanh" : activeTool === "subtitles" ? "Phụ đề" : activeTool === "layers" ? "Nhân vật" : "Hình ảnh"}`}>
         {activeTool && <div className="story-inspector-header"><h2>{inspectorTitle}</h2><button type="button" className="icon-button story-inspector-close" aria-label="Đóng bảng công cụ" onClick={() => { workspaceRef.current?.querySelector('.story-tool-rail button[aria-pressed="true"]')?.focus(); setActiveTool(""); setIsDrawingPath(false); }}><X size={15} aria-hidden="true" /></button></div>}
         {activeTool === "images" && selectedPage && <ImageFields key={selectedPage.id} values={pageDraft} assets={assets} hasBackground={Boolean(pageDraft.backgroundMode !== "none" && (assets.some((asset) => asset.id === pageDraft.backgroundAssetId && asset.url) || selectedPage.backgroundUrl))} onBackgroundChange={updateBackgroundTransform} onUploadBackground={uploadPageBackground} uploadDisabled={mutation.isPending || mutationOutcomeBlocked} prefix={`page-${selectedPage.id}`} />}
         

@@ -60,9 +60,9 @@ export const childLearningService = {
     path: "/child-vocabulary-progresses/listen", method: "POST", forceReal: true,
     body: { childProfileId: childId, vocabularyTemplateId: vocabularyId, listenIncrement },
   }),
-  recordQuizAttempt: ({ childId, vocabularyId, isCorrect }) => apiRequest({
-    path: "/child-vocabulary-progresses/quiz-attempt", method: "POST", forceReal: true,
-    body: { childProfileId: childId, vocabularyTemplateId: vocabularyId, isCorrect },
+  markVocabularyLearned: ({ childId, vocabularyId, isLearned = true }) => apiRequest({
+    path: "/child-vocabulary-progresses/mark-learned", method: "POST", forceReal: true,
+    body: { childProfileId: childId, vocabularyTemplateId: vocabularyId, isLearned },
   }),
   resetDailyLimits: ({ childId }) => apiRequest({
     path: `/child-daily-usage-logs${childPath(childId)}/reset-daily-limits`, method: "PUT", forceReal: true,

@@ -1,5 +1,9 @@
 # Endpoint BE local và Swagger live
 
+## Source đang dùng — 03/12/2026 (`main` 84df1d6)
+
+`POST /api/child-vocabulary-progresses/mark-learned` thay `/quiz-attempt`; body `{vocabularyTemplateId,childProfileId?,isLearned}`, response có `isLearned` và `totalListenCount`. Summary từ vựng có số từ đã học/chưa học và tổng lượt nghe, không còn accuracy/mastered/quiz-attempt. Web Parent và Mobile đã đổi caller theo source này; chưa kiểm tra runtime deploy. Bảng delta 01/12 dưới đây là lịch sử của commit `587eba1`.
+
 ## Delta source 01/12/2026 (`main` 587eba1)
 
 | Method/path (prefix `/api`) | Quyền trong controller | Ý nghĩa |

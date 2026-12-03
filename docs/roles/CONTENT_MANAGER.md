@@ -1,11 +1,15 @@
 # Content Manager — soạn và phát hành truyện
 
+## Source 03/12/2026 — audio từ vựng
+
+Backend `UploadController` chưa có `POST /api/upload/content-manager-audio`. Ở chế độ API thật, Web ẩn chọn tệp audio từ vựng và báo chưa hỗ trợ tải lên; audio URL đã lưu vẫn nghe được. Chế độ mock vẫn cho chọn file để thử giao diện. Cần Backend cung cấp upload audio và contract URL/giới hạn định dạng, rồi mới bật lại thao tác cho dữ liệu thật.
+
 ## Tối ưu lưu Story Editor — 02/12/2026
 
-- Lưu composition trước đây GET preflight → PUT → GET xác nhận → tải toàn bộ editor → tải toàn bộ editor lần nữa. Nay bỏ lần tải thứ hai khi không còn field overlay cũ che dữ liệu server; vẫn tải lại khi cần gỡ overlay. Ghi field chỉ-local đã cập nhật query cache không còn kéo thêm toàn bộ truyện.
+- Lưu page vẫn GET preflight → PUT → GET xác nhận. Khi có editor trong cache, FE cập nhật trang và extension đã xác nhận ngay trong cache, bỏ GET toàn editor; khi thiếu cache hoặc overlay cũ che dữ liệu vẫn tải lại. PUT slot đã có GET slots của đúng trang để kiểm tra, không tải toàn editor nếu cache hợp lệ.
 - `getBackendEditor` đọc slots và vocabulary đồng thời, giới hạn 4 request mỗi nhóm. Vẫn chờ đủ dữ liệu, giữ kiểm tra composition/xung đột/read-back, hàng đợi mutation và trạng thái dirty khi có lỗi.
-- Hai ca intercept mới xác nhận một lần refresh sau lưu composition và vocabulary không phải chờ slots. Chưa đo thời gian API Render thực tế; chưa chuyển sang lưu theo batch hoặc refresh riêng từng trang.
-- Kiểm tra: build qua (còn cảnh báo bundle lớn); lint không lỗi, 7 cảnh báo ở các dòng ngoài phần sửa. Bộ `content-integration.spec.js`: 36/39 qua; 3 ca lỗi tìm UI ở vocabulary/Parent reader (`Đường dẫn âm thanh (không bắt buộc)`, ghi chú bản nháp, `Nảy mầm`). Không coi toàn bộ regression đã xanh.
+- [Phép đo development và chuỗi lưu](CONTENT_MANAGER_SAVE_PERF.md): truyện 3 trang, intercept thêm 50 ms/request, đường page cũ 334,0 ms; đường cập nhật cache 234,6 ms. Chưa đo thời gian API Render thực tế hay upload file thật; chưa có batch save.
+- Kiểm tra lượt này: build qua (còn cảnh báo bundle lớn); 5 ca trọng tâm về media queue, page, truyện nhiều trang/reload, slot và sửa trong khi request chạy qua. Bộ integration rộng 35/40 qua trước khi cập nhật mock media; bốn ca selector ở vocabulary/Parent reader/publish vẫn lỗi khi chạy riêng. Không coi toàn bộ regression đã xanh.
 
 ## Kho tài sản — FE source 01/12/2026
 

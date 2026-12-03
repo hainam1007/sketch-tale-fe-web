@@ -1,17 +1,22 @@
-import { ArrowRight, CheckCircle, Crown, Package } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { ArrowRight, ArrowSquareOut, CheckCircle, CreditCard, Crown, Package, X } from "@phosphor-icons/react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { moduleApiModes } from "../../../lib/api/featureApi";
 import { useAuth } from "../../auth/useAuth";
 import { publicService } from "../../public/services/publicService";
+import { parentPaymentService } from "../services/parentPaymentService";
 import { parentSubscriptionService } from "../services/parentSubscriptionService";
-import { getCurrentParentPlan, hasProPlan } from "../services/currentParentPlan";
+import { getCurrentParentPlan, isPlanDowngrade } from "../services/currentParentPlan";
 import "../parent-plan.css";
 
 export default function ParentPlanPage() {
   const { user } = useAuth();
+  const [selectedPlan, setSelectedPlan] = useState(null);
+  const selectionTriggerRef = useRef(null);
+  const toastDialogRef = useRef(null);
+  const closeToastButtonRef = useRef(null);
   const plansQuery = useQuery({
     queryKey: queryKeys.publicPlanAvailability(),
     queryFn: ({ signal }) => publicService.getPlanAvailability({ signal }),
@@ -23,11 +28,15 @@ export default function ParentPlanPage() {
     enabled: moduleApiModes.parentSubscription === "real",
     staleTime: 60_000,
   });
+  const checkoutMutation = useMutation({
+    mutationFn: (plan) => parentPaymentService.createCheckout({ plan, user }),
+    onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+    retry: false,
+  });
 
   const availability = plansQuery.data;
   const plans = availability?.plans || [];
   const { id: currentPlanId, name: currentPlanName } = getCurrentParentPlan(user);
-  const isProCurrent = hasProPlan(user);
   const subscriptions = subscriptionsQuery.data || [];
   const currentSubscription = [...subscriptions].sort((left, right) => {
     const statusRank = { active: 0, pending_payment: 1, expired: 2, cancelled: 3 };
@@ -35,6 +44,62 @@ export default function ParentPlanPage() {
     if (rankDifference) return rankDifference;
     return new Date(right.startDate || 0).getTime() - new Date(left.startDate || 0).getTime();
   })[0] || null;
+  const currentPlan = plans.find((plan) => {
+    const planIdentity = plan.backendId || plan.id;
+    return (currentPlanId && String(planIdentity).toLowerCase() === String(currentPlanId).toLowerCase())
+      || (currentPlanName && String(plan.name).trim().toLowerCase() === String(currentPlanName).trim().toLowerCase());
+  }) || { name: currentPlanName };
+  const canPayForSelectedPlan = Boolean(
+    selectedPlan
+      && availability?.source === "backend"
+      && availability.checkoutEnabled === true
+      && selectedPlan.backendId
+      && Number(selectedPlan.price) > 0,
+  );
+
+  useEffect(() => {
+    if (!selectedPlan) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeToastButtonRef.current?.focus();
+    function closeOnEscape(event) {
+      if (event.key === "Escape" && !checkoutMutation.isPending) {
+        event.preventDefault();
+        closePlanToast();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = [...(toastDialogRef.current?.querySelectorAll("button:not(:disabled), a[href], [tabindex]:not([tabindex=\"-1\"])") || [])];
+      if (focusable.length < 2) return;
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [selectedPlan, checkoutMutation.isPending]);
+
+  function openPlanToast(plan, event) {
+    selectionTriggerRef.current = event.currentTarget;
+    checkoutMutation.reset();
+    setSelectedPlan(plan);
+  }
+
+  function closePlanToast() {
+    if (checkoutMutation.isPending) return;
+    setSelectedPlan(null);
+    checkoutMutation.reset();
+    requestAnimationFrame(() => selectionTriggerRef.current?.focus());
+  }
 
   return (
     <div className="parent-plan-page">
@@ -59,9 +124,7 @@ export default function ParentPlanPage() {
           <h2 id="plan-options-title">Chọn gói phù hợp với nhịp đọc</h2>
           <p>
             {currentPlanName
-              ? isProCurrent
-                ? "Gia đình hiện đang dùng gói Pro."
-                : `Gia đình hiện đang dùng gói ${currentPlanName}. So sánh quyền lợi và hạn mức của các gói khác.`
+              ? `Gia đình hiện đang dùng gói ${currentPlanName}. So sánh quyền lợi và hạn mức của các gói khác.`
               : "So sánh quyền lợi và hạn mức của từng gói dành cho gia đình."}
           </p>
         </div>
@@ -122,7 +185,8 @@ export default function ParentPlanPage() {
                 key={plan.id}
                 plan={plan}
                 currentPlanId={currentPlanId}
-                blockOtherPlans={isProCurrent}
+                currentPlan={currentPlan}
+                onSelectPlan={openPlanToast}
                 canCheckout={
                   availability?.source === "backend"
                     ? availability.checkoutEnabled === true
@@ -137,6 +201,49 @@ export default function ParentPlanPage() {
           </p>
         )}
       </section>
+
+      {selectedPlan && (
+        <div
+          className="parent-plan-payment-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closePlanToast();
+          }}
+        >
+          <section className="parent-plan-payment-toast" ref={toastDialogRef} role="dialog" aria-modal="true" aria-labelledby="selected-plan-toast-title" aria-describedby="selected-plan-toast-description">
+            <button className="parent-plan-payment-close" ref={closeToastButtonRef} type="button" aria-label="Đóng thông tin gói" onClick={closePlanToast} disabled={checkoutMutation.isPending}>
+              <X size={20} aria-hidden="true" />
+            </button>
+            <span className="parent-plan-payment-icon" aria-hidden="true"><CreditCard size={25} /></span>
+            <p className="workspace-eyebrow">GÓI ĐÃ CHỌN</p>
+            <h2 id="selected-plan-toast-title">Gói {selectedPlan.name}</h2>
+            <p className="parent-plan-payment-description" id="selected-plan-toast-description">{getPlanDescription(selectedPlan)}</p>
+            <p className="parent-plan-payment-price">
+              {formatPlanPrice(selectedPlan)}
+              {getPlanPeriod(selectedPlan) && <small>{getPlanPeriod(selectedPlan)}</small>}
+            </p>
+            <ul className="parent-plan-payment-benefits">
+              {(selectedPlan.highlights || selectedPlan.limits || []).slice(0, 5).map((item) => (
+                <li key={item}><CheckCircle size={18} aria-hidden="true" />{item}</li>
+              ))}
+            </ul>
+            {checkoutMutation.isError && <p className="parent-plan-payment-error" role="alert">{checkoutMutation.error.message || "Chưa thể tạo liên kết thanh toán. Vui lòng thử lại."}</p>}
+            {!canPayForSelectedPlan && !checkoutMutation.isError && (
+              <p className="parent-plan-payment-unavailable" role="status">
+                {selectedPlan.price == null
+                  ? "Giá gói chưa được cấu hình để thanh toán."
+                  : Number(selectedPlan.price) <= 0
+                    ? "Gói này không cần thanh toán."
+                    : "Thanh toán PayOS chưa được bật trong cấu hình hiện tại."}
+              </p>
+            )}
+            <button className="workspace-button parent-plan-payment-submit" type="button" disabled={!canPayForSelectedPlan || checkoutMutation.isPending} onClick={() => checkoutMutation.mutate(selectedPlan)}>
+              {checkoutMutation.isPending ? "Đang tạo liên kết thanh toán…" : "Thanh toán"}
+              {!checkoutMutation.isPending && <ArrowSquareOut size={18} aria-hidden="true" />}
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
@@ -160,13 +267,13 @@ function formatSubscriptionDate(value) {
   }).format(date);
 }
 
-function PlanOptionCard({ plan, currentPlanId, canCheckout, blockOtherPlans }) {
+function PlanOptionCard({ plan, currentPlanId, currentPlan, canCheckout, onSelectPlan }) {
   const planIdentity = plan.backendId || plan.id;
   const isCurrent = Boolean(
-    currentPlanId &&
-      planIdentity &&
-      String(planIdentity).toLowerCase() === String(currentPlanId).toLowerCase(),
+    (currentPlanId && planIdentity && String(planIdentity).toLowerCase() === String(currentPlanId).toLowerCase())
+      || (currentPlan?.name && String(plan.name).trim().toLowerCase() === String(currentPlan.name).trim().toLowerCase()),
   );
+  const isDowngrade = !isCurrent && isPlanDowngrade(plan, currentPlan);
   const isFeatured = String(plan.name || "").trim().toLowerCase() === "plus";
   const configuredHighlights = plan.highlights?.length
     ? plan.highlights
@@ -216,21 +323,21 @@ function PlanOptionCard({ plan, currentPlanId, canCheckout, blockOtherPlans }) {
           </li>
         ))}
       </ul>
-      <div className={`plan-option-action ${blockOtherPlans && !isCurrent ? "is-locked" : ""}`}>
+      <div className={`plan-option-action ${isDowngrade ? "is-locked" : ""}`}>
         {isCurrent ? (
           <span className="plan-option-disabled">
             <CheckCircle size={16} aria-hidden="true" /> Gói hiện tại
           </span>
-        ) : blockOtherPlans ? (
-          <span className="plan-option-locked">Đã khóa</span>
+        ) : isDowngrade ? (
+          <span className="plan-option-locked" aria-label={`Không thể đăng ký gói ${plan.name} thấp hơn gói hiện tại`}>Đã khóa</span>
         ) : canCheckout ? (
-          <Link
+          <button
             className="workspace-button"
-            to={`/parent/checkout?plan=${encodeURIComponent(plan.id)}`}
-            state={{ plan }}
+            type="button"
+            onClick={(event) => onSelectPlan(plan, event)}
           >
             Chọn {plan.name} <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          </button>
         ) : (
           <span className="plan-option-footnote">Thanh toán chưa khả dụng</span>
         )}

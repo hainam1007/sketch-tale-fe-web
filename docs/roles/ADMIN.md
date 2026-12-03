@@ -6,7 +6,7 @@ Admin dùng một trang `/admin/moderation` với ba mục Chủ đề cấm, T�
 
 ## FE dashboard đã nối source — 01/12/2026
 
-`AdminOverviewPage` dùng `adminDashboardService.getOverviewView()` thay aggregate cũ: gọi 8 GET Admin dashboard và GET content reports để giữ link hàng chờ. Metric lỗi/missing hiện `—` và thông báo, không gán 0; doanh thu 6 tháng là chuỗi `revenueByTime` theo tháng, card 30 ngày từ `overview.revenue.currentPeriod`. Card credit là **credit**, không định dạng VND. Cơ cấu gói hiển thị lượt mua từ `revenueByPlan`, không gọi đó là số gói đang áp dụng. Chưa runtime nghiệm thu; các mô tả FE chưa nối ở mốc source trước 01/12 bên dưới là lịch sử.
+`AdminOverviewPage` dùng `useQueries` gọi `adminDashboardService.get(section)` cho 8 GET Admin dashboard và `getReports()` cho hàng chờ. Metric lỗi/missing hiện `—` và thông báo, không gán 0; doanh thu 6 tháng là chuỗi `revenueByTime` theo tháng, card 30 ngày từ `overview.revenue.currentPeriod`. Card credit là **credit**, không định dạng VND. Cơ cấu gói hiển thị lượt mua từ `revenueByPlan`, không gọi đó là số gói đang áp dụng. Chưa runtime nghiệm thu; các mô tả FE chưa nối ở mốc source trước 01/12 bên dưới là lịch sử.
 
 ## Dashboard source mới — 01/12/2026 (`587eba1`)
 

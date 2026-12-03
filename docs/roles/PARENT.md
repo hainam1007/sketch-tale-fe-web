@@ -1,10 +1,16 @@
 # Parent — trạng thái và contract sử dụng
 
+## Source hiện tại — 03/12/2026
+
+`parentProfileService.list` gọi `GET /api/parent-profiles/child?parentId=<User.Id>`. Backend `84df1d6` vẫn có route này; `GET /api/child-profiles` lấy toàn bộ profile, không phải danh sách riêng theo JWT. Test intercept kiểm tra route đang dùng và không lấy hồ sơ khác. Với hồ sơ thật, các tab bé đi qua `ParentChildExperience → LiveChildSection`, nên màn export mock của nhánh demo không nằm trên đường đi production.
+
+Tiến độ từ vựng dùng DTO mới: `totalLearnedVocabularies`, `totalUnlearnedVocabularies`, `totalListenCount`; từng từ dùng `isLearned` và `totalListenCount`. Không còn mastered, accuracy hoặc đúng/lượt ôn trong DTO này; quiz history vẫn dùng API quiz riêng. Trang PayOS return báo đang chờ xác nhận, không suy thành công từ URL. Chưa nghiệm thu runtime Backend deploy.
+
 ## Danh sách hồ sơ bé — FE source 02/12/2026
 
-`parentProfileService.list` ưu tiên `GET /api/child-profiles` theo JWT Parent từ source Backend mới. Nếu release đang chạy chưa có route này và trả 404/501, FE mới gọi route cũ `GET /api/parent-profiles/child?parentId=...`; 401/403/500 hoặc response sai không được đổi route. Hai ca intercept route mới/cũ qua. Swagger Render timeout sau 25 giây nên chưa xác nhận release đang dùng route nào.
+Mô tả ưu tiên `GET /api/child-profiles` ở snapshot 02/12 không khớp source FE/BE hiện tại; xem mục 03/12 phía trên. Route Parent đang dùng vẫn là `/parent-profiles/child?parentId=...`.
 
-`parentSubscriptionService` đã chuyển sang ưu tiên `parentProfile.id` từ `/auth/profile`, sau đó mới xét field cũ và User ID. Production vẫn disabled cho GET subscription; không suy payment thành công chỉ từ return URL.
+`parentSubscriptionService` ưu tiên `parentProfile.id` từ `/auth/profile`, sau đó mới xét field cũ và User ID. Production hiện đặt GET subscription ở chế độ `real`; không suy payment thành công chỉ từ return URL.
 
 ## Cài đặt và tủ truyện bé — FE source 01/12/2026
 
@@ -20,7 +26,7 @@ Với hồ sơ thật, `/parent/children/:childId` đi qua `ParentChildExperienc
 
 ## Usage và từ vựng của bé — BE source 01/12/2026 (`587eba1`)
 
-BE có `GET /api/child-daily-usage-logs/child-profiles/{id}/today`, `/by-date/{logDate}` và summary theo `fromDate/toDate`; `GET /api/child-vocabulary-progresses/child-profiles/{id}` cùng detail theo từ/truyện/trang. DTO có phút dùng app, lượt tạo nhân vật/đọc truyện, remaining limits, từ đã học/mastered và accuracy. **FE Parent đã thêm caller trong lượt 01/12 ở trên**, nhưng PAR-04 chưa nghiệm thu runtime và thiếu nguồn cho phút đọc/truyện hoàn thành/từ trong kỳ. API ghi usage nhận delta do client gửi; tạo nhân vật còn tự cộng count ở BE. Vocab quiz nhận `isCorrect` từ client. Các service owner-check chưa fail closed khi JWT/profile không nhận diện được; cần BE xử lý và kiểm tra Parent A/B, Child A/B trước khi dùng dữ liệu thật. Reset daily limits không xóa log nên lần ghi kế tiếp có thể trừ lại. Xem [contract](../api/CONTRACTS.md) và [backlog](../BACKLOG.md).
+Ở commit lịch sử `587eba1`, BE có `GET /api/child-daily-usage-logs/child-profiles/{id}/today`, `/by-date/{logDate}` và summary theo `fromDate/toDate`; `GET /api/child-vocabulary-progresses/child-profiles/{id}` cùng detail theo từ/truyện/trang. DTO khi đó có mastered/accuracy và POST quiz nhận `isCorrect`; **commit hiện tại `84df1d6` đã bỏ các field và route quiz-attempt này**. FE Parent đã đổi theo contract hiện tại ở mục 03/12. API ghi usage nhận delta do client gửi; tạo nhân vật còn tự cộng count ở BE. Các service owner-check cần kiểm tra Parent A/B, Child A/B trước khi dùng dữ liệu thật. Reset daily limits không xóa log nên lần ghi kế tiếp có thể trừ lại. Xem [contract](../api/CONTRACTS.md) và [backlog](../BACKLOG.md).
 
 ## Ảnh hưởng pull Backend 27/11/2026 (`f0e1ffb`)
 

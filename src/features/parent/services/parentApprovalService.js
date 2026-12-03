@@ -16,6 +16,7 @@ function mapCharacter(value) {
     childProfileId: childId,
     childNickName: read(value, "childNickName") ?? "",
     characterName: read(value, "characterName") ?? "",
+    characterTypeName: read(value, "characterTypeName") ?? "",
     defaultPronoun: read(value, "defaultPronoun") ?? "",
     characterImageUrl: read(value, "finalImageUrl") ?? "",
     originalDrawingImageUrl: read(value, "originalDrawingUrl") ?? "",

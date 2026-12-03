@@ -38,7 +38,7 @@ async function mapWithConcurrency(items, limit, mapper) {
   return results;
 }
 
-async function listBackendAssets(signal) {
+async function listBackendAssets(signal, { includeStoryDetails = true } = {}) {
   const stories = responseRows(await contentRequest({ path: "/story-template/all-stories", signal }));
   const assets = [];
 
@@ -56,6 +56,8 @@ async function listBackendAssets(signal) {
       });
     }
   }
+
+  if (!includeStoryDetails) return { items: assets, total: assets.length, page: 1, pageSize: assets.length || 1, totalPages: 1 };
 
   const pageGroups = await mapWithConcurrency(stories, 4, async (story) => {
     const pages = responseRows(await contentRequest({ path: `/storypage-template/all-pages/${story.id}`, signal }));
@@ -234,10 +236,10 @@ export function uploadContentAudio({ file, signal }) {
   });
 }
 
-export async function listAssets({ signal } = {}) {
+export async function listAssets({ signal, lightweight = false } = {}) {
   if (featureApiModes.content === "real") {
     const [backendResult, galleryResult, localRecords] = await Promise.all([
-      listBackendAssets(signal).then((value) => ({ value, error: null }), (error) => {
+      listBackendAssets(signal, { includeStoryDetails: !lightweight }).then((value) => ({ value, error: null }), (error) => {
         if (signal?.aborted) throw error;
         return { value: { items: [] }, error };
       }),

@@ -92,7 +92,7 @@ function ApprovalInbox({ child, userId }) {
               return (
                 <button className={"approval-list-item " + (selected?.id === item.id ? "active" : "")} type="button" key={item.id} onClick={() => selectApproval(item.id)}>
                   {thumbnail ? <img src={thumbnail} alt="" width="52" height="52" /> : <span className="approval-list-placeholder" aria-hidden="true">{item.characterName?.slice(0, 1) || "?"}</span>}
-                  <span><strong>{item.characterName || "Nhân vật chưa đặt tên"}</strong><small>{item.childNickName || childName} · {item.defaultPronoun || "Nhân vật"}</small></span>
+                  <span><strong>{item.characterName || "Nhân vật chưa đặt tên"}</strong><small>{item.childNickName || childName} · Loại: {item.characterTypeName || "Chưa phân loại"}</small></span>
                   <StatusBadge value={statusLabels[itemStatus] || "Chưa rõ"} tone={itemStatus === "approved" ? "success" : itemStatus === "rejected" ? "danger" : "gold"} />
                 </button>
               );
@@ -131,7 +131,7 @@ function ApprovalDetail({ item, busy, mutationError, onDecision }) {
   return (
     <article className="approval-detail-card">
       <div className="approval-detail-heading">
-        <div><span className="workspace-eyebrow">NHÂN VẬT CỦA BÉ</span><h3>{item.characterName || "Nhân vật chưa đặt tên"}</h3><p>{item.childNickName} · Gửi {date}</p></div>
+        <div><span className="workspace-eyebrow">NHÂN VẬT CỦA BÉ</span><h3>{item.characterName || "Nhân vật chưa đặt tên"}</h3><p>{item.childNickName} · Loại nhân vật: {item.characterTypeName || "Chưa phân loại"} · Gửi {date}</p></div>
         <StatusBadge value={statusLabels[itemStatus] || "Chưa rõ"} tone={itemStatus === "approved" ? "success" : itemStatus === "rejected" ? "danger" : "gold"} />
       </div>
       <div className="approval-image-compare" style={{ gridTemplateColumns: item.originalDrawingImageUrl ? undefined : "1fr" }}>

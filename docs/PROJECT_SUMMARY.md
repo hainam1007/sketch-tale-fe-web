@@ -1,10 +1,16 @@
 # SketchTale — ngữ cảnh cho chat mới
 
+## Source hiện tại — 03/12/2026
+
+Backend `main` `84df1d6` đã được pull chỉ để đọc. `POST /child-vocabulary-progresses/quiz-attempt` đã bị thay bằng `POST /mark-learned`; DTO tiến độ nay dùng `isLearned`, `totalVocabulariesTracked`, `totalUnlearnedVocabularies`, `totalListenCount`, không còn mastered/accuracy. Web Parent đã đổi màn tiến độ và allowlist theo DTO mới; Mobile gửi `mark-learned` trước khi đánh dấu local. Đây là tích hợp theo source, chưa xác nhận phiên bản Render.
+
+`parentProfileService.list` hiện gọi `/parent-profiles/child?parentId=<User.Id>`; Backend vẫn có route này và ParentProfile.Id là User.Id. `GET /child-profiles` hiện lấy tất cả profile trong service, không phải endpoint danh sách theo JWT. Test và ghi chú 02/12 từng nói FE ưu tiên route đó là sai với source hiện tại. Với hồ sơ thật, `ChildWorkspaceLayout` chuyển các tab bé sang `ParentChildExperience → LiveChildSection`; trang export mock của nhánh demo không phải luồng production này. Payment return nay chỉ báo đang chờ xác nhận và cho tải lại quyền lợi, không coi redirect PayOS là thanh toán thành công.
+
 ## Tiếp tục 02/12/2026
 
 Story Editor đã giảm GET lặp sau lưu composition và tải slots/vocabulary đồng thời (4 request mỗi nhóm), giữ preflight và read-back. Hai ca intercept mới qua; chưa đo độ trễ Render. Chi tiết [Content Manager](roles/CONTENT_MANAGER.md).
 
-FE danh sách hồ sơ Parent nay ưu tiên `GET /child-profiles`; chỉ fallback route cũ khi API trả 404/501. Subscription ưu tiên `parentProfile.id` trong DTO mới. Build và 10/10 ca intercept Parent/CM liên quan qua. Swagger Render timeout sau 25 giây, chưa xác nhận deploy hoặc gọi mutation thật. Xem [kế hoạch hoàn thiện Web](plans/PRODUCT_COMPLETION.md).
+Ghi chú ngày 02/12 từng mô tả danh sách hồ sơ ưu tiên `GET /child-profiles`, nhưng source FE hiện không có lựa chọn này; trạng thái đúng đã ghi ở mục 03/12 phía trên. Subscription ưu tiên `parentProfile.id` trong DTO mới. Các kết quả intercept 02/12 là snapshot lịch sử, không chứng minh runtime hiện tại. Xem [kế hoạch hoàn thiện Web](plans/PRODUCT_COMPLETION.md).
 
 ## Hướng hoàn thiện sản phẩm — 01/12/2026
 
@@ -14,7 +20,7 @@ FE danh sách hồ sơ Parent nay ưu tiên `GET /child-profiles`; chỉ fallbac
 
 - Overview hồ sơ bé thật trước đây vẫn hiện bốn dấu `—` vì `ParentChildExperience` đi qua `LiveChildSection` thay vì route dashboard/progress con. Nay overview đọc usage 7/30 ngày và vocabulary lũy kế từ BE, hiện nhật ký theo ngày; tab Tiến độ render màn `LiveChildProgressPage`. Các nhãn không suy phút dùng app thành phút đọc hoặc lượt đọc thành truyện hoàn thành. Chưa nghiệm thu runtime.
 - `AdminOverviewPage` nay gọi 8 GET `/api/admin/dashboard/*` qua `adminDashboardService`, cùng GET report để giữ link hàng chờ. Doanh thu/toàn thời gian, doanh thu 30 ngày, credit đã dùng, active paid subscriptions và các chỉ số nội dung/đọc/AI lấy từ BE; lỗi từng endpoint hiện riêng, không fallback mock. Recent subscriptions không có trong aggregate mới nên chưa hiện.
-- Route `/parent/children/:childId/progress` nay dùng `LiveChildProgressPage`: GET usage hôm nay, theo khoảng 7/30 ngày, theo ngày; GET vocab tổng quan và chi tiết theo từ/truyện/trang. Màn dùng nhãn **thời gian dùng ứng dụng**, **lượt đọc**, **từ vựng toàn thời gian** đúng contract, giữ quiz history riêng. PUT reset daily limits và reset một từ có nút xác nhận rồi refetch. `childLearningService` có adapter POST usage/listen/quiz-attempt nhưng web Parent không tự ghi event Child khi chỉ xem trang.
+- Route `/parent/children/:childId/progress` nay dùng `LiveChildProgressPage`: GET usage hôm nay, theo khoảng 7/30 ngày, theo ngày; GET vocab tổng quan và chi tiết theo từ/truyện/trang. Màn dùng nhãn **thời gian dùng ứng dụng**, **lượt đọc**, **từ vựng toàn thời gian** đúng contract, giữ quiz history riêng. PUT reset daily limits và reset một từ có nút xác nhận rồi refetch. `childLearningService` có adapter POST usage/listen/mark-learned nhưng web Parent không tự ghi event Child khi chỉ xem trang.
 - Đã thêm route allowlist, build/targeted lint qua. Chưa gọi API runtime hoặc mutation; Render/Swagger chưa xác nhận commit `587eba1`. BE vẫn chỉ đọc. Reset daily limits và event counting có giới hạn source đã ghi trong [backlog](BACKLOG.md).
 
 ## Backend 01/12/2026 — `main`/`origin/main` `587eba1`

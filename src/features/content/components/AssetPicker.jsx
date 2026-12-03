@@ -9,14 +9,14 @@ import { assetCategory, ASSET_CATEGORIES, validateAssetFile } from "../services/
 import { useContentAssets } from "../hooks/useStoryEditor";
 
 /** Shared asset picker with dialog and inline gallery presentations. */
-export default function AssetPicker({ assets: providedAssets, value = "", onChange, label = "Tư liệu", id = "asset-picker", kind = "image", allowEmpty = true, disabled = false, showUploadHint = true, allowUpload = true, allowLocalAssets = true, emptyLabel = "Chưa chọn tư liệu.", presentation = "dialog", category = "background", uploadFile }) {
+export default function AssetPicker({ assets: providedAssets, value = "", onChange, label = "Tư liệu", id = "asset-picker", kind = "image", allowEmpty = true, disabled = false, showUploadHint = true, allowUpload = true, allowLocalAssets = true, emptyLabel = "Chưa chọn tư liệu.", presentation = "dialog", category = "background", uploadFile, loadAssetsOnOpen = false }) {
   const { user } = useAuth();
   const { storyId } = useParams();
   const queryClient = useQueryClient();
   const fileInputRef = useRef(null);
-  const assetsQuery = useContentAssets();
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const assetsQuery = useContentAssets({ enabled: !loadAssetsOnOpen || dialogOpen });
   const [draftValue, setDraftValue] = useState(value);
   const [uploadError, setUploadError] = useState("");
   const [uploadedAssets, setUploadedAssets] = useState([]);
@@ -122,7 +122,7 @@ export default function AssetPicker({ assets: providedAssets, value = "", onChan
         {visibleAssets.length ? <div className="asset-picker-dialog-grid">{visibleAssets.map((asset) => <button className={`asset-picker-dialog-option${asset.id === draftValue ? " selected" : ""}`} type="button" key={asset.id} onClick={() => setDraftValue(asset.id)} disabled={!canSelect(asset)}>
           <span className="asset-picker-dialog-thumb">{asset.kind === "audio" ? <SpeakerHigh size={24} aria-hidden="true" /> : asset.url ? <img src={asset.url} alt="" /> : <span aria-hidden="true">!</span>}</span>
           <span><strong>{asset.name}</strong><small>{asset.mimeType || asset.kind}{!canSelect(asset) ? asset.source === "mock" && !allowLocalAssets ? " · chỉ lưu trên thiết bị" : " · chưa sẵn sàng" : ""}</small></span>{asset.id === draftValue && <Check size={17} aria-label="Đang chọn" />}
-        </button>)}</div> : <p className="asset-picker-dialog-empty">Không tìm thấy tư liệu phù hợp.</p>}
+        </button>)}</div> : <p className="asset-picker-dialog-empty">{assetsQuery.isLoading ? "Đang tải kho tư liệu…" : assetsQuery.isError ? `Không thể tải kho tư liệu: ${assetsQuery.error.message}` : "Không tìm thấy tư liệu phù hợp."}</p>}
         <div className="asset-picker-dialog-actions"><button className="workspace-button workspace-button-quiet" type="button" onClick={closeDialog}>Hủy</button><button className="workspace-button" type="button" onClick={confirmSelection} disabled={!draftValue && !allowEmpty}>Chọn tư liệu</button></div>
       </section>
     </div>}

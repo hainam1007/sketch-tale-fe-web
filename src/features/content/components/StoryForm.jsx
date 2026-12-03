@@ -128,7 +128,7 @@ export default function StoryForm({ assets, assetsLoading, assetsError, categori
     </div><aside className="content-cover-picker">
       <div className="content-form-section"><span className="content-form-icon"><ImageSquare size={20} aria-hidden="true" /></span><div><h2>Ảnh bìa <span className="editor-required-mark" aria-hidden="true">*</span></h2></div></div>
       <div className="parent-field">
-        <AssetPicker assets={coverAssets} id="story-cover-library" label="Ảnh có sẵn trong kho tư liệu" value={coverPreviewFile || showCurrentCover ? "" : values.coverAssetId} allowUpload={false} showUploadHint={false} disabled={isSaving || isUploadingCover || isPreparingCover || assetsLoading || Boolean(assetsError)} emptyLabel={coverPreviewFile ? "Ảnh đã chọn từ máy tính được xem trước bên dưới." : showCurrentCover ? "" : undefined} onChange={async (value, asset) => {
+        <AssetPicker assets={coverAssets} loadAssetsOnOpen id="story-cover-library" label="Ảnh có sẵn trong kho tư liệu" value={coverPreviewFile || showCurrentCover ? "" : values.coverAssetId} allowUpload={false} showUploadHint={false} disabled={isSaving || isUploadingCover || isPreparingCover || assetsLoading || Boolean(assetsError)} emptyLabel={coverPreviewFile ? "Ảnh đã chọn từ máy tính được xem trước bên dưới." : showCurrentCover ? "" : undefined} onChange={async (value, asset) => {
           update("coverAssetId", value);
           setCoverFile(null);
           setCoverPreviewFile(null);

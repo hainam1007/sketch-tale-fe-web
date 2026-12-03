@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
-import { CheckCircle, XCircle } from "@phosphor-icons/react";
+import { Clock, XCircle } from "@phosphor-icons/react";
 import { useAuth } from "../../auth/useAuth";
 import "../parent-plan.css";
 
@@ -25,10 +25,26 @@ export default function ParentPaymentReturnPage() {
         <span className={`payment-return-icon ${wasCancelled ? "is-cancelled" : ""}`} aria-hidden="true">
           {wasCancelled
             ? <XCircle size={34} weight="duotone" />
-            : <CheckCircle size={34} weight="duotone" />}
+            : <Clock size={34} weight="duotone" />}
         </span>
         <p className="workspace-eyebrow">SKETCHTALE · PAYOS</p>
-        <h1>{wasCancelled ? "Bạn đã quay lại từ PayOS" : "Thanh toán thành công"}</h1>
+        <h1>{wasCancelled ? "Bạn đã quay lại từ PayOS" : "Đang chờ xác nhận giao dịch"}</h1>
+        {!wasCancelled && (
+          <>
+            <p>PayOS đã chuyển bạn về SketchTale. Trang quay về chưa xác nhận giao dịch hoặc quyền lợi mới.</p>
+            <p className="payment-return-note">
+              {profileRefresh.isPending
+                ? "Đang tải lại hồ sơ để kiểm tra gói hiện tại…"
+                : profileRefresh.isError
+                  ? "Chưa tải được trạng thái gói. Hãy thử lại hoặc mở trang Gói sử dụng."
+                  : "Mở trang Gói sử dụng để xem trạng thái mới nhất trước khi thanh toán lại."}
+            </p>
+            {profileRefresh.isSuccess && <p role="status">Hồ sơ đã được tải lại từ Backend. Vui lòng kiểm tra trạng thái gói hiện tại.</p>}
+            {isParent && (
+              <button className="workspace-button workspace-button-quiet" type="button" onClick={() => refreshProfile()} disabled={profileRefresh.isPending}>Kiểm tra lại quyền lợi</button>
+            )}
+          </>
+        )}
         {wasCancelled && (
           <>
             <p>Trang quay về chưa thể xác nhận đơn đã được hủy trong hệ thống. Hãy kiểm tra trạng thái gói trước khi thử thanh toán lại.</p>

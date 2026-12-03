@@ -29,13 +29,14 @@ export function useStoryEditorMutation(mutationFn) {
   });
 }
 
-export function useContentAssets() {
+export function useContentAssets({ enabled = true } = {}) {
   const { story } = useStoryEditorData();
   const { user } = useAuth();
   const assetsQuery = useQuery({
-    queryKey: queryKeys.assets(user.id),
-    queryFn: ({ signal }) => contentService.listAssets({ signal }),
+    queryKey: [...queryKeys.assets(user.id), "picker"],
+    queryFn: ({ signal }) => contentService.listAssets({ signal, lightweight: true }),
     staleTime: 60_000,
+    enabled,
   });
   const realAssets = useMemo(() => {
     const items = [];

@@ -1,5 +1,9 @@
 # Public và Child/Mobile
 
+## Source Mobile 03/12/2026
+
+Khi bé chọn “Đánh dấu đã hiểu”, Mobile gửi `POST /api/child-vocabulary-progresses/mark-learned` với child profile và vocabulary ID, kiểm tra response `isLearned` rồi mới cập nhật bản sao trên thiết bị. Lỗi lưu giữ sheet mở để thử lại. Lượt đánh dấu từ không còn gửi thêm `PUT /reading-logs/{id}/progress`; đọc truyện có luồng reading log riêng. Trạng thái học cũ trong SharedPreferences và việc khôi phục dữ liệu từ server sau đổi thiết bị chưa được nghiệm thu. Mobile có parser CompositionJson; cần kiểm thử renderer/playback trên thiết bị thực.
+
 ## Delta Backend 24/11/2026
 
 Source mới có GET/PUT `child-profiles/{id}/allowed-themes` và `/story-recommends`, cùng hai mảng trong ChildProfileDto. Chúng chưa được ràng buộc owner theo `{id}`; Mobile không nên coi danh sách này là enforcement an toàn cho đến khi BE sửa và kiểm tra Child/Parent khác tài khoản. PUT chỉ cho Parent/Admin theo role. Job reset daily limits là endpoint nội bộ dùng `X-Cron-Secret`, Mobile chỉ đọc `remainingTimeLimit`/`remainingCharacterLimit` mới từ profile sau reset, không gọi job. Xem [contract](../api/CONTRACTS.md).

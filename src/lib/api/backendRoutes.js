@@ -18,7 +18,7 @@ const documentedRoutes = [
   "GET /child-daily-usage-logs/child-profiles/:childProfileId",
   "PUT /child-daily-usage-logs/child-profiles/:childProfileId/reset-daily-limits",
   "POST /child-vocabulary-progresses/listen",
-  "POST /child-vocabulary-progresses/quiz-attempt",
+  "POST /child-vocabulary-progresses/mark-learned",
   "GET /child-vocabulary-progresses/child-profiles/:childProfileId",
   "GET /child-vocabulary-progresses/child-profiles/:childProfileId/vocabularies/:vocabularyTemplateId",
   "GET /child-vocabulary-progresses/child-profiles/:childProfileId/stories/:storyTemplateId",
