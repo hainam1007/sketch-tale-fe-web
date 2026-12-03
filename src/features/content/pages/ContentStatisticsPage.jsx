@@ -5,7 +5,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { contentService } from "../services/contentService";
 import { queryKeys } from "../../../lib/api/queryKeys";
-import { MissingAnalytics } from "../components/ContentPerformance";
 import { metric, performanceMetrics } from "../utils/performanceMetrics";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import "../content-statistics.css";
@@ -40,7 +39,6 @@ export default function ContentStatisticsPage() {
       <div><strong>{dateRange(range)}</strong><span>Giờ Việt Nam · Khoảng dự kiến, chưa có API để áp dụng</span></div>
       <p>Khoảng tùy chỉnh chưa được hỗ trợ.</p>
     </section>
-    <MissingAnalytics />
     <dl className="cm-statistics-kpis">{performanceMetrics.map(([label, key, unit]) => <div key={key}><dt>{label}</dt><dd>{key === "publishedStories" && !query.isError ? query.isLoading ? "…" : metric(data?.summary?.[key]) : "—"}</dd><small>{unit}</small></div>)}</dl>
     <div className="cm-statistics-panels">
       <section className="cm-statistics-panel"><header><h2>Xu hướng theo ngày</h2><span>Lượt đọc & hoàn thành · đơn vị: phiên</span></header><div className="cm-statistics-placeholder"><ChartLineUp size={36} aria-hidden="true" /><h3>Chưa có chuỗi số liệu theo ngày</h3><p>Biểu đồ sẽ hiển thị khi có dữ liệu đọc và hoàn thành trong khoảng đã chọn.</p></div></section>

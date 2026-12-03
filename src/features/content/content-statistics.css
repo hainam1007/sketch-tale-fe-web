@@ -6,10 +6,6 @@
 .cm-statistics-period > div { display: grid; gap: 8px; }
 .cm-statistics-period span, .cm-statistics-period p, .cm-statistics-panel header > span, .cm-statistics-panel header > p, .cm-statistics-footnote { font-size: .85rem; color: #62687a; }
 .cm-statistics select, .cm-statistics input { min-height: 42px; padding: 8px 12px; color: inherit; border: 1px solid #d9dce5; background: white; border-radius: 8px; font: inherit; }
-.cm-performance-notice { display: flex; align-items: flex-start; gap: 14px; padding: 20px; background: #eef2fa; border-radius: 12px; color: #35446b; }
-.cm-performance-notice svg { flex-shrink: 0; }
-.cm-performance-notice p { margin: 5px 0 0; font-size: .88rem; line-height: 1.6; }
-.cm-home-performance .cm-performance-notice { padding: 12px; margin: 16px 0; }
 .cm-statistics-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 24px 0; padding: 24px 0; border-block: 1px solid #e2e5ee; font-variant-numeric: tabular-nums; }
 .cm-statistics-kpis > div { padding: 0 20px; border-right: 1px solid #e2e5ee; }
 .cm-statistics-kpis > div:first-child { padding-left: 0; }
@@ -54,5 +50,4 @@
   .cm-statistics-panel header { padding: 20px 16px 0; }
   .cm-statistics-tools, .cm-statistics-pagination { padding-inline: 16px; }
   .cm-statistics-period { gap: 16px; }
-  .cm-performance-notice { padding: 16px; }
 }
