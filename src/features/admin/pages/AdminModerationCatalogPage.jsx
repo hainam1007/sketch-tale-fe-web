@@ -16,6 +16,7 @@ import {
 } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { adminModerationCatalogService } from "../services/adminModerationCatalogService";
+import AdminRefreshButton from "../components/AdminRefreshButton";
 import "../admin.css";
 
 const enumFields = ["category", "status", "matchType", "severityLevel", "action"];
@@ -237,6 +238,9 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
         <div>
           <p className="workspace-eyebrow">ADMIN / DANH MỤC KIỂM DUYỆT</p>
           <h1>{titles[kind]}</h1>
+        </div>
+        <div className="admin-page-heading-actions">
+          <AdminRefreshButton onClick={() => query.refetch()} isRefreshing={query.isFetching} />
         </div>
       </div>
       )}

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { adminService } from "../services/adminService";
 import { adminCatalogService } from "../services/adminCatalogService";
+import AdminRefreshButton from "../components/AdminRefreshButton";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { ErrorState, LoadingState, SuccessState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
@@ -164,9 +165,16 @@ function AdminUserDetail() {
           <p className="workspace-eyebrow">ADMIN / QUẢN LÝ TÀI KHOẢN</p>
           <h1>Chi tiết tài khoản</h1>
         </div>
-        {target.profileId
-          ? <StatusBadge value={target.plan || "Free"} label={"Plan: " + (target.plan || "Free")} tone={target.plan?.toLowerCase().includes("pro") ? "success" : target.plan?.toLowerCase().includes("plus") ? "accent" : "neutral"} />
-          : <StatusBadge value="unavailable" label={target.profileLookupError ? "Parent profile chưa tải được" : "Kh\u00f4ng c\u00f3 Parent profile"} />}
+        <div className="admin-page-heading-actions">
+          <AdminRefreshButton
+            onClick={() => Promise.all([userQuery.refetch(), plansQuery.refetch()])}
+            isRefreshing={userQuery.isFetching || plansQuery.isFetching}
+            disabled={Boolean(editDraft) || updateUserMutation.isPending || updatePlanMutation.isPending}
+          />
+          {target.profileId
+            ? <StatusBadge value={target.plan || "Free"} label={"Plan: " + (target.plan || "Free")} tone={target.plan?.toLowerCase().includes("pro") ? "success" : target.plan?.toLowerCase().includes("plus") ? "accent" : "neutral"} />
+            : <StatusBadge value="unavailable" label={target.profileLookupError ? "Parent profile chưa tải được" : "Kh\u00f4ng c\u00f3 Parent profile"} />}
+        </div>
       </div>
 
       <section className="admin-user-detail-card">
@@ -242,7 +250,6 @@ function AdminUserDetail() {
         </form>}
 
         {target.profileId && <div className="admin-plan-assignment-box">
-          <p className="admin-field-note">Tính năng đổi gói hiện chưa khả dụng.</p>
           <h3>
             <Package size={20} aria-hidden="true" /> Gán gói dịch vụ mới
           </h3>

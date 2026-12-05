@@ -1,10 +1,11 @@
 import AdminStatusButton from "../components/AdminStatusButton";
-import { Funnel, Trash, MagnifyingGlass, PencilSimple, Plus, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
+import { Trash, PencilSimple, Plus, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { adminService } from "../services/adminService";
+import AdminRefreshButton from "../components/AdminRefreshButton";
 import { ErrorState, LoadingState, EmptyState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import "../admin.css";
@@ -153,30 +154,23 @@ export default function AdminRestrictionsPage({ embedded = false }) {
           <p className="workspace-eyebrow">ADMIN / TỪ KHÓA HẠN CHẾ</p>
           <h1>Từ khóa hạn chế</h1>
         </div>
-        <Prohibit size={43} className="admin-heading-icon" aria-hidden="true" />
+        <div className="admin-page-heading-actions">
+          <AdminRefreshButton onClick={() => keywordQuery.refetch()} isRefreshing={keywordQuery.isFetching} />
+          <Prohibit size={43} className="admin-heading-icon" aria-hidden="true" />
+        </div>
       </div>
       )}
 
       <section className="admin-filter-panel">
         <div className="admin-filter-title">
-          <Funnel size={17} aria-hidden="true" />
-          <strong>Bộ lọc từ khóa</strong>
-          <span className="admin-filter-result-count">{filtered.length} kết quả</span>
+          <label className="admin-search">
+            <span className="sr-only">Tìm từ khóa hoặc lý do</span>
+            <input type="search" aria-label="Tìm từ khóa hoặc lý do" value={search} onChange={(event) => updateFilter("search", event.target.value)} placeholder="Tìm từ khóa hoặc lý do" />
+          </label>
+          <strong>{filtered.length} mục</strong>
           <button className="workspace-button" type="button" onClick={() => openEditor(null)}>
             <Plus size={16} aria-hidden="true" /> Thêm từ khóa
           </button>
-        </div>
-        <div className="admin-filter-fields">
-          <label className="admin-search">
-            <span className="sr-only">Tìm từ khóa hoặc lý do</span>
-            <MagnifyingGlass size={18} aria-hidden="true" />
-            <input aria-label="Tìm rule" value={search} onChange={(event) => updateFilter("search", event.target.value)} placeholder="Tìm từ khóa hoặc lý do" />
-          </label>
-          {search && (
-            <button className="workspace-button workspace-button-quiet admin-clear-filter" type="button" onClick={() => { const next = new URLSearchParams(searchParams); next.delete("search"); setSearchParams(next); }}>
-              <X size={16} aria-hidden="true" /> Xóa lọc
-            </button>
-          )}
         </div>
       </section>
 

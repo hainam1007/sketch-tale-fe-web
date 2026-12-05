@@ -226,6 +226,23 @@ function Chart({
   const step = plotWidth / Math.max(data?.length ?? 0, 1);
   const tooltip =
     active && `${active.name} · ${active.label}: ${fmt(active.value, unit)}`;
+  const showTooltip = (event, row, line) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const pointerX = event.clientX || bounds.left + bounds.width / 2;
+    const pointerY = event.clientY || bounds.top + bounds.height / 2;
+    const left = Math.max(8, Math.min(pointerX + 14, window.innerWidth - 288));
+    const top =
+      pointerY + 64 < window.innerHeight
+        ? pointerY + 14
+        : Math.max(8, pointerY - 56);
+    setActive({
+      name: row[category],
+      label: line.label,
+      value: row[line.key],
+      left,
+      top,
+    });
+  };
   return (
     <article className="ao-chart" aria-label={title}>
       <h3>{title}</h3>
@@ -301,9 +318,13 @@ function Chart({
       ) : temporal ? (
         <>
           {tooltip && (
-            <p className="ao-tooltip" aria-live="polite">
+            <div
+              className="ao-tooltip"
+              role="tooltip"
+              style={{ left: active.left, top: active.top }}
+            >
               {tooltip}
-            </p>
+            </div>
           )}
           <div
             className={`ao-chart-scroll ao-temporal-plot${compactTemporal ? " ao-chart-scroll-fit" : ""}`}
@@ -364,24 +385,12 @@ function Chart({
                         key={line.key}
                         tabIndex={0}
                         aria-label={description}
-                        onFocus={() =>
-                          setActive({
-                            name: row[category],
-                            label: line.label,
-                            value,
-                          })
-                        }
+                        onFocus={(event) => showTooltip(event, row, line)}
                         onBlur={() => setActive(null)}
-                        onMouseEnter={() =>
-                          setActive({
-                            name: row[category],
-                            label: line.label,
-                            value,
-                          })
-                        }
+                        onMouseEnter={(event) => showTooltip(event, row, line)}
+                        onMouseMove={(event) => showTooltip(event, row, line)}
                         onMouseLeave={() => setActive(null)}
                       >
-                        <title>{description}</title>
                         <rect
                           x={x}
                           y={212 - height}
@@ -458,38 +467,6 @@ function Chart({
             </div>
           ))}
         </div>
-      )}
-      {!!data?.length && (
-        <details className="ao-data">
-          <summary>Xem bảng dữ liệu</summary>
-          <div className="ao-chart-scroll">
-            <table>
-              <caption>
-                {title}
-              </caption>
-              <thead>
-                <tr>
-                  <th>{temporal ? "Kỳ" : "Danh mục"}</th>
-                  {lines.map((line) => (
-                    <th key={line.key}>
-                      {line.label} ({unit})
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((row, index) => (
-                  <tr key={index}>
-                    <th>{row[category] ?? "—"}</th>
-                    {lines.map((line) => (
-                      <td key={line.key}>{fmt(row[line.key])}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
       )}
     </article>
   );

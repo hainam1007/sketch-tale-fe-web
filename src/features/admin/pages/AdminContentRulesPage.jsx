@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { Prohibit, TextT, ClockCounterClockwise } from "@phosphor-icons/react";
+import { useAuth } from "../../auth/useAuth";
+import AdminRefreshButton from "../components/AdminRefreshButton";
 import AdminModerationCatalogPage from "./AdminModerationCatalogPage";
 import AdminRestrictionsPage from "./AdminRestrictionsPage";
 import AdminModerationQueuePage from "./AdminModerationQueuePage";
@@ -21,10 +24,25 @@ export function LegacyContentRulesRedirect({ section }) {
 
 export default function AdminContentRulesPage() {
   const [params] = useSearchParams();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const isRefreshing = useIsFetching({
+    predicate: ({ queryKey }) =>
+      queryKey[1] === user.id &&
+      ["admin-moderation-catalog", "admin-restricted-keywords", "wf05-moderation-rules"].includes(queryKey[0]),
+  }) > 0;
   // Preserve the original moderation deep link as the proposal queue.
   const active = sections.find((item) => item.id === params.get("section")) || sections[2];
   const [visited, setVisited] = useState(() => [active.id]);
   if (!visited.includes(active.id)) setVisited([...visited, active.id]);
+
+  function refreshModerationData() {
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin-moderation-catalog", user.id] }),
+      queryClient.invalidateQueries({ queryKey: ["admin-restricted-keywords", user.id] }),
+      queryClient.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] }),
+    ]);
+  }
 
   return (
     <div className="workspace-dashboard admin-content-rules">
@@ -33,7 +51,10 @@ export default function AdminContentRulesPage() {
           <p className="workspace-eyebrow">ADMIN / KIỂM DUYỆT</p>
           <h1>Nội dung cấm</h1>
         </div>
-        <Prohibit size={42} className="admin-heading-icon" aria-hidden="true" />
+        <div className="admin-page-heading-actions">
+          <AdminRefreshButton onClick={refreshModerationData} isRefreshing={isRefreshing} />
+          <Prohibit size={42} className="admin-heading-icon" aria-hidden="true" />
+        </div>
       </header>
       <nav className="admin-rules-navigation" aria-label="Quản lý nội dung cấm">
         <div className="admin-rules-navigation-track" data-active={active.id}>

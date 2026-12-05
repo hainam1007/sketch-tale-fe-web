@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { adminService } from "../services/adminService";
+import AdminRefreshButton from "../components/AdminRefreshButton";
 import {
   LoadingState,
   ErrorState,
@@ -137,11 +138,10 @@ export default function AdminContentReportsPage() {
           <p className="workspace-eyebrow">ADMIN / KIỂM DUYỆT</p>
           <h1>Báo cáo vi phạm nội dung</h1>
         </div>
-        <WarningCircle
-          size={42}
-          className="admin-heading-icon"
-          aria-hidden="true"
-        />
+        <div className="admin-page-heading-actions">
+          <AdminRefreshButton onClick={() => query.refetch()} isRefreshing={query.isFetching} />
+          <WarningCircle size={42} className="admin-heading-icon" aria-hidden="true" />
+        </div>
       </div>
 
       <section className="admin-filter-panel admin-content-reports-filter" aria-label="Lọc báo cáo vi phạm">
@@ -465,13 +465,19 @@ export function AdminContentReportDetailPage() {
           <h1>Báo cáo vi phạm: {item.reason || formatTargetType(item.targetType)}</h1>
           <p className="admin-report-heading-meta">{formatTargetType(item.targetType)} · Gửi lúc {formatDateTime(item.createdAt)}</p>
         </div>
-        <div className="admin-report-status-block">
-          <span>Trạng thái hiện tại</span>
-          <StatusBadge
-            value={String(item.status ?? "unknown")}
-            label={reportStatusLabels[item.status] || "Chưa xác định"}
-            tone={reportStatusTones[item.status] || "neutral"}
+        <div className="admin-page-heading-actions">
+          <AdminRefreshButton
+            onClick={() => Promise.all([query.refetch(), enrichmentQuery.refetch()])}
+            isRefreshing={query.isFetching || enrichmentQuery.isFetching}
           />
+          <div className="admin-report-status-block">
+            <span>Trạng thái hiện tại</span>
+            <StatusBadge
+              value={String(item.status ?? "unknown")}
+              label={reportStatusLabels[item.status] || "Chưa xác định"}
+              tone={reportStatusTones[item.status] || "neutral"}
+            />
+          </div>
         </div>
       </div>
 
@@ -488,15 +494,6 @@ export function AdminContentReportDetailPage() {
             <dt>Loại nội dung bị báo cáo</dt>
             <dd><strong>{formatTargetType(item.targetType)}</strong>{item.targetTitle && <span> · {item.targetTitle}</span>}</dd>
           </div>
-          {Number(item.targetType) === 1 && (
-            <div>
-              <dt>Story Manager viết truyện</dt>
-              <dd>
-                <strong>{item.targetOwnerName || displayActorId(item.targetOwnerId) || "Chưa xác định"}</strong>
-                {item.targetOwnerEmail && <span> · {item.targetOwnerEmail}</span>}
-              </dd>
-            </div>
-          )}
           <div className="admin-report-reason-field">
             <dt>Lý do khiếu nại</dt>
             <dd>{item.reason || "Chưa có mô tả chi tiết."}</dd>
@@ -559,7 +556,7 @@ export function AdminContentReportDetailPage() {
           <div className="admin-report-actions-info">
             <p className="workspace-eyebrow">QUYẾT ĐỊNH</p>
             <h3>Xử lý khiếu nại nội dung</h3>
-            <p>{Number(item.status) === 0 ? "Nhận xử lý chỉ xác nhận đã nhận báo cáo; nội dung vẫn được giữ nguyên." : "Chọn hành động phù hợp với trạng thái hiện tại."}</p>
+            {Number(item.status) === 0 && <p>Nhận xử lý chỉ xác nhận đã nhận báo cáo; nội dung vẫn được giữ nguyên.</p>}
           </div>
           <div className="admin-report-actions-buttons">
             {item.status === 0 && <button className="workspace-button" type="button" disabled={unknownOutcome || updateMutation.isPending} onClick={() => updateMutation.mutate({ nextStatus: 1 })}><Eye size={16} aria-hidden="true" /> Nhận xử lý</button>}

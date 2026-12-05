@@ -3,13 +3,14 @@ import {
   ShieldCheck,
   X,
 } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { adminService } from "../services/adminService";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import AdminDialog from "../components/AdminDialog";
+import AdminRefreshButton from "../components/AdminRefreshButton";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import "../admin.css";
 
@@ -23,20 +24,6 @@ function parseAuditTime(value) {
   if (!value) return 0;
   const normalized = typeof value === "string" ? value : value;
   return Date.parse(normalized) || 0;
-}
-
-function auditDate(value) {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map(({ type, value: part }) => [type, part]));
-  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function formatDateTime(value) {
@@ -68,35 +55,34 @@ function roleLabel(role) {
   }
 }
 
+function normalizeRoleForFilter(role) {
+  const normalized = String(role || "").toLowerCase().replace(/[\s_-]/g, "");
+  return normalized === "contentmanager" ? "editor" : normalized;
+}
+
 export default function AdminAuditPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState(null);
-  const requestedScope = searchParams.get("scope");
-  const validScopes = ["user", "entity", "target"];
-  const initialScope = validScopes.includes(requestedScope) ? requestedScope : "user";
-  const [scopeDraft, setScopeDraft] = useState(initialScope);
-  const [valueDraft, setValueDraft] = useState(() => searchParams.get("value") || "");
-  const scope = validScopes.includes(requestedScope) ? requestedScope : "";
-  const scopeValue = searchParams.get("value") || "";
+  const activeSearch = searchParams.get("search") || searchParams.get("value") || "";
+  const [searchDraft, setSearchDraft] = useState(activeSearch);
+  useEffect(() => setSearchDraft(activeSearch), [activeSearch]);
   const rawPage = Number(searchParams.get("page"));
   const requestedRange = searchParams.get("range");
   const filters = {
     role: searchParams.get("role") || "all",
-    action: searchParams.get("action") || "all",
-    date: searchParams.get("date") || "",
     range: ranges.some(([value]) => value === requestedRange)
       ? requestedRange
       : "30d",
-    search: searchParams.get("search") || "",
+    search: activeSearch,
     page: Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1,
     pageSize: 10,
   };
 
   const auditQuery = useQuery({
-    queryKey: [...queryKeys.adminAudit(user.id), scope, scopeValue],
-    queryFn: ({ signal }) => adminService.listAudit({ signal, scope, value: scopeValue }),
-    enabled: Boolean(scope && scopeValue.trim()),
+    queryKey: [...queryKeys.adminAudit(user.id), filters.search.trim()],
+    queryFn: ({ signal }) => adminService.searchAudit({ signal, search: filters.search }),
+    enabled: Boolean(filters.search.trim()),
   });
 
   const detailQuery = useQuery({
@@ -111,13 +97,13 @@ export default function AdminAuditPage() {
     const next = new URLSearchParams(searchParams);
     next.delete("pageSize");
     const isDefault =
-      ((key === "role" || key === "action") && value === "all") ||
+      (key === "role" && value === "all") ||
       (key === "range" && value === "30d") ||
       (key === "page" && value === "1");
     if (value && !isDefault) next.set(key, value);
     else next.delete(key);
     if (key !== "page") next.delete("page");
-    setSearchParams(next, { replace: key === "search" });
+    setSearchParams(next, { replace: true });
   }
 
   if (auditQuery.isLoading)
@@ -132,7 +118,6 @@ export default function AdminAuditPage() {
     );
 
   const rows = Array.isArray(auditQuery.data) ? auditQuery.data : [];
-  const actions = [...new Set(rows.map((item) => item.action).filter(Boolean))];
   const cutoff =
     filters.range === "all"
       ? 0
@@ -143,14 +128,13 @@ export default function AdminAuditPage() {
     const searchTarget = `${item.actorName || ""} ${item.actorEmail || ""} ${item.createBy || ""} ${item.action || ""} ${item.entityName || ""} ${item.primaryKey || ""}`.toLowerCase();
     const q = filters.search.trim().toLowerCase();
 
-    const matchesRole = filters.role === "all" || item.actorRole === filters.role;
+    const matchesRole =
+      filters.role === "all" || normalizeRoleForFilter(item.actorRole) === filters.role;
 
-    const matchesAction = filters.action === "all" || item.action === filters.action;
     const matchesRange = filters.range === "all" || (Number.isFinite(createdAt) && createdAt >= cutoff);
-    const matchesDate = !filters.date || auditDate(item.createdAt) === filters.date;
     const matchesSearch = !q || searchTarget.includes(q);
 
-    return matchesRole && matchesAction && matchesRange && matchesDate && matchesSearch;
+    return matchesRole && matchesRange && matchesSearch;
   });
 
   const total = filtered.length;
@@ -176,89 +160,77 @@ export default function AdminAuditPage() {
           <p className="workspace-eyebrow">ADMIN / AUDIT VIEWER</p>
           <h1>Nhật ký thao tác</h1>
         </div>
-        <ShieldCheck
-          size={43}
-          className="admin-heading-icon"
-          aria-hidden="true"
-        />
+        <div className="admin-page-heading-actions">
+          <AdminRefreshButton
+            onClick={() => auditQuery.refetch()}
+            isRefreshing={auditQuery.isFetching}
+            disabled={!filters.search.trim()}
+          />
+          <ShieldCheck size={43} className="admin-heading-icon" aria-hidden="true" />
+        </div>
       </div>
 
-      <form className="audit-filter-panel" onSubmit={(event) => {
-        event.preventDefault();
-        if (!scopeDraft || !valueDraft.trim()) return;
-        const next = new URLSearchParams(searchParams);
-        next.set("scope", scopeDraft); next.set("value", valueDraft.trim()); next.delete("page");
-        setSearchParams(next);
-      }}>
-        <label>Phạm vi tra cứu<select aria-label="Phạm vi tra cứu" value={scopeDraft} onChange={(event) => { setScopeDraft(event.target.value); setValueDraft(""); }}><option value="user">Người dùng (Actor ID)</option><option value="entity">Tên entity</option><option value="target">Target ID</option></select></label>
-        <label>Giá trị tra cứu<input aria-label="Giá trị tra cứu" value={valueDraft} onChange={(event) => setValueDraft(event.target.value)} required placeholder={scopeDraft === "user" ? "Nhập ID người dùng" : scopeDraft === "entity" ? "Nhập tên entity" : "Nhập ID đối tượng"} /></label>
-        <button className="workspace-button" type="submit">Tra cứu</button>
-      </form>
-      <div className="audit-filter-panel">
-        <label>
-          <span>Vai trò người thực hiện</span>
-          <select
-            aria-label="Lọc vai trò"
-            value={filters.role}
-            onChange={(event) => updateFilter("role", event.target.value)}
-          >
-            <option value="all">Tất cả vai trò</option>
-            <option value="admin">Quản trị viên (Admin)</option>
-            <option value="parent">Phụ huynh (Parent)</option>
-            <option value="editor">Biên tập viên (Editor)</option>
-          </select>
-        </label>
-        <label>
-          <span>Hành động</span>
-          <select
-            aria-label="Lọc action"
-            value={filters.action}
-            onChange={(event) => updateFilter("action", event.target.value)}
-          >
-            <option value="all">Tất cả hành động</option>
-            {actions.map((action) => (
-              <option value={action} key={action}>
-                {action}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Khoảng thời gian</span>
-          <select
-            aria-label="Khoảng thời gian audit"
-            value={filters.range}
-            onChange={(event) => updateFilter("range", event.target.value)}
-          >
-            {ranges.map(([value, label]) => (
-              <option value={value} key={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span>Ngày cụ thể</span>
-          <input
-            aria-label="Ngày cụ thể audit"
-            type="date"
-            value={filters.date}
-            onChange={(event) => updateFilter("date", event.target.value)}
-          />
-        </label>
-        <label className="audit-search">
-          <span>Tìm kiếm</span>
+      <form
+        className="audit-filter-panel audit-filter-panel-search"
+        aria-label="Bộ lọc nhật ký thao tác"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const term = searchDraft.trim();
+          const next = new URLSearchParams(searchParams);
+          next.delete("scope");
+          next.delete("value");
+          next.delete("page");
+          if (term) next.set("search", term);
+          else next.delete("search");
+          setSearchParams(next);
+        }}
+      >
+        <label className="audit-search audit-search-main">
+          <span className="sr-only">Tìm theo tên, email hoặc đối tượng</span>
           <div>
-            <MagnifyingGlass size={15} aria-hidden="true" />
+            <MagnifyingGlass size={17} aria-hidden="true" />
             <input
-              aria-label="Tìm audit"
-              value={filters.search}
-              onChange={(event) => updateFilter("search", event.target.value)}
+              aria-label="Tìm theo tên, email hoặc đối tượng"
+              value={searchDraft}
+              onChange={(event) => setSearchDraft(event.target.value)}
               placeholder="Tìm theo tên, email hoặc đối tượng..."
             />
           </div>
         </label>
-      </div>
+        <button className="workspace-button audit-search-submit" type="submit">
+          Tìm kiếm
+        </button>
+        <div className="audit-filter-secondary">
+          <label>
+            <span>Vai trò người thực hiện</span>
+            <select
+              aria-label="Lọc vai trò"
+              value={filters.role}
+              onChange={(event) => updateFilter("role", event.target.value)}
+            >
+              <option value="all">Tất cả vai trò</option>
+              <option value="admin">Quản trị viên (Admin)</option>
+              <option value="parent">Phụ huynh (Parent)</option>
+              <option value="child">Trẻ em (Child)</option>
+              <option value="editor">Biên tập viên (Editor)</option>
+            </select>
+          </label>
+          <label>
+            <span>Khoảng thời gian</span>
+            <select
+              aria-label="Khoảng thời gian audit"
+              value={filters.range}
+              onChange={(event) => updateFilter("range", event.target.value)}
+            >
+              {ranges.map(([value, label]) => (
+                <option value={value} key={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </form>
 
       <section className="analytics-card audit-table-card">
         <div className="analytics-card-heading">
@@ -268,8 +240,7 @@ export default function AdminAuditPage() {
             <button
               className="workspace-button workspace-button-quiet"
               onClick={() => {
-                setScopeDraft("user");
-                setValueDraft("");
+                setSearchDraft("");
                 setSearchParams({});
               }}
             >
@@ -364,8 +335,8 @@ export default function AdminAuditPage() {
         ) : (
           <div className="workspace-state workspace-state-empty">
             <ShieldCheck size={29} aria-hidden="true" />
-            <strong>{scope && scopeValue ? "Không có thao tác phù hợp" : "Tra cứu nhật ký theo phạm vi"}</strong>
-            <p>{scope && scopeValue ? "Thử đổi vai trò, hành động hoặc nội dung tìm kiếm." : "Nhập mã người dùng, tên entity hoặc mã đối tượng rồi chọn Tra cứu. Chưa tải nhật ký nào."}</p>
+            <strong>{filters.search ? "Không có thao tác phù hợp" : "Tra cứu nhật ký thao tác"}</strong>
+            <p>{filters.search ? "Thử đổi vai trò, khoảng thời gian hoặc nội dung tìm kiếm." : "Nhập tên, email hoặc đối tượng để tìm nhật ký. Chưa tải nhật ký nào."}</p>
           </div>
         )}
       </section>
