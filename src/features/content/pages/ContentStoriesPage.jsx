@@ -11,6 +11,7 @@ import StatusBadge from "../../../components/ui/StatusBadge";
 import { storyContinuePath } from "../utils/editorProgress";
 import { featureApiModes } from "../../../lib/api/featureApi";
 import { ROLES } from "../../../lib/permissions/roles";
+import AdminRefreshButton from "../../admin/components/AdminRefreshButton";
 
 const PAGE_SIZE = 10;
 
@@ -60,7 +61,7 @@ export default function ContentStoriesPage() {
   }, [searchDraft, filters.search, updateFilter]);
 
   return <div className="workspace-dashboard content-stories-page">
-    <div className="workspace-page-heading"><div><p className="workspace-eyebrow">{readOnly ? "ADMIN / KHO TRUYỆN" : "NỘI DUNG / KHO TRUYỆN"}</p><h1>Kho truyện</h1></div>{!readOnly && <Link className="workspace-button" to="/content/stories/new"><Plus size={18} aria-hidden="true" /> Tạo truyện</Link>}</div>
+    <div className="workspace-page-heading"><div><p className="workspace-eyebrow">{readOnly ? "ADMIN / KHO TRUYỆN" : "NỘI DUNG / KHO TRUYỆN"}</p><h1>Kho truyện</h1></div>{readOnly ? <AdminRefreshButton onClick={() => Promise.all([storiesQuery.refetch(), categoriesQuery.refetch(), ...(featureApiModes.content !== "real" ? [assetsQuery.refetch()] : [])])} isRefreshing={storiesQuery.isFetching || categoriesQuery.isFetching || (featureApiModes.content !== "real" && assetsQuery.isFetching)} /> : <Link className="workspace-button" to="/content/stories/new"><Plus size={18} aria-hidden="true" /> Tạo truyện</Link>}</div>
     <section className={`admin-filter-panel content-filter-panel${readOnly ? " content-filter-panel-readonly" : ""}`} aria-label="Lọc truyện">
       {readOnly ? <div className="content-filter-heading content-filter-heading-readonly"><div className="content-filter-actions">{hasActiveFilters && <Link className="content-filter-clear" to="/content/stories" replace><X size={15} aria-hidden="true" /> Xóa bộ lọc</Link>}{!storiesQuery.isLoading && !storiesQuery.isError && <span className="admin-filter-result-count" aria-live="polite"><strong>{new Intl.NumberFormat("vi-VN").format(pageData.total)}</strong> {resultLabel}</span>}</div></div> : <div className="content-filter-heading"><div className="admin-filter-title"><MagnifyingGlass size={18} aria-hidden="true" /><strong id="story-filter-title">Tìm kiếm</strong></div><div className="content-filter-actions">{hasActiveFilters && <Link className="content-filter-clear" to="/content/stories" replace><X size={15} aria-hidden="true" /> Xóa bộ lọc</Link>}{!storiesQuery.isLoading && !storiesQuery.isError && <span className="admin-filter-result-count" aria-live="polite"><strong>{new Intl.NumberFormat("vi-VN").format(pageData.total)}</strong> {resultLabel}</span>}</div></div>}
       {readOnly && <div className="content-filter-search-row"><label className="admin-search"><span className="sr-only">Tìm theo tên truyện</span><MagnifyingGlass size={18} aria-hidden="true" /><input type="search" value={searchDraft} onChange={(event) => setSearchDraft(event.target.value)} placeholder="Tìm theo tên truyện" /></label></div>}

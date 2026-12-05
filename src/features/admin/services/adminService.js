@@ -28,7 +28,11 @@ function indexUserDirectory(users) {
     if (typeof user?.id !== "string" || !user.id || user.id === "00000000-0000-0000-0000-000000000000") continue;
     usersMap[user.id.toLowerCase()] = {
       id: user.id,
-      username: typeof user.username === "string" ? user.username : "",
+      username: typeof user.username === "string"
+        ? user.username
+        : typeof user.userName === "string"
+          ? user.userName
+          : "",
       firstName: typeof user.firstName === "string" ? user.firstName : "",
       lastName: typeof user.lastName === "string" ? user.lastName : "",
       email: typeof user.email === "string" ? user.email : "",
@@ -348,6 +352,79 @@ export const adminService = {
         actorRole: userInfo.role,
       };
     });
+  },
+  searchAudit: async ({ search = "", signal } = {}) => {
+    const term = search.trim();
+    if (!term) return [];
+
+    const [usersResult, entityNameResult, entityIdResult] = await Promise.allSettled([
+      loadUserDirectory(signal),
+      apiRequest({ path: `/audit-logs/entity-name/${encodeURIComponent(term)}`, signal, forceReal: true }),
+      apiRequest({ path: `/audit-logs/entity-id/${encodeURIComponent(term)}`, signal, forceReal: true }),
+    ]);
+    const usersMap = usersResult.status === "fulfilled" ? usersResult.value : {};
+    const normalizedTerm = term.toLocaleLowerCase();
+    const matchingUserIds = Object.values(usersMap)
+      .filter((user) => {
+        const name = [user.firstName, user.lastName].filter(Boolean).join(" ");
+        return [name, user.username, user.email]
+          .some((value) => value?.toLocaleLowerCase().includes(normalizedTerm));
+      })
+      .map((user) => user.id)
+      .filter(Boolean);
+
+    // Keep direct ID lookup available even if the directory is unavailable.
+    if (/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(term)) {
+      matchingUserIds.push(term);
+    }
+
+    const userResults = await Promise.allSettled(
+      [...new Set(matchingUserIds)].map((userId) =>
+        apiRequest({
+          path: `/audit-logs/user-id/${encodeURIComponent(userId)}`,
+          signal,
+          forceReal: true,
+        }),
+      ),
+    );
+    const auditResults = [entityNameResult, entityIdResult, ...userResults];
+    const fulfilledResults = auditResults.filter((result) => result.status === "fulfilled");
+    if (!fulfilledResults.length) {
+      throw auditResults.find((result) => result.status === "rejected")?.reason
+        || new Error("Không thể tìm nhật ký thao tác.");
+    }
+
+    const seen = new Set();
+    const items = [];
+    for (const result of fulfilledResults) {
+      const response = result.value;
+      const rawItems = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.items)
+          ? response.items
+          : null;
+      if (!rawItems) continue;
+      for (const rawItem of rawItems) {
+        const normalized = normalizeAudit(rawItem);
+        const key = normalized.id || [
+          normalized.createBy,
+          normalized.action,
+          normalized.entityName,
+          normalized.primaryKey,
+          normalized.createdAt,
+        ].join("|");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const userInfo = resolveUserFromDirectory(normalized.createBy, usersMap);
+        items.push({
+          ...normalized,
+          actorName: userInfo.name,
+          actorEmail: userInfo.email,
+          actorRole: userInfo.role,
+        });
+      }
+    }
+    return items;
   },
   getAudit: async ({ auditId, signal }) => {
     const [auditResult, usersResult] = await Promise.allSettled([
