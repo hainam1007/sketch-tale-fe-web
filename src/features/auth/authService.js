@@ -1,7 +1,7 @@
 import { apiRequest, clearAccessToken } from "../../lib/api/httpClient";
 import { getTokenPair, setTokenPair } from "../../lib/api/authTokenStorage";
 import { ApiError } from "../../lib/api/errors";
-import { SESSION_KEY } from "../../mocks/mockServer";
+import { SESSION_KEY } from "../../lib/api/mockAdapter";
 
 export const isRealApi = import.meta.env.VITE_API_MODE === "real";
 
@@ -136,11 +136,17 @@ export const authService = {
     const response = await publicRequest({ path: "/auth/register/parent", method: "POST", body: credentials });
     return pickUser(response) || response;
   },
-  registerChildAccount({ username, password, nickName }) {
+  registerChildAccount({ username, password, nickName, ageGroup, gender }) {
     return apiRequest({
       path: "/auth/register/child",
       method: "POST",
-      body: { username: username?.trim(), password, nickName: nickName?.trim() },
+      body: {
+        username: username?.trim(),
+        password,
+        nickName: nickName?.trim(),
+        ageGroup,
+        gender,
+      },
       forceReal: true,
     });
   },
@@ -172,7 +178,17 @@ export const authService = {
     });
   },
   async restore({ persist = true } = {}) {
-    const response = await apiRequest({ path: isRealApi ? "/auth/profile" : "/auth/me" });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20_000);
+    let response;
+    try {
+      response = await apiRequest({
+        path: isRealApi ? "/auth/profile" : "/auth/me",
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
     const user = pickUser(response);
     if (!user) throw new Error("Không tìm thấy phiên đăng nhập.");
     if (persist) storeSessionUser(user);

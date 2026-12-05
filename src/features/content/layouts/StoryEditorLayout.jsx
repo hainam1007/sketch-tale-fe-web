@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, CheckCircle, DotsThree, EyeSlash, FloppyDisk, Rocket, WarningCircle, X } from "@phosphor-icons/react";
 import { Link, NavLink, Outlet, useBlocker, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +26,15 @@ export default function StoryEditorLayout() {
   const queryClient = useQueryClient();
   const [validation, setValidation] = useState(null);
   const [successToast, setSuccessToast] = useState(null);
-  const [editorDirty, setEditorDirty] = useState(false);
+  const [editorDirtySources, setEditorDirtySources] = useState({});
+  const editorDirty = Object.values(editorDirtySources).some(Boolean);
+  const setEditorDirty = useCallback((dirty, sourceId = "legacy") => {
+    setEditorDirtySources((current) => {
+      if (!dirty && !(sourceId in current)) return current;
+      if (current[sourceId] === Boolean(dirty)) return current;
+      return { ...current, [sourceId]: Boolean(dirty) };
+    });
+  }, []);
   const [publishConfirming, setPublishConfirming] = useState(false);
   const publishAttemptRef = useRef(false);
   const blocker = useBlocker(editorDirty);

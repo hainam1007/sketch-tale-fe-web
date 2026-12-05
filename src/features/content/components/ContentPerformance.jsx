@@ -1,15 +1,22 @@
+﻿import { useQuery } from "@tanstack/react-query";
 import { ChartLineUp } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
-
+import { useAuth } from "../../auth/useAuth";
 import { metric } from "../utils/performanceMetrics";
+import { completion, readingDates, readingOptions, dashboardStoriesOptions } from "../hooks/contentDashboardQueries";
+import { QueryState, TopStories } from "./ContentDashboardParts";
 
-export default function ContentPerformance({ query }) {
+export default function ContentPerformance() {
+  const { user } = useAuth();
+  const reading = useQuery(readingOptions(user.id, readingDates("7d")));
+  const stories = useQuery(dashboardStoriesOptions(user.id));
+  const data = reading.data;
   return <section className="cm-home-performance" aria-labelledby="cm-performance-title">
     <div className="cm-home-side-title"><ChartLineUp size={19} aria-hidden="true" /><h2 id="cm-performance-title">Hiệu quả nội dung</h2></div>
-    <span className="cm-home-caption">Truyện do bạn tạo · số liệu đọc chưa khả dụng</span>
-    <dl><div><dt>Lượt đọc</dt><dd>—</dd></div><div><dt>Tỷ lệ hoàn thành</dt><dd>—</dd></div></dl>
-    {query.isLoading ? <p role="status">Đang tải danh mục truyện…</p> : query.isError ? <p role="alert">Không tải được danh mục truyện. <button type="button" className="workspace-button workspace-button-quiet" onClick={() => query.refetch()}>Thử lại</button></p> : <p>Đã xuất bản hiện tại: <strong>{metric(query.data?.summary?.publishedStories)}</strong></p>}
-    <p className="cm-home-analytics-note">Top truyện sẽ xuất hiện khi có số liệu lượt đọc.</p>
+    <QueryState query={reading} label="hoạt động đọc" />
+    <dl><div><dt>Lượt đọc</dt><dd>{metric(data?.totalReadingSessions)}</dd></div><div><dt>Tỷ lệ hoàn thành</dt><dd>{completion(data?.completedReadingSessions, data?.totalReadingSessions)}</dd></div></dl>
+    <h3>Đọc nhiều nhất</h3>
+    <TopStories query={stories} compact />
     <Link className="workspace-button workspace-button-quiet" to="/content/statistics">Xem hiệu quả nội dung →</Link>
   </section>;
 }

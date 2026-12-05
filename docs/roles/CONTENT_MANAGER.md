@@ -1,8 +1,55 @@
 # Content Manager — soạn và phát hành truyện
 
+## Dashboard đọc truyện — source Backend 05/12/2026 (`b9765c7`)
+
+BE đã cấp `ContentManager,content manager` cho `GET /api/admin/dashboard/reading` và `/stories`; sáu endpoint dashboard còn lại vẫn chỉ Admin. Path tiếp tục nằm dưới `/admin/dashboard`. Quyền mới chỉ có trong source đã pull, chưa kiểm chứng bản deploy/token CM.
+
+`reading` trả phiên đọc/hoàn thành/trẻ tham gia và chuỗi ngày hoặc tháng trong khoảng `fromDate/toDate`. `stories` trả top truyện theo số phiên đọc, số trẻ đọc duy nhất, phiên hoàn thành và thời gian đọc; `topLimit` mặc định 10, không có lọc ngày. Cả hai service vẫn tính **toàn hệ thống**, không lọc truyện theo `CreateBy` của CM. Vì vậy UI không được ghi “truyện của bạn” hoặc “top trong kỳ” cho các số này. `contentService.getStatistics()` FE hiện vẫn chỉ dùng catalog theo `createBy`, chưa gọi hai GET mới. Muốn báo cáo riêng cho người tạo cần Backend bổ sung scope và thống kê đầy đủ từng StoryTemplate theo kỳ. [Contract chi tiết](../api/CONTENT_STATISTICS.md).
+
+**Audio runtime 05/12:** Swagger chưa có `POST /api/upload/content-manager-audio` dù Backend working tree đã có action này. FE trang truyện đã chuyển upload/thay lời kể sang `PUT /api/storypage-template/{id}` với `audioFile` (Swagger có); audio từ vựng vẫn cần endpoint upload riêng để lấy URL. Mô tả “API thật dùng POST” ở mục 03/12 phía dưới phản ánh source cục bộ, không phải khả năng runtime hiện tại.
+
+## Kế hoạch tích hợp từ vựng và Quiz vào Story Editor — 04/12/2026
+
+**Trạng thái: đã triển khai phía FE.** Story Editor có tab Từ vựng trong công cụ Phụ đề và mục Quiz riêng trên thanh công cụ; các route quản lý Từ vựng/Câu hỏi độc lập vẫn được giữ lại. Build source đã được xác nhận; thao tác API runtime chưa được xác minh trong môi trường Backend.
+
+### 1. Từ vựng nằm trong mục Phụ đề
+
+- Thêm hai tab con `Phụ đề` và `Từ vựng` trong bảng Phụ đề để tránh kéo dài bảng công cụ.
+- Tab Từ vựng hiển thị danh sách của trang đang chọn, gồm từ/cụm từ, nghĩa và nút nghe khi có audio. Có Thêm, Sửa, Xóa.
+- Form thêm/sửa tự gắn trang hiện tại; nhập từ, nghĩa và âm thanh theo khả năng API hiện có. Có thể chọn một đoạn chữ trong nội dung/phụ đề rồi mở tab `Từ vựng` để điền sẵn từ; đây chỉ là điền biểu mẫu, chưa tạo dữ liệu.
+- Giữ dữ liệu vocabulary riêng theo pageId; không nhét vocabulary vào cue phụ đề hoặc tạo liên kết thời gian khi API chưa hỗ trợ.
+- Trước khi thêm/đổi từ, kiểm tra RawText đã lưu theo contract hiện hành. Nếu từ chỉ có trong cue hoặc bản nháp, hướng dẫn cập nhật/lưu Nội dung truyện trước; không tự ghi đè RawText bằng toàn bộ phụ đề.
+
+### 2. Quiz có mục riêng trên sidebar editor
+
+- Thêm mục `Quiz` với biểu tượng câu hỏi; mở bảng câu hỏi ngay trong editor và giữ trang đang chọn trên canvas.
+- Mặc định hiển thị các câu hỏi của trang hiện tại, kèm nút Thêm câu hỏi, Sửa, Xóa và Xem thử.
+- Dùng dialog rộng cho form câu hỏi, các lựa chọn, đáp án đúng, phản hồi và media; sidebar chỉ chứa danh sách ngắn gọn.
+- Tái sử dụng các loại câu hỏi/phạm vi mà source và API đang hỗ trợ. Không mở thêm quiz cuối truyện chỉ dựa vào tài liệu lịch sử; xác minh contract trước nếu bổ sung phạm vi này.
+
+### 3. Cách triển khai
+
+1. Tái sử dụng StoryVocabularyPage và StoryQuizPage qua chế độ nhúng để giữ cùng validation, mutation queue và GET xác nhận sau ghi; các route độc lập vẫn hoạt động.
+2. Tab Từ vựng nằm trong Phụ đề, lọc theo trang hiện tại, tự gắn pageId. Chọn đoạn chữ trong nội dung/phụ đề rồi mở tab để điền sẵn từ; kiểm tra vẫn dựa trên RawText đã lưu, không tự lưu trang.
+3. Mục Quiz mở danh sách theo trang hiện tại; form tạo/sửa mở trong dialog rộng, có xem thử, media, đáp án và phản hồi.
+4. Tổng hợp trạng thái chưa lưu theo từng form để một form không xóa cờ dirty của form khác. Draft còn nguyên khi đổi công cụ; form nhúng khóa trang đích theo trang đang chọn và giữ pageId trong payload.
+5. Giữ nguyên URL vocabulary/quizzes hiện có; mục Đi tới mục tiếp tục dẫn đến các trang quản lý độc lập.
+
+### 4. Tiêu chí nghiệm thu
+
+- Tạo/sửa/xóa từ vựng ngay trong Phụ đề; tạo/sửa/xóa/xem thử Quiz từ sidebar, không rời màn dựng truyện.
+- Chuyển trang không lẫn danh sách hoặc lưu nhầm trang; chuyển công cụ không mất nội dung đang nhập.
+- Từ chưa có trong RawText đã lưu được báo đúng; lỗi API giữ form; kết quả ghi chưa rõ không gây POST trùng.
+- Đọc lại sau lưu và reload giữ đúng dữ liệu. Parent reader vẫn đọc vocabulary/quiz theo trang như trước.
+- Kiểm tra giao diện ở kích thước desktop/mobile, thao tác bàn phím, form dài, loading/empty/error; chạy build và kiểm thử hồi quy trọng tâm cho lưu trang, vocabulary, quiz và reader.
+
+**Phạm vi:** thay đổi FE; khả năng audio và contract hiện có được giữ nguyên. Cần chạy hồi quy với Backend trước khi xác nhận các thao tác CRUD runtime.
+
+**Re-audit reader 03/12/2026:** Backend `84df1d6` có `GET /api/storypage-template/pages/{storyId}` và `GET /api/storypage-template/all-pages/{storyId}` (route sau chỉ cho Content Manager); không có `/published` hoặc `/pages/by-story`. Parent FE mặc định dùng `/pages` và lọc Active. Mô tả route `/published` phía dưới thuộc snapshot cũ. Backend cần gate story/page Active cho các GET công khai; chưa kiểm chứng deploy/runtime.
+
 ## Source 03/12/2026 — audio từ vựng
 
-Backend `UploadController` chưa có `POST /api/upload/content-manager-audio`. Ở chế độ API thật, Web ẩn chọn tệp audio từ vựng và báo chưa hỗ trợ tải lên; audio URL đã lưu vẫn nghe được. Chế độ mock vẫn cho chọn file để thử giao diện. Cần Backend cung cấp upload audio và contract URL/giới hạn định dạng, rồi mới bật lại thao tác cho dữ liệu thật.
+Content Manager có thể dán URL âm thanh hoặc chọn MP3/WAV/OGG/WEBM/AAC để tải lên Cloudinary. API thật dùng `POST /api/upload/content-manager-audio` (tối đa 25 MB); URL trả về được lưu vào `AudioUrlVi` và xác nhận lại bằng read-back.
 
 ## Tối ưu lưu Story Editor — 02/12/2026
 
@@ -143,7 +190,7 @@ Backend source/Swagger được đối chiếu trực tiếp trong lượt này;
 
 FE real API map `wordVi` sang model `word`, dùng fallback cũ `word` chỉ khi `wordVi` không có mặt, gửi duy nhất `wordVi`, giữ ID/meaning/audio/page và kiểm tra response GET sau mutation. Trước khi thêm/đổi từ, editor đọc RawText từ endpoint page đã lưu; không dùng page draft trong overlay và không tự lưu trang. UI hướng dẫn lưu trang trước; backend vẫn là validator cuối. Mutation đã nhận nhưng GET lỗi/sai nội dung sẽ giữ draft và khóa thao tác tạo lại đến khi tải lại.
 
-Audio mapping là blocker BE riêng: source `VocabularyTemplateService.UpdateVocabAsync` gán `AudioUrl` vào `AudioUrlVi`, nhưng `MappingProfile` dùng map mặc định cho create và read nên không có mapping tên khác. Người dùng xác nhận BE sẽ bổ sung; chưa có bản sửa hoặc runtime read-back để nghiệm thu audio. FE không sửa BE.
+Audio upload và mapping đã được bổ sung ở Backend source; cần chạy backend mới để dùng endpoint. Chưa xác minh runtime Cloudinary/read-back trên môi trường đang chạy.
 
 Kiểm thử lượt này: `npx playwright test --config playwright.content-integration.config.js` **25/25 passed**; `npx playwright test --config playwright.parent-integration.config.js tests/parent-integration.spec.js` **7 passed / 3 skipped** theo project config. `npm run lint` exit 0, còn warnings ở các khu vực khác; `npm run build` thành công, bundle JS 1,351.38 kB có cảnh báo chunk > 500 kB. Vocabulary API trong Playwright được intercept; không phải mutation/runtime BE thật.
 

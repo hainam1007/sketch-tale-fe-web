@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { contentStoriesOptions } from "../hooks/contentCatalogQueries";
 import { ArrowRight, BookOpen, CheckCircle, Clock, MagnifyingGlass, Package, PencilSimple, Plus } from "@phosphor-icons/react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { contentService } from "../services/contentService";
 import { queryKeys } from "../../../lib/api/queryKeys";
@@ -24,12 +25,16 @@ export default function ContentOverviewPage() {
   const navigate = useNavigate();
   const [view, setView] = useState("all");
   const [search, setSearch] = useState("");
-  const storyQueries = useQueries({ queries: views.map(({ status }) => {
+  const storyOptions = useMemo(() => views.map(({ status }) => {
     const filters = { search: "", status, category: "all", sort: "updated_desc", page: 1, pageSize: recentStoryLimit };
-    return { queryKey: queryKeys.stories(user.id, filters), queryFn: ({ signal }) => contentService.listStories({ ...filters, signal }) };
-  }) });
+    return contentStoriesOptions(user.id, filters);
+  }), [user.id]);
+  const allStories = useQuery(storyOptions[0]);
+  const draftStories = useQuery(storyOptions[1]);
+  const publishedStories = useQuery(storyOptions[2]);
+  const storyQueries = [allStories, draftStories, publishedStories];
   const categoriesQuery = useQuery({ queryKey: queryKeys.contentCategories(user.id), queryFn: ({ signal }) => contentService.listCategories({ signal }), staleTime: 300_000 });
-  const statisticsQuery = useQuery({ queryKey: queryKeys.contentStatistics(user.id, "catalog-current"), queryFn: ({ signal }) => contentService.getStatistics({ signal }) });
+
   const selectedQuery = storyQueries[views.findIndex((item) => item.status === view)];
   const draftQuery = storyQueries[1];
   const activeDraft = draftQuery.data?.items?.[0];
@@ -92,7 +97,7 @@ export default function ContentOverviewPage() {
               <Link className="workspace-button workspace-button-quiet cm-home-secondary" to={`/content/stories/${activeDraft.id}`}>Quản lý nội dung truyện</Link>
             </> : <><h3>Không có bản nháp đang làm</h3><p>Bạn có thể bắt đầu truyện mới hoặc chỉnh sửa truyện trong kho.</p><Link className="workspace-button" to="/content/stories/new">Tạo bản nháp <ArrowRight size={16} aria-hidden="true" /></Link></>}
           </section>
-          <ContentPerformance query={statisticsQuery} />
+          <ContentPerformance />
           <Link className="cm-home-assets" to="/content/assets"><Package size={25} aria-hidden="true" /><span><strong>Kho tài sản</strong><small>Nhân vật, ảnh nền và hình ảnh phụ</small></span><ArrowRight size={18} aria-hidden="true" /></Link>
         </aside>
       </div>

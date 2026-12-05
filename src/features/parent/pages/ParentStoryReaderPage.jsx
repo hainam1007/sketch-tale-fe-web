@@ -8,6 +8,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import { moduleApiModes } from "../../../lib/api/featureApi";
+import { queryKeys } from "../../../lib/api/queryKeys";
 import { useAuth } from "../../auth/useAuth";
 import { childrenService } from "../services/childrenService";
 import ParentContentReportAction from "../components/ParentContentReportAction";
@@ -41,7 +42,7 @@ function Reader() {
   const [selectedChildIds, setSelectedChildIds] = useState(isFamilyLive ? null : savedChildIds);
   const [recommendationSaved, setRecommendationSaved] = useState(false);
   const storyQuery = useQuery({
-    queryKey: ["parent-story-reader", user?.id, storyId, moduleApiModes.parentCatalog],
+    queryKey: queryKeys.parentCatalogStory(user?.id, storyId, moduleApiModes.parentCatalog),
     queryFn: ({ signal }) => childrenService.catalogStory({ storyId, signal }),
     enabled: isLive && Boolean(storyId),
     staleTime: 60_000,

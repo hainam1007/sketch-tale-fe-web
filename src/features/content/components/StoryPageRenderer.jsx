@@ -1,5 +1,5 @@
 import { subtitleAt } from "../utils/storySubtitles";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { evaluateSlotAnimation, pageAnimationClips } from "../utils/storyAnimation";
 
 /**
@@ -21,7 +21,7 @@ function getBackgroundOverflow(imageWidth, imageHeight, stageWidth, stageHeight,
   };
 }
 
-export default function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionStart, onSlotPositionEnd, onSlotPositionChange, onSlotTransformChange, onBackgroundTransformChange, onBackgroundTransformStart, onBackgroundTransformEnd, selectedSlotId, isPlaying = false, playToken = 0, playheadMs, isDrawingPath = false, pathStartPoint, onPathCommit, onPathCancel, onPathPointChange, onPathPointStart, onPathPointEnd, onPathPointSelect, selectedPathPointIndex, selectedAnimationClipId, showPageText = true, stageSubtitle, showBranding = true, isThumbnail = false }) {
+function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionStart, onSlotPositionEnd, onSlotPositionChange, onSlotTransformChange, onBackgroundTransformChange, onBackgroundTransformStart, onBackgroundTransformEnd, selectedSlotId, isPlaying = false, playToken = 0, playheadMs, isDrawingPath = false, pathStartPoint, onPathCommit, onPathCancel, onPathPointChange, onPathPointStart, onPathPointEnd, onPathPointSelect, selectedPathPointIndex, selectedAnimationClipId, showPageText = true, stageSubtitle, showBranding = true, isThumbnail = false }) {
   const stageRef = useRef(null);
   const backgroundImageRef = useRef(null);
   const backgroundGestureRef = useRef(null);
@@ -43,7 +43,7 @@ export default function StoryPageRenderer({ story, page, assets, onSlotSelect, o
     return () => observer.disconnect();
   }, [page?.id]);
 
-  const assetById = new Map((assets || []).map((asset) => [asset.id, asset]));
+  const assetById = useMemo(() => new Map((assets || []).map((asset) => [asset.id, asset])), [assets]);
   const backgroundMode = page?.backgroundMode || page?.compositionData?.background?.mode;
   const background = backgroundMode === "none"
     ? null
@@ -53,15 +53,14 @@ export default function StoryPageRenderer({ story, page, assets, onSlotSelect, o
   useEffect(() => {
     setBackgroundSize({ width: Number(background?.width) || 0, height: Number(background?.height) || 0 });
   }, [background?.url, background?.width, background?.height]);
-  if (!page) return null;
-
-  const placements = (story.roles || [])
+  const placements = useMemo(() => !page ? [] : (story.roles || [])
     .flatMap((role) => (role.slots || [])
       .filter((slot) => slot.pageId === page.id)
       .map((slot) => ({ role, slot })))
     .concat((page.imageObjects || []).map((slot) => ({ role: { id: slot.id, name: slot.name || "Ảnh phụ" }, slot })))
-    .sort((left, right) => Number(left.slot.layer || 0) - Number(right.slot.layer || 0));
-  const clips = pageAnimationClips(page);
+    .sort((left, right) => Number(left.slot.layer || 0) - Number(right.slot.layer || 0)), [story.roles, page]);
+  const clips = useMemo(() => pageAnimationClips(page), [page]);
+  if (!page) return null;
 
   const backgroundScale = clamp(Number(page.backgroundScale) || 1, 1, 3);
   const backgroundOffsetX = clamp(Number(page.backgroundOffsetX) || 0, -100, 100);
@@ -115,7 +114,7 @@ export default function StoryPageRenderer({ story, page, assets, onSlotSelect, o
     <div ref={stageRef} className={`story-preview-stage${background?.url ? "" : " story-preview-stage-white"}${isThumbnail ? " story-preview-stage-thumbnail" : ""}${isPlaying ? " story-preview-stage-playing" : ""}${onSlotSelect || onSlotPositionChange || onSlotTransformChange ? " story-preview-stage-editable" : ""}${canTransformBackground ? " story-preview-stage-background-editable" : ""}${isDraggingBackground ? " story-preview-stage-background-dragging" : ""}`}>
       {background?.url && <div className="story-preview-background-viewport" role="presentation" onPointerDown={beginBackgroundGesture} onPointerMove={moveBackgroundGesture} onPointerUp={endBackgroundGesture} onPointerCancel={endBackgroundGesture} onLostPointerCapture={endBackgroundGesture}>
         <div className="story-preview-background-pan" style={{ transform: `translate(${backgroundTranslateX}%, ${backgroundTranslateY}%)` }}>
-          <img ref={backgroundImageRef} className={`story-preview-background-image${backgroundFailed ? " is-failed" : ""}`} src={background.url} alt="" draggable="false" onLoad={(event) => setBackgroundSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} onError={() => setBackgroundFailed(true)} style={{ transform: `scale(${backgroundScale})`, "--story-background-scale": backgroundScale }} />
+          <img ref={backgroundImageRef} className={`story-preview-background-image${backgroundFailed ? " is-failed" : ""}`} src={background.url} alt="" loading={isThumbnail ? "lazy" : "eager"} decoding="async" draggable="false" onLoad={(event) => setBackgroundSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} onError={() => setBackgroundFailed(true)} style={{ transform: `scale(${backgroundScale})`, "--story-background-scale": backgroundScale }} />
         </div>
       </div>}
       {backgroundFailed && <div className="story-preview-background-error" role="status">Không tải được ảnh nền đã lưu</div>}
@@ -336,3 +335,5 @@ function AssetImage({ src, alt, missingLabel, hideMissingLabel = false }) {
   if (failed) return hideMissingLabel ? null : <span>{missingLabel}<small>Không tải được ảnh nhân vật</small></span>;
   return <img src={src} alt={alt} onError={() => setFailed(true)} />;
 }
+
+export default memo(StoryPageRenderer);

@@ -1,4 +1,5 @@
 export const queryKeys = {
+  parentCatalogStory: (userId, storyId, mode) => ["parent-catalog-story", userId, storyId, mode],
   children: (userId) => ["children", userId],
   child: (userId, childId) => ["child", userId, childId],
   entitlement: (userId) => ["entitlement", userId],

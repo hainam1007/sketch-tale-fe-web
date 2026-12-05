@@ -1,6 +1,6 @@
 import { featureApiModes, featureApiRequest, isFeatureMockMode } from "../../../lib/api/featureApi";
 import { ApiError } from "../../../lib/api/errors";
-import { mockRequest } from "../../../mocks/mockServer";
+import { mockRequest } from "../../../lib/api/mockAdapter";
 import { getLocalAssetNamespace, getLocalAsset, listLocalAssets, localAssetUrl, putLocalAsset, removeLocalAsset } from "./localAssetStore";
 
 const contentRequest = (options) => featureApiRequest("content", options);
@@ -218,7 +218,16 @@ export function uploadContentAudio({ file, signal }) {
 
   const body = new FormData();
   body.append("file", file, file.name || "audio");
-  return contentRequest({ path: "/upload/content-manager-audio", method: "POST", body, signal }).then((response) => {
+  return contentRequest({ path: "/upload/content-manager-audio", method: "POST", body, signal }).catch((error) => {
+    if (error?.status === 404) {
+      throw new ApiError({
+        status: 404,
+        code: "CONTENT_AUDIO_UPLOAD_UNAVAILABLE",
+        message: "Máy chủ chưa hỗ trợ tải thêm âm thanh. Cần cập nhật hệ thống để sử dụng chức năng này.",
+      });
+    }
+    throw error;
+  }).then((response) => {
     const url = response?.audioUrl ?? response?.AudioUrl;
     if (typeof url !== "string" || !url.trim()) {
       throw new ApiError({ status: 502, code: "CONTENT_AUDIO_UPLOAD_RESPONSE_INVALID", message: "Backend không trả về đường dẫn âm thanh đã tải lên." });
@@ -233,6 +242,18 @@ export function uploadContentAudio({ file, signal }) {
       source: "cloudinary",
       uploadedToBackend: true,
     };
+  }).then(async (asset) => {
+    // Keep the remote URL in the local registry so listAssets can restore this
+    // upload after its post-upload refetch (the backend has no audio gallery).
+    await putLocalAsset(asset.id, file, getLocalAssetNamespace(), ASSET_CATEGORIES.UNSORTED, {
+      name: asset.name,
+      kind: asset.kind,
+      size: asset.size,
+      mimeType: asset.mimeType,
+      remoteUrl: asset.url,
+      uploadedToBackend: true,
+    });
+    return asset;
   });
 }
 
@@ -267,6 +288,24 @@ export async function listAssets({ signal, lightweight = false } = {}) {
       readOnly: true,
       createdAt: new Date(record.updatedAt || Date.now()).toISOString(),
     }));
+    const localAudioAssets = await Promise.all(localRecords
+      .filter((record) => (record.kind === "audio" || record.blob?.type?.startsWith("audio/")) && record.blob && !record.remoteUrl)
+      .map(async (record) => {
+        const url = await localAssetUrl(record.assetId);
+        return url ? {
+          id: record.assetId,
+          name: record.name || "audio",
+          kind: "audio",
+          size: record.size || record.blob.size || 0,
+          mimeType: record.mimeType || record.blob.type || "audio/*",
+          url,
+          source: "local",
+          local: true,
+          readOnly: true,
+          processingStatus: "ready",
+          createdAt: new Date(record.updatedAt || Date.now()).toISOString(),
+        } : null;
+      }));
     if (backendResult.error && (galleryResult.error || !galleryValid) && uploadedAssets.length === 0) throw backendResult.error;
     const localByUrl = new Map(uploadedAssets.map((asset) => [asset.url, asset]));
     const galleryAssets = galleryResponse.map((url) => localByUrl.get(url) || {
@@ -282,7 +321,7 @@ export async function listAssets({ signal, lightweight = false } = {}) {
       readOnly: true,
     });
     const itemsByUrl = new Map();
-    for (const asset of [...backend.items.map((item) => ({ ...item, category: assetCategory(item) })), ...uploadedAssets, ...galleryAssets]) {
+    for (const asset of [...backend.items.map((item) => ({ ...item, category: assetCategory(item) })), ...uploadedAssets, ...localAudioAssets.filter(Boolean), ...galleryAssets]) {
       if (!itemsByUrl.has(asset.url)) itemsByUrl.set(asset.url, asset);
     }
     const items = [...itemsByUrl.values()];

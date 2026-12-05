@@ -51,3 +51,29 @@
   .cm-statistics-tools, .cm-statistics-pagination { padding-inline: 16px; }
   .cm-statistics-period { gap: 16px; }
 }
+
+/* Reading analytics reuse the existing SketchTale workspace surfaces. */
+.cm-statistics-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cm-statistics-kpis dd { font-size: clamp(1.4rem, 2vw, 2rem); }
+.cm-top-list { padding: 0; list-style: none; display: grid; gap: 16px; }
+.cm-top-list li, .cm-story-name { display: flex; align-items: center; gap: 12px; }
+.cm-top-list li > div { min-width: 0; }
+.cm-top-list strong { overflow-wrap: anywhere; }
+.cm-top-list small { display: block; margin-top: 4px; color: #62687a; }
+.cm-home-performance > small { display: block; color: #62687a; line-height: 1.5; }
+.cm-home-performance h3 { margin-top: 24px; font-size: 1rem; }
+.cm-reading-chart { padding: 8px 24px 24px; }
+.cm-reading-chart svg { display: block; color: #234c7c; }
+.cm-reading-chart p { font-size: .85rem; color: #62687a; }
+.cm-chart-legend { display: flex; flex-wrap: wrap; gap: 16px; }
+.cm-chart-legend span:first-child { color: #234c7c; }
+.cm-chart-legend span:nth-child(2) { color: #866009; }
+.cm-top-content > :not(.cm-statistics-table-scroll) { margin: 20px 24px; }
+.cm-top-content { padding-top: 12px; }
+.cm-reading-chart summary { cursor: pointer; }
+.workspace-app-content .workspace-dashboard.cm-statistics > .workspace-page-heading { display: flex; align-items: flex-end; }
+.cm-statistics-heading-filter { flex: 0 0 auto; padding: 0; }
+.cm-statistics-heading-filter label { display: grid; gap: 8px; font-size: .85rem; font-weight: 700; }
+.cm-statistics-heading-filter select { min-width: 190px; }
+@media (max-width: 1100px) { .cm-statistics-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 0; } }
+@media (max-width: 540px) { .workspace-app-content .workspace-dashboard.cm-statistics > .workspace-page-heading { align-items: flex-start; flex-direction: column; gap: 16px; } .cm-statistics-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cm-reading-chart { padding-inline: 16px; } }

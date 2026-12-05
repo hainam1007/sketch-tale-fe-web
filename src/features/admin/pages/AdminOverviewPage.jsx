@@ -21,9 +21,10 @@ const sections = [
 const timeless = new Set(["stories", "moderation", "reports"]);
 const allTime = "Toàn thời gian · không áp dụng bộ lọc ngày";
 const number = (value) => typeof value === "number" && Number.isFinite(value);
+const dashboardNumber = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const fmt = (value, unit = "") =>
   number(value)
-    ? `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(value)}${unit ? ` ${unit}` : ""}`
+    ? `${dashboardNumber.format(value)}${unit ? ` ${unit}` : ""}`
     : "—";
 const dateLabel = (date) =>
   typeof date === "string"

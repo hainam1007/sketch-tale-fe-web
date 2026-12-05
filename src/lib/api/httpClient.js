@@ -1,4 +1,4 @@
-import { mockRequest } from "../../mocks/mockServer";
+import { mockRequest } from "./mockAdapter";
 import { ApiError, normalizeApiError } from "./errors";
 import { assertDocumentedBackendRoute } from "./backendRoutes";
 import {

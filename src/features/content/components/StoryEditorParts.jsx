@@ -2,17 +2,17 @@ import { useEffect, useState } from "react";
 import { CheckCircle, WarningCircle } from "@phosphor-icons/react";
 import DismissButton from "../../../components/feedback/DismissButton";
 
-export function EditorPanel({ eyebrow, title, description, action, children, isSaving = false, className = "" }) {
+export function EditorPanel({ eyebrow, title, description, action, children, isSaving = false, className = "", hideHeading = false }) {
   return (
     <section className={`story-editor-panel ${className}`}>
-      <div className="story-editor-panel-heading">
+      {!hideHeading && <div className="story-editor-panel-heading">
         <div>
           <p className="workspace-eyebrow">{eyebrow}</p>
           <h2>{title}</h2>
           {description && <p>{description}</p>}
         </div>
         {action}
-      </div>
+      </div>}
       <fieldset disabled={isSaving} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>{children}</fieldset>
     </section>
   );

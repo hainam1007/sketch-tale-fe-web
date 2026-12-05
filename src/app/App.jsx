@@ -1,7 +1,6 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { createBrowserRouter, createRoutesFromElements, Navigate, Outlet, Route, RouterProvider, useLocation, useParams } from "react-router-dom";
 import PublicLayout from "../features/public/layouts/PublicLayout";
-import HomePage from "../features/public/pages/HomePage";
 import ContactPage from "../features/public/pages/ContactPage";
 import {
   AboutPage,
@@ -16,50 +15,54 @@ import ForbiddenPage from "../features/auth/pages/ForbiddenPage";
 import AppProviders from "./providers/AppProviders";
 import RequireAuth from "./router/RequireAuth";
 import RequireRole from "./router/RequireRole";
-import WorkspaceLayout from "./layouts/WorkspaceLayout";
-import ParentOverviewPage from "../features/parent/pages/ParentOverviewPage";
 import ParentAvailabilityGate from "../features/parent/layouts/ParentAvailabilityGate";
-import ChildrenPage from "../features/parent/pages/ChildrenPage";
-import NewChildPage from "../features/parent/pages/NewChildPage";
-import ChildDetailPage from "../features/parent/pages/ChildDetailPage";
-import LiveChildProfilePage from "../features/parent/pages/LiveChildProfilePage";
-import ChildSettingsPage from "../features/parent/pages/ChildSettingsPage";
-import ChildApprovalsPage from "../features/parent/pages/ChildApprovalsPage";
-import ChildLibraryPage from "../features/parent/pages/ChildLibraryPage";
-import LiveChildProgressPage from "../features/parent/pages/LiveChildProgressPage";
-import ChildDashboardPage from "../features/parent/pages/ChildDashboardPage";
-import ParentPlanPage from "../features/parent/pages/ParentPlanPage";
-import ParentPaymentReturnPage from "../features/parent/pages/ParentPaymentReturnPage";
 import ParentUnavailableFeature from "../features/parent/components/ParentUnavailableFeature";
-import ChildWorkspaceLayout from "../features/parent/layouts/ChildWorkspaceLayout";
-import ChildExportsPage from "../features/parent/pages/ChildExportsPage";
-import ParentLibraryPage from "../features/parent/pages/ParentLibraryPage";
-import ParentStoryReaderPage from "../features/parent/pages/ParentStoryReaderPage";
-import ProfilePage from "../features/profile/pages/ProfilePage";
-import AdminUsersPage from "../features/admin/pages/AdminUsersPage";
-import AdminOverviewPage from "../features/admin/pages/AdminOverviewPage";
-import AdminUserDetailPage from "../features/admin/pages/AdminUserDetailPage";
-import AdminContentRulesPage, { LegacyContentRulesRedirect } from "../features/admin/pages/AdminContentRulesPage";
-import ContentStoriesPage from "../features/content/pages/ContentStoriesPage";
-import StoryEditorPage from "../features/content/pages/StoryEditorPage";
-import StoryEditorLayout from "../features/content/layouts/StoryEditorLayout";
-import StoryMetadataPage from "../features/content/pages/StoryMetadataPage";
-import StoryPagesPage from "../features/content/pages/StoryPagesPage";
-import StoryRolesPage from "../features/content/pages/StoryRolesPage";
-import StoryVocabularyPage from "../features/content/pages/StoryVocabularyPage";
-import StoryQuizPage from "../features/content/pages/StoryQuizPage";
-import StoryPreviewPage from "../features/content/pages/StoryPreviewPage";
-import AssetsPage from "../features/content/pages/AssetsPage";
-import ContentStatisticsPage from "../features/content/pages/ContentStatisticsPage";
-import ContentOverviewPage from "../features/content/pages/ContentOverviewPage";
-import AdminAuditPage from "../features/admin/pages/AdminAuditPage";
-import AdminCatalogPage from "../features/admin/pages/AdminCatalogPage";
-import AdminModerationCatalogPage from "../features/admin/pages/AdminModerationCatalogPage";
-import AdminContentReportsPage, { AdminContentReportDetailPage } from "../features/admin/pages/AdminContentReportsPage";
-import ParentContentReportsPage from "../features/parent/pages/ParentContentReportsPage";
-import ContentModerationPage from "../features/moderation/pages/ContentModerationPage";
 import { ROLES } from "../lib/permissions/roles";
 import { moduleApiModes } from "../lib/api/featureApi";
+
+const ParentOverviewPage = lazy(() => import("../features/parent/pages/ParentOverviewPage"));
+const HomePage = lazy(() => import("../features/public/pages/HomePage"));
+const WorkspaceLayout = lazy(() => import("./layouts/WorkspaceLayout"));
+const ChildWorkspaceLayout = lazy(() => import("../features/parent/layouts/ChildWorkspaceLayout"));
+const ChildrenPage = lazy(() => import("../features/parent/pages/ChildrenPage"));
+const NewChildPage = lazy(() => import("../features/parent/pages/NewChildPage"));
+const ChildDetailPage = lazy(() => import("../features/parent/pages/ChildDetailPage"));
+const LiveChildProfilePage = lazy(() => import("../features/parent/pages/LiveChildProfilePage"));
+const ChildSettingsPage = lazy(() => import("../features/parent/pages/ChildSettingsPage"));
+const ChildApprovalsPage = lazy(() => import("../features/parent/pages/ChildApprovalsPage"));
+const ChildLibraryPage = lazy(() => import("../features/parent/pages/ChildLibraryPage"));
+const LiveChildProgressPage = lazy(() => import("../features/parent/pages/LiveChildProgressPage"));
+const ChildDashboardPage = lazy(() => import("../features/parent/pages/ChildDashboardPage"));
+const ParentPlanPage = lazy(() => import("../features/parent/pages/ParentPlanPage"));
+const ParentPaymentReturnPage = lazy(() => import("../features/parent/pages/ParentPaymentReturnPage"));
+const ChildExportsPage = lazy(() => import("../features/parent/pages/ChildExportsPage"));
+const ParentLibraryPage = lazy(() => import("../features/parent/pages/ParentLibraryPage"));
+const ParentStoryReaderPage = lazy(() => import("../features/parent/pages/ParentStoryReaderPage"));
+const ParentContentReportsPage = lazy(() => import("../features/parent/pages/ParentContentReportsPage"));
+const ProfilePage = lazy(() => import("../features/profile/pages/ProfilePage"));
+const AdminUsersPage = lazy(() => import("../features/admin/pages/AdminUsersPage"));
+const AdminOverviewPage = lazy(() => import("../features/admin/pages/AdminOverviewPage"));
+const AdminUserDetailPage = lazy(() => import("../features/admin/pages/AdminUserDetailPage"));
+const AdminContentRulesPage = lazy(() => import("../features/admin/pages/AdminContentRulesPage"));
+const LegacyContentRulesRedirect = lazy(() => import("../features/admin/pages/AdminContentRulesPage").then((module) => ({ default: module.LegacyContentRulesRedirect })));
+const AdminAuditPage = lazy(() => import("../features/admin/pages/AdminAuditPage"));
+const AdminCatalogPage = lazy(() => import("../features/admin/pages/AdminCatalogPage"));
+const AdminModerationCatalogPage = lazy(() => import("../features/admin/pages/AdminModerationCatalogPage"));
+const AdminContentReportsPage = lazy(() => import("../features/admin/pages/AdminContentReportsPage"));
+const AdminContentReportDetailPage = lazy(() => import("../features/admin/pages/AdminContentReportsPage").then((module) => ({ default: module.AdminContentReportDetailPage })));
+const ContentStoriesPage = lazy(() => import("../features/content/pages/ContentStoriesPage"));
+const StoryEditorPage = lazy(() => import("../features/content/pages/StoryEditorPage"));
+const StoryEditorLayout = lazy(() => import("../features/content/layouts/StoryEditorLayout"));
+const StoryMetadataPage = lazy(() => import("../features/content/pages/StoryMetadataPage"));
+const StoryPagesPage = lazy(() => import("../features/content/pages/StoryPagesPage"));
+const StoryRolesPage = lazy(() => import("../features/content/pages/StoryRolesPage"));
+const StoryVocabularyPage = lazy(() => import("../features/content/pages/StoryVocabularyPage"));
+const StoryQuizPage = lazy(() => import("../features/content/pages/StoryQuizPage"));
+const StoryPreviewPage = lazy(() => import("../features/content/pages/StoryPreviewPage"));
+const AssetsPage = lazy(() => import("../features/content/pages/AssetsPage"));
+const ContentStatisticsPage = lazy(() => import("../features/content/pages/ContentStatisticsPage"));
+const ContentOverviewPage = lazy(() => import("../features/content/pages/ContentOverviewPage"));
+const ContentModerationPage = lazy(() => import("../features/moderation/pages/ContentModerationPage"));
 
 const titles = {
   "/": "Mỗi nét vẽ, một câu chuyện",
@@ -117,7 +120,7 @@ function RouteEffects() {
 }
 
 function AppRouterLayout() {
-  return <><RouteEffects /><Outlet /></>;
+  return <><RouteEffects /><Suspense fallback={<main id="main" role="status" aria-live="polite">Đang mở trang…</main>}><Outlet /></Suspense></>;
 }
 
 function ChildProfileRoute() {

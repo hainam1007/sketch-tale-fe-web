@@ -42,7 +42,7 @@ export function syncStoryAudio(players, tracks = [], assets = [], timeMs = 0, is
     const track = tracks.find((item) => item.id === id);
     const asset = track && assetById.get(track.assetId);
     if (!liveIds.has(id) || !asset?.url || player.dataset.storyAssetUrl !== asset.url) {
-      player.pause();
+      releasePlayer(player);
       players.delete(id);
     }
   }
@@ -53,7 +53,7 @@ export function syncStoryAudio(players, tracks = [], assets = [], timeMs = 0, is
     let player = players.get(track.id);
     if (!player) {
       player = new Audio(asset.url);
-      player.preload = "auto";
+      player.preload = "metadata";
       player.dataset.storyAssetUrl = asset.url;
       player.dataset.storyDurationReported = "false";
       player.dataset.storyPendingPlay = "false";
@@ -104,6 +104,14 @@ export function syncStoryAudio(players, tracks = [], assets = [], timeMs = 0, is
 }
 
 export function stopStoryAudio(players) {
-  for (const player of players.values()) player.pause();
+  for (const player of players.values()) releasePlayer(player);
   players.clear();
+}
+
+function releasePlayer(player) {
+  player.onerror = null;
+  player.onloadedmetadata = null;
+  player.pause();
+  player.removeAttribute?.("src");
+  player.load?.();
 }

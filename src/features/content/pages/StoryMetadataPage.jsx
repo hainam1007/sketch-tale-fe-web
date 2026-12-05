@@ -16,7 +16,7 @@ export default function StoryMetadataPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const assetsQuery = useQuery({ queryKey: queryKeys.assets(user.id), queryFn: ({ signal }) => contentService.listAssets({ signal }) });
-  const categoriesQuery = useQuery({ queryKey: queryKeys.contentCategories(user.id), queryFn: () => contentService.listCategories(), staleTime: 300_000 });
+  const categoriesQuery = useQuery({ queryKey: queryKeys.contentCategories(user.id), queryFn: ({ signal }) => contentService.listCategories({ signal }), staleTime: 300_000 });
   const mutation = useMutation({
     mutationFn: (payload) => contentService.updateStory({ storyId, revision: story.revision, ...payload }),
     scope: { id: `content-story-${storyId}` },

@@ -1,8 +1,14 @@
 # Public và Child/Mobile
 
+## Child account/profile delta — Backend `b9765c7`, 05/12/2026
+
+`POST /api/auth/register/child` nay nhận `ageGroup?: "Ag6to7"|"Age8to10"|"Age11to12"` (mặc định `Ag6to7`) và `gender?: bool`. `ChildProfileDto` trả `gender` từ `User.Gender`; `PUT /api/child-profiles/{id}` cập nhật gender khi gửi boolean, không xóa bằng null. Web Parent hiện chưa gửi/đọc gender; cần kiểm tra Mobile caller riêng trước khi nói đã nối. Swagger runtime 05/12 có request schema mới; chưa thử mutation hoặc response hồ sơ.
+
 ## Source Mobile 03/12/2026
 
-Khi bé chọn “Đánh dấu đã hiểu”, Mobile gửi `POST /api/child-vocabulary-progresses/mark-learned` với child profile và vocabulary ID, kiểm tra response `isLearned` rồi mới cập nhật bản sao trên thiết bị. Lỗi lưu giữ sheet mở để thử lại. Lượt đánh dấu từ không còn gửi thêm `PUT /reading-logs/{id}/progress`; đọc truyện có luồng reading log riêng. Trạng thái học cũ trong SharedPreferences và việc khôi phục dữ liệu từ server sau đổi thiết bị chưa được nghiệm thu. Mobile có parser CompositionJson; cần kiểm thử renderer/playback trên thiết bị thực.
+Khi bé chọn “Đánh dấu đã hiểu”, Mobile gửi `POST /api/child-vocabulary-progresses/mark-learned` với child profile và vocabulary ID, kiểm tra response `isLearned` rồi mới cập nhật bản sao trên thiết bị. Lỗi lưu giữ sheet mở để thử lại. Lượt đánh dấu từ không còn gửi thêm `PUT /reading-logs/{id}/progress`; đọc truyện có luồng reading log riêng. Mobile không nạp lại trạng thái học cũ từ SharedPreferences để tránh coi cache cũ là sự thật; sau khi tải hồ sơ Child, app đọc summary Backend. Cần nghiệm thu đồng bộ sau đổi thiết bị. Mobile có parser CompositionJson; cần kiểm thử renderer/playback trên thiết bị thực.
+
+Tab Thành tích nay đọc `GET /api/child-vocabulary-progresses/child-profiles/{id}`, chỉ tính các bản ghi `isLearned=true` và không suy mọi từ của truyện đã đọc là đã học. Khi GET lỗi, thẻ vốn từ hiển thị `—` cùng lỗi và nút thử lại. Sau khi tải hồ sơ Child, AppState lấy lại trạng thái học từ summary Backend; không còn ghi bản sao SharedPreferences cho vốn từ. Cần nghiệm thu trên thiết bị và Backend deploy; source không chứng minh runtime đã chạy.
 
 ## Delta Backend 24/11/2026
 

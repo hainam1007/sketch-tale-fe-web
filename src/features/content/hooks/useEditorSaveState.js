@@ -1,4 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
+
+const dirtyEditorSources = new Map();
+
+function syncWindowDirtyState() {
+  if (typeof window !== "undefined") window.__sketchTaleContentEditorDirty = [...dirtyEditorSources.values()].some(Boolean);
+}
 
 export function isContentEditorDirty() {
   return typeof window !== "undefined" && window.__sketchTaleContentEditorDirty === true;
@@ -22,15 +28,18 @@ export function consumeApprovedContentEditorNavigation() {
 
 /** Shared dirty/save state for authoring forms. */
 export function useEditorSaveState({ dirty = false, isSaving = false, error = null, onDirtyChange } = {}) {
+  const sourceId = useId();
   const blocked = dirty || isSaving;
   useEffect(() => {
-    if (typeof window !== "undefined") window.__sketchTaleContentEditorDirty = Boolean(blocked);
-    onDirtyChange?.(blocked);
+    dirtyEditorSources.set(sourceId, Boolean(blocked));
+    syncWindowDirtyState();
+    onDirtyChange?.(blocked, sourceId);
     return () => {
-      if (typeof window !== "undefined") window.__sketchTaleContentEditorDirty = false;
-      onDirtyChange?.(false);
+      dirtyEditorSources.delete(sourceId);
+      syncWindowDirtyState();
+      onDirtyChange?.(false, sourceId);
     };
-  }, [blocked, onDirtyChange]);
+  }, [blocked, onDirtyChange, sourceId]);
 
   useEffect(() => {
     function warnBeforeUnload(event) {

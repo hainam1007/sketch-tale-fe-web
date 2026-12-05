@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { unzipSync } from "fflate";
 import { parseSrtSubtitles, readSrtFile } from "../utils/parseSrt";
 import { serializeCompositionString } from "../services/storyComposition";
 
@@ -25,12 +24,8 @@ export default function StoryPackageImport({ disabled, onImport, onBusy }) {
       if (selected.reduce((sum, file) => sum + file.size, 0) > 100 * 1024 * 1024) throw new Error("Gói truyện tối đa 100 MB.");
       let files = selected;
       if (zipped) {
-        let total = 0;
-        const entries = unzipSync(new Uint8Array(await selected[0].arrayBuffer()), { filter: (entry) => {
-          total += entry.originalSize;
-          if (total > 150 * 1024 * 1024) throw new Error("Gói giải nén vượt 150 MB.");
-          return !entry.name.endsWith("/");
-        } });
+        const { unzipStoryPackage } = await import("../services/storyPackageArchive");
+        const entries = await unzipStoryPackage(await selected[0].arrayBuffer());
         files = Object.entries(entries).map(([name, bytes]) => new File([bytes], name, { type: types[name.split(".").pop().toLowerCase()] || "" }));
       }
       const groups = new Map();

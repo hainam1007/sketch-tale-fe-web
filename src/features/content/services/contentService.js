@@ -1,6 +1,6 @@
 import { featureApiModes, featureApiRequest } from "../../../lib/api/featureApi";
 import { ApiError } from "../../../lib/api/errors";
-import { SESSION_KEY } from "../../../mocks/mockServer";
+import { SESSION_KEY } from "../../../lib/api/mockAdapter";
 import { deleteAsset, listAssets, uploadAsset, uploadContentAudio } from "./assetService";
 import { mergeContentMockOverlay, mergeMockStoryDraft, readContentMockOverlay, reconcileContentMockOverlay, removeMockSlot, removeMockQuizDraft, removeMockStoryDraftFields, saveMockPageOrder, saveMockSlotDraft, saveMockStoryDraft, summarizeLocalOnlyChanges } from "./contentMockOverlay";
 import { normalizeStory } from "../models";
@@ -563,7 +563,7 @@ async function writeBackendPageAndVerify({ pageId, payload, currentPage, timings
   }
 
   const updatePayload = { text: baseline.rawText, status: baseline.status, ...payload };
-  if (isApiStringPlaceholder(baseline.rawText) && !String(updatePayload.text ?? "").trim()) {
+  if (!String(updatePayload.text ?? "").trim()) {
     updatePayload.text = API_STRING_PLACEHOLDER;
   }
   const expectedComposition = mode === "replace" ? payload.compositionJson ?? "" : baseline.compositionJson;
@@ -606,9 +606,8 @@ async function writeBackendPageAndVerify({ pageId, payload, currentPage, timings
 async function getBackendEditor({ storyId, signal, includeLocalChanges = true }) {
   const [story, pageResponse, roleResponse, quizResponse] = await Promise.all([
     contentRequest({ path: `/story-template/stories/${storyId}`, signal }),
-    // `GET /storypage-template/pages/{id}` is duplicated in the backend with
-    // the same route template for story and page IDs. Use the Content Manager
-    // all-pages route to avoid ASP.NET's ambiguous route match (500).
+    // The Content Manager all-pages route includes inactive pages, which the
+    // editor needs to preserve the complete server order during reordering.
     contentRequest({ path: `/storypage-template/all-pages/${storyId}`, signal }),
     contentRequest({ path: `/story-template/${storyId}/all-roles`, signal }),
     contentRequest({ path: `/story-template/${storyId}/all-quizzes`, signal }),
@@ -822,7 +821,10 @@ async function validateBackendStory({ storyId, signal, story: currentStory }) {
 
 async function listBackendStories({ search, status, category, sort, page, pageSize, signal }) {
   const response = await contentRequest({ path: "/story-template/all-stories", signal });
-  const rows = responseRows(response);
+  return selectStories(responseRows(response), { search, status, category, sort, page, pageSize });
+}
+
+function selectStories(rows, { search = "", status = "all", category = "all", sort = "updated_desc", page = 1, pageSize = 10 } = {}) {
   const normalizedSearch = search.trim().toLowerCase();
   const filtered = rows
     .map(normalizeBackendStory)
@@ -856,7 +858,12 @@ async function getBackendStatistics(signal) {
   const userId = session?.userId || session?.user?.id;
   if (!isBackendUuid(userId)) throw new ApiError({ status: 401, code: "CONTENT_STATISTICS_USER_REQUIRED", message: "Không xác định được tài khoản. Vui lòng đăng nhập lại." });
   const response = await contentRequest({ path: "/story-template/all-stories", signal });
-  const source = responseRows(response);
+  return selectStatistics(responseRows(response), userId);
+}
+
+function selectStatistics(source, userId) {
+  if (!isBackendUuid(userId)) throw new ApiError({ status: 401, code: "CONTENT_STATISTICS_USER_REQUIRED", message: "Không xác định được tài khoản. Vui lòng đăng nhập lại." });
+  const unavailable = { analyticsAvailable: false, summary: {}, trend: [], topStories: [], stories: [], catalogAvailable: false };
   const scopeIncomplete = source.some((story) => !isBackendUuid(story.createBy));
   const stories = source
     .filter((story) => isBackendUuid(story.createBy) && story.createBy.toLowerCase() === userId.toLowerCase())
@@ -893,6 +900,9 @@ function decorateStoryCoverAsset(story, storyId, payload) {
 }
 
 export const contentService = {
+  listStoryCatalog: async ({ signal } = {}) => responseRows(await contentRequest({ path: "/story-template/all-stories", signal })),
+  selectStories,
+  selectStatistics,
   listStories: ({ search = "", status = "all", category = "all", sort = "updated_desc", page = 1, pageSize = 10, signal } = {}) => {
     if (featureApiModes.content === "real") {
       return listBackendStories({ search, status, category, sort, page, pageSize, signal });

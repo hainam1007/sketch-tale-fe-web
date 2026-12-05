@@ -8,9 +8,21 @@ import { parentProfileService } from "../services/parentProfileService";
 import { moduleApiModes } from "../../../lib/api/featureApi";
 import "../parent.css";
 
-const emptyCredentials = { username: "", password: "", nickName: "" };
+const emptyCredentials = { username: "", password: "", nickName: "", birthYear: "", gender: "" };
+
+function getAgeGroup(birthYear, currentYear = new Date().getFullYear()) {
+  const year = Number(birthYear);
+  if (!Number.isInteger(year)) return "";
+
+  const age = currentYear - year;
+  if (age <= 7) return "Ag6to7";
+  if (age <= 10) return "Age8to10";
+  return "Age11to12";
+}
 
 export default function NewChildPage() {
+  const currentYear = new Date().getFullYear();
+  const birthYearOptions = Array.from({ length: currentYear }, (_, index) => currentYear - index);
   const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
   const [syncWarning, setSyncWarning] = useState("");
@@ -57,7 +69,17 @@ export default function NewChildPage() {
   function submit(event) {
     event.preventDefault();
     if (createdAccount || accountMutation.isPending) return;
-    accountMutation.mutate(credentials);
+    const ageGroup = getAgeGroup(credentials.birthYear, currentYear);
+    if (!ageGroup) {
+      return;
+    }
+    accountMutation.mutate({
+      username: credentials.username,
+      password: credentials.password,
+      nickName: credentials.nickName,
+      ageGroup,
+      gender: credentials.gender === "" ? null : credentials.gender === "true",
+    });
   }
 
   function startAnotherAccount() {
@@ -126,6 +148,30 @@ export default function NewChildPage() {
                 <div className="parent-field">
                   <label htmlFor="child-account-nickname">Tên hiển thị <span>*</span></label>
                   <input id="child-account-nickname" maxLength={60} required value={credentials.nickName} onChange={(event) => setCredentials((current) => ({ ...current, nickName: event.target.value }))} />
+                </div>
+                <div className="parent-field">
+                  <label htmlFor="child-account-birth-year">Năm sinh <span>*</span></label>
+                  <select
+                    id="child-account-birth-year"
+                    required
+                    value={credentials.birthYear}
+                    onChange={(event) => setCredentials((current) => ({ ...current, birthYear: event.target.value }))}
+                  >
+                    <option value="" disabled>Chọn năm sinh</option>
+                    {birthYearOptions.map((year) => <option key={year} value={year}>{year}</option>)}
+                  </select>
+                </div>
+                <div className="parent-field">
+                  <label htmlFor="child-account-gender">Giới tính</label>
+                  <select
+                    id="child-account-gender"
+                    value={credentials.gender}
+                    onChange={(event) => setCredentials((current) => ({ ...current, gender: event.target.value }))}
+                  >
+                    <option value="">Chưa muốn cung cấp</option>
+                    <option value="true">Nam</option>
+                    <option value="false">Nữ</option>
+                  </select>
                 </div>
               </div>
               <aside className="parent-form-aside">
