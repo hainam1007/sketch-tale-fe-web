@@ -5,6 +5,7 @@ import {
   ChartLineUp,
   ClockCounterClockwise,
   Coins,
+  Flag,
   GraduationCap,
   House,
   List,
@@ -32,6 +33,7 @@ const roleNavigation = {
     { to: "/parent/children", label: "Hồ sơ bé", icon: UsersThree },
     { to: "/parent/plan", label: "Gói sử dụng", icon: Package },
     { to: "/parent/library", label: "Thư viện truyện", icon: BookOpen },
+    { to: "/parent/content-reports", label: "Báo cáo truyện", icon: Flag },
   ],
   [ROLES.CONTENT]: [
     { to: "/content", label: "Tổng quan", icon: House, end: true },

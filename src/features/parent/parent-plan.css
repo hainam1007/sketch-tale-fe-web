@@ -167,13 +167,13 @@
 .plan-option-card-plus { z-index: 1; overflow: visible; border: 2px solid #d9bd68; background: linear-gradient(150deg, #fff9e8 0%, #fffefa 62%); box-shadow: 0 13px 30px rgb(141 100 8 / 10%), inset 0 0 0 1px rgb(255 255 255 / 82%); transform: translateY(-4px); }
 .plan-option-card-plus:hover { border-color: #c9a846; box-shadow: 0 17px 34px rgb(141 100 8 / 14%), inset 0 0 0 1px rgb(255 255 255 / 82%); transform: translateY(-6px); }
 .plan-option-card-plus.is-current { border-color: #d9bd68; background: linear-gradient(150deg, #fff9e8 0%, #fffefa 62%); box-shadow: 0 13px 30px rgb(141 100 8 / 10%); }
-.plan-option-highlight-badge { position: absolute; top: -14px; right: 20px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1px solid #ddc16c; border-radius: 10px; color: #775d1c; background: #fff4d2; box-shadow: 0 3px 8px rgb(106 75 10 / 12%); transform: rotate(8deg); }
+.plan-option-highlight-badge { position: absolute; top: -17px; right: 50%; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1px solid #ddc16c; border-radius: 10px; color: #775d1c; background: #fff4d2; box-shadow: 0 3px 8px rgb(106 75 10 / 12%); transform: translateX(50%) rotate(8deg); }
 .plan-option-card-family { background: #f5f7f1; border-color: #dce4d5; }
-.plan-option-topline { display: flex; justify-content: space-between; gap: 8px; min-height: 28px; color: #8c7d54; font-size: 10px; letter-spacing: 1.15px; }
+.plan-option-topline { position: absolute; top: 24px; right: 23px; left: 23px; display: flex; justify-content: flex-end; gap: 8px; min-height: 0; color: #8c7d54; font-size: 10px; letter-spacing: 1.15px; }
 .plan-option-card-pro .plan-option-topline { color: #b7c5d5; }
 .plan-current-label { color: #6a8b70; }
 .plan-option-card-pro .plan-current-label { color: #f4ca61; }
-.plan-option-name { display: flex; align-items: center; gap: 8px; margin-top: 11px; }
+.plan-option-name { display: flex; align-items: center; gap: 8px; margin-top: 0; }
 .plan-option-name h3 { margin: 0; color: #202b42; font-size: 27px; letter-spacing: -.85px; }
 .plan-option-card-pro .plan-option-name h3 { color: #fff; }
 .plan-option-name svg { color: #678a6d; }
@@ -197,8 +197,10 @@
 .plan-option-card-pro .plan-option-disabled { border-color: rgb(255 255 255 / 20%); color: #d7e6f7; background: rgb(255 255 255 / 7%); }
 .plan-option-footnote { color: #898d91; font-size: 11px; font-weight: 800; }
 .plan-current-card-unavailable { border-color: #e5e1d4; background: #faf8f2; }
-.plan-current-card-unavailable h2 { margin: 8px 0; font-size: 24px; }
-.plan-current-card-unavailable p { max-width: 66ch; color: #626b76; line-height: 1.6; }
+.plan-current-card.plan-current-card-unavailable { gap: 20px; padding: 22px 28px; }
+.plan-current-card-unavailable h2 { margin: 5px 0; font-size: 24px; }
+.plan-current-card-unavailable p { max-width: 66ch; color: #626b76; line-height: 1.45; }
+.plan-current-card-unavailable .plan-current-meta { gap: 12px; }
 .plan-catalog-empty { padding: 24px; border: 1px dashed #d7d2c4; border-radius: 14px; color: #626b76; text-align: center; }
 
 .parent-plan-payment-backdrop { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 22px; background: rgb(22 31 46 / 48%); backdrop-filter: blur(6px); }
@@ -277,6 +279,7 @@
   .plan-page-heading h1 { font-size: 32px; }
   .plan-page-heading p:not(.workspace-eyebrow) { font-size: 13px; }
   .plan-current-card { padding: 23px 20px; border-radius: 18px; }
+  .plan-current-card.plan-current-card-unavailable { gap: 16px; padding: 18px 20px; }
   .plan-current-title-row h2 { font-size: 33px; }
   .plan-current-actions { align-items: stretch; flex-direction: column; }
   .plan-current-actions .workspace-button { width: 100%; }

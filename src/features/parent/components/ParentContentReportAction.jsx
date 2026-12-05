@@ -114,10 +114,14 @@ export default function ParentContentReportAction({ story }) {
           <section className="parent-report-dialog" role="dialog" aria-modal="true" aria-labelledby="parent-report-title">
             <button className="parent-report-close" type="button" aria-label="Đóng" disabled={mutation.isPending} onClick={() => setOpen(false)}><X size={20} /></button>
             {sent ? (
-              <div className="parent-report-result" role="status">
+              <div className="parent-report-result">
                 <p className="workspace-eyebrow">ĐÃ TIẾP NHẬN</p>
                 <h2 id="parent-report-title">Cảm ơn bạn đã báo cáo</h2>
                 <p>Đã gửi báo cáo về {submittedTarget}.</p>
+                <div className="parent-report-result-actions">
+                  <Link className="workspace-button" to="/parent/content-reports">Xem báo cáo</Link>
+                  <button className="workspace-button workspace-button-quiet" type="button" onClick={() => setOpen(false)}>Đóng</button>
+                </div>
               </div>
             ) : (
               <form onSubmit={submit}>

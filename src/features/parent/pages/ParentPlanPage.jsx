@@ -158,11 +158,6 @@ export default function ParentPlanPage() {
             </div>
           )}
         </dl>
-        {plansQuery.isSuccess && (
-          <span className="plan-options-count plan-options-intro-count">
-            {plans.length} gói
-          </span>
-        )}
       </section>
 
       <section
@@ -292,9 +287,6 @@ function PlanOptionCard({ plan, currentPlanId, currentPlan, canCheckout, onSelec
       className={`plan-option-card plan-option-card-${plan.styleKey || plan.id} ${isFeatured ? "plan-option-card-plus" : ""} ${isCurrent ? "is-current" : ""}`}
     >
       <div className="plan-option-topline">
-        <span>
-          {plan.name === "Free" ? "BẮT ĐẦU CƠ BẢN" : "GÓI SKETCHTALE"}
-        </span>
         {isFeatured && (
           <span className="plan-option-highlight-badge" title="Gói Plus">
             <Crown size={16} weight="fill" aria-hidden="true" />

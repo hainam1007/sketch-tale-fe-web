@@ -95,20 +95,20 @@
   min-height: 132px;
   padding: 24px 28px;
   overflow: hidden;
-  border: 1px solid #335367;
+  border: 1px solid #ead7a4;
   border-radius: 22px;
-  color: #fff;
-  background: linear-gradient(112deg, #132e55 0%, #1b465c 66%, #315f59 100%);
-  box-shadow: 0 14px 30px #17335230, inset 0 1px #ffffff24;
+  color: #202b42;
+  background: linear-gradient(112deg, #fff3cf 0%, #fffaf0 66%, #f4f5e9 100%);
+  box-shadow: 0 12px 28px #70571f14, inset 0 1px #ffffffc9;
 }
 .family-workspace:has(.family-child-heading) .family-child-heading::before {
   position: absolute;
   z-index: 0;
   inset: 0;
   background:
-    radial-gradient(circle at 88% 4%, #ffd36a48 0 3px, transparent 4px),
-    radial-gradient(ellipse at 88% 0%, #f6c95b3d 0, transparent 18rem),
-    radial-gradient(circle at 72% 100%, #a4c6a923 0, transparent 14rem);
+    radial-gradient(circle at 88% 4%, #edc34d54 0 3px, transparent 4px),
+    radial-gradient(ellipse at 88% 0%, #f4c54238 0, transparent 18rem),
+    radial-gradient(circle at 72% 100%, #c9d2a52e 0, transparent 14rem);
   content: "";
   pointer-events: none;
 }
@@ -117,31 +117,32 @@
   z-index: 1;
 }
 .family-workspace:has(.family-child-heading) .family-child-heading .family-avatar {
-  border: 3px solid #fff4d6;
+  border: 3px solid #fff;
   background: #f5ce6a;
-  box-shadow: 0 5px 16px #081c3c55;
+  box-shadow: 0 4px 12px #70571f24;
 }
 .family-workspace:has(.family-child-heading) .family-child-heading .workspace-eyebrow {
-  color: #f7d56f;
+  color: #8a6713;
 }
 .family-workspace:has(.family-child-heading) .family-child-heading h1 {
   margin: 4px 0 8px;
-  color: #fff;
+  color: #202b42;
   font-size: clamp(30px, 3.4vw, 42px);
   letter-spacing: -1.2px;
   line-height: 1.05;
   text-wrap: balance;
 }
 .family-workspace:has(.family-child-heading) .family-child-heading p:not(.workspace-eyebrow) {
-  color: #e1e9e8;
+  color: #66707d;
 }
 .family-workspace:has(.family-child-heading) .family-switch {
-  color: #e6edeb;
+  color: #6f6757;
 }
 .family-workspace:has(.family-child-heading) .family-switch select {
-  border-color: #f1d88e;
-  background: #fffaf0;
-  box-shadow: 0 3px 10px #081c3c20;
+  border-color: #e6cc7d;
+  color: #26364d;
+  background: #fffefa;
+  box-shadow: 0 3px 10px #70571f12;
 }
 .family-workspace:has(.family-child-heading) .family-tabs {
   justify-content: center;
@@ -163,13 +164,19 @@
   transition: color 180ms ease, background 180ms ease, transform 180ms ease;
 }
 .family-workspace:has(.family-child-heading) .family-tabs a.active {
-  color: #fff;
-  background: #173754;
-  box-shadow: 0 4px 10px #1737542b;
+  color: #2c250f;
+  background: #f4c542;
+  box-shadow: 0 4px 10px #b5871f2b;
 }
 .family-workspace:has(.family-child-heading) .family-tabs a:hover:not(.active) {
-  color: #173754;
+  color: #2c250f;
   background: #f3e5c4;
+}
+.family-workspace:has(.family-child-heading) .family-range button[aria-pressed="true"] {
+  border-color: #e2b632;
+  color: #2c250f;
+  background: #f4c542;
+  box-shadow: 0 3px 8px #b5871f24;
 }
 .family-workspace:has(.family-child-heading) .family-panel,
 .family-workspace:has(.family-child-heading) .family-metrics article {
