@@ -20,6 +20,99 @@ const timed = new Set([
 ]);
 const grouped = new Set(["revenue", "users", "reading", "aiCredits"]);
 
+function responseRows(value, label) {
+  const rows = Array.isArray(value) ? value : value?.items;
+  if (!Array.isArray(rows)) throw new Error(`${label} không đúng định dạng.`);
+  return rows;
+}
+
+function field(row, camel, pascal = camel[0].toUpperCase() + camel.slice(1)) {
+  return row?.[camel] ?? row?.[pascal];
+}
+
+function storyId(value) {
+  return String(value ?? "").toLowerCase();
+}
+
+function isPublished(status) {
+  return (
+    status === 2 ||
+    ["2", "active", "published"].includes(
+      String(status ?? "").trim().toLowerCase(),
+    )
+  );
+}
+
+async function getStoriesDashboard(signal, topLimit = 10) {
+  const query = new URLSearchParams({ topLimit: String(topLimit) });
+  const value = await apiRequest({
+    path: `/admin/dashboard/stories?${query}`,
+    signal,
+    forceReal: true,
+  });
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Dữ liệu dashboard truyện không đúng định dạng.");
+  return value;
+}
+
+async function getStoryCatalog(signal) {
+  const value = await apiRequest({
+    path: "/story-template/all-stories",
+    signal,
+    forceReal: true,
+  });
+  return responseRows(value, "Danh sách truyện");
+}
+
+function buildStoryAnalytics(dashboard, catalog) {
+  const storiesById = new Map(
+    catalog.map((story) => [
+      storyId(field(story, "id")),
+      {
+        status: field(story, "status"),
+        themeId: storyId(field(story, "educationThemeId")),
+      },
+    ]),
+  );
+  const themes = (Array.isArray(field(dashboard, "storiesByTheme"))
+    ? field(dashboard, "storiesByTheme")
+    : []
+  ).map((theme) => ({ ...theme, publishedStoryReadingSessionsCount: 0 }));
+  const themesById = new Map(
+    themes.map((theme) => [storyId(field(theme, "educationThemeId")), theme]),
+  );
+  const publishedReads = (Array.isArray(field(dashboard, "mostReadStories"))
+    ? field(dashboard, "mostReadStories")
+    : []
+  )
+    .filter((story) => {
+      const meta = storiesById.get(storyId(field(story, "storyTemplateId")));
+      return meta && isPublished(meta.status);
+    })
+    .map((story) => {
+      const meta = storiesById.get(storyId(field(story, "storyTemplateId")));
+      const theme = themesById.get(meta.themeId);
+      const totalReadingSessions = field(story, "totalReadingSessions") ?? 0;
+      if (theme && Number.isFinite(totalReadingSessions)) {
+        theme.publishedStoryReadingSessionsCount += totalReadingSessions;
+      }
+      return story;
+    })
+    .filter((story) => (field(story, "totalReadingSessions") ?? 0) > 0)
+    .sort(
+      (a, b) =>
+        (field(b, "totalReadingSessions") ?? 0) -
+        (field(a, "totalReadingSessions") ?? 0),
+    )
+    .slice(0, 10);
+
+  return {
+    ...dashboard,
+    storiesByTheme: themes,
+    mostReadPublishedStories: publishedReads,
+  };
+}
+
 export const adminDashboardService = {
   async get(section, { signal, fromDate, toDate, groupBy } = {}) {
     if (!paths[section]) throw new Error("Nhóm dashboard không hợp lệ.");
@@ -38,6 +131,26 @@ export const adminDashboardService = {
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new Error("Dữ liệu dashboard không đúng định dạng.");
     return value;
+  },
+  async getStoryAnalytics({ signal } = {}) {
+    const [initialDashboard, catalog] = await Promise.all([
+      getStoriesDashboard(signal),
+      getStoryCatalog(signal),
+    ]);
+    const initialRows = responseRows(
+      field(initialDashboard, "mostReadStories") ?? [],
+      "Danh sách truyện được đọc",
+    );
+    const totalStories = Math.max(
+      Number(field(initialDashboard, "totalStoryTemplates")) || 0,
+      catalog.length,
+    );
+    const topLimit = Math.max(10, totalStories);
+    const dashboard =
+      initialRows.length < totalStories
+        ? await getStoriesDashboard(signal, topLimit)
+        : initialDashboard;
+    return buildStoryAnalytics(dashboard, catalog);
   },
   async getReports({ signal } = {}) {
     const value = await apiRequest({

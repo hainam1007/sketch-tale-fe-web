@@ -38,7 +38,9 @@ export default function AuthProvider({ children }) {
         }
       } catch (error) {
         if (active && revision === restoreRevision) {
-          const isInvalidSession = [401, 423].includes(error?.status) || (isRealApi && !hasAccessToken());
+          // The HTTP boundary clears tokens when refresh is rejected. A 401
+          // from /auth/profile alone does not prove the refresh token expired.
+          const isInvalidSession = error?.status === 423 || (isRealApi && !hasAccessToken());
           const cachedUser = isInvalidSession ? null : authService.getCachedUser();
           if (cachedUser) {
             setSession({ status: "authenticated", user: cachedUser });

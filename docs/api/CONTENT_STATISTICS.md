@@ -1,5 +1,11 @@
 # Hiệu quả nội dung — cập nhật source 05/12/2026
 
+## Dashboard Admin — API mix hiện tại 05/12/2026
+
+Biểu đồ truyện dùng `GET /api/admin/dashboard/stories` kết hợp `GET /api/story-template/all-stories`. FE lấy trạng thái và `educationThemeId` từ danh mục, tăng `topLimit` tới số template để lọc `mostReadStories` còn truyện Active, rồi cộng lượt đọc theo chủ đề. Top lượt đọc vì vậy không bị giới hạn vào 10 truyện trước khi lọc. Số liệu là toàn hệ thống, mọi thời điểm; API không lọc theo `CreateBy` hoặc khoảng ngày.
+
+API hiện có chỉ trả số GeneratedStory cá nhân hóa theo chủ đề (`storiesByTheme[].personalizedStoriesCount`), không có số theo từng template. Biểu đồ thứ tư xếp hạng chủ đề theo số GeneratedStory ở mọi trạng thái truyện; không thể lọc riêng bản cá nhân hóa của truyện Active hoặc xếp hạng theo từng truyện từ contract hiện có. Biểu đồ vòng đời vẫn dùng các tổng trạng thái từ dashboard.
+
 ## Delta `b9765c7`: CM đọc được dashboard nhưng số liệu vẫn toàn hệ thống
 
 `AdminDashboardController` chuyển quyền xuống từng action. Hai GET `/api/admin/dashboard/stories` và `/api/admin/dashboard/reading` cho `Admin,admin,ContentManager,content manager`; sáu GET khác vẫn chỉ Admin. Đây là quyền trong source đã pull, chưa xác minh Swagger/runtime của bản deploy hoặc thử token CM.
@@ -7,7 +13,7 @@
 | GET | Dữ liệu dùng được cho UI | Giới hạn nghiệp vụ |
 | --- | --- | --- |
 | `/api/admin/dashboard/reading?fromDate&toDate&groupBy=day|month` | `totalReadingSessions`, `completedReadingSessions`, `participatingChildrenCount`, `totalReadDurationMinutes`, `completionRatePercentage`, quiz và `readingByTime` | Tổng toàn hệ thống. Service lọc thời gian theo `ReadingLog.CreatedAt`/quiz; không lọc truyện theo tác giả CM. Nhãn UI phải nói “Toàn hệ thống”, không nói “truyện của bạn”. |
-| `/api/admin/dashboard/stories?topLimit=10` | Số template/generated, phân bố theme, `mostReadStories` gồm `storyTemplateId`, `totalReadingSessions`, `completedReadingSessions`, `uniqueChildrenReaders`, `totalReadDurationSeconds` | Tổng/top toàn hệ thống, mọi thời gian; không nhận fromDate/toDate và chỉ trả top N. Không suy ra lượt đọc bằng 0 cho truyện vắng khỏi top. |
+| `/api/admin/dashboard/stories?topLimit=N` | Số template/generated, `StoriesByTheme`, `mostReadStories` | Tổng/top toàn hệ thống, mọi thời gian; không nhận fromDate/toDate. FE yêu cầu N bằng số template để nhận đủ danh sách top, sau đó ghép trạng thái/chủ đề từ `/api/story-template/all-stories`. |
 
 FE `contentService.getStatistics()` ở source hiện tại vẫn chỉ lấy `GET /api/story-template/all-stories`, lọc `createBy` để dựng catalog; chưa gọi hai dashboard GET. Có thể nối số liệu toàn hệ thống với nhãn rõ phạm vi, nhưng không thể ghép aggregate `/reading` thành hiệu quả riêng của CM hay biến `mostReadStories` thành danh sách đầy đủ theo từng truyện. BE cần endpoint lọc theo CM ở server và thống kê theo StoryTemplate + khoảng ngày nếu sản phẩm muốn báo cáo “truyện của tôi”. Phần kiểm tra 03/12 phía dưới là snapshot trước hai commit mới.
 

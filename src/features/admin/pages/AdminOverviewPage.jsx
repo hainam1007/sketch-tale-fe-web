@@ -19,7 +19,6 @@ const sections = [
   "reports",
 ];
 const timeless = new Set(["stories", "moderation", "reports"]);
-const allTime = "Toàn thời gian · không áp dụng bộ lọc ngày";
 const number = (value) => typeof value === "number" && Number.isFinite(value);
 const dashboardNumber = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 const fmt = (value, unit = "") =>
@@ -167,7 +166,6 @@ function Chart({
   category = "period",
   lines,
   unit,
-  period,
   temporal = false,
   pie = false,
 }) {
@@ -222,7 +220,8 @@ function Chart({
       }).format(pieTotal ? (value / pieTotal) * 100 : 0),
     };
   });
-  const width = Math.max(580, (data?.length ?? 0) * 76 + 100);
+  const compactTemporal = temporal && (data?.length ?? 0) <= 4;
+  const width = Math.max(404, (data?.length ?? 0) * 76 + 100);
   const plotWidth = width - 100;
   const step = plotWidth / Math.max(data?.length ?? 0, 1);
   const tooltip =
@@ -230,7 +229,6 @@ function Chart({
   return (
     <article className="ao-chart" aria-label={title}>
       <h3>{title}</h3>
-      <p className="ao-scope">{period}</p>
       {!pie && (
         <div className="ao-legend">
           {lines.map((line, index) => (
@@ -308,14 +306,18 @@ function Chart({
             </p>
           )}
           <div
-            className="ao-chart-scroll"
-            tabIndex={0}
+            className={`ao-chart-scroll ao-temporal-plot${compactTemporal ? " ao-chart-scroll-fit" : ""}`}
+            tabIndex={compactTemporal ? undefined : 0}
             role="region"
-            aria-label={`${title}, cuộn ngang để xem các kỳ`}
+            aria-label={
+              compactTemporal ? title : `${title}, cuộn ngang để xem các kỳ`
+            }
           >
             <svg
-              width={width}
+              width={compactTemporal ? "100%" : width}
               height="270"
+              viewBox={compactTemporal ? `0 0 ${width} 270` : undefined}
+              preserveAspectRatio={compactTemporal ? "none" : undefined}
               role="img"
               aria-label={`${title}. Trục ngang: thời gian. Trục dọc: ${unit}.`}
             >
@@ -463,7 +465,7 @@ function Chart({
           <div className="ao-chart-scroll">
             <table>
               <caption>
-                {title} · {period}
+                {title}
               </caption>
               <thead>
                 <tr>
@@ -501,12 +503,14 @@ export default function AdminOverviewPage() {
     queries: sections.map((section) => ({
       queryKey: [
         ...queryKeys.adminOverview(user.id),
-        section,
+        section === "stories" ? "stories-mixed-analytics-v1" : section,
         ...(timeless.has(section) ? [] : [filter]),
       ],
       queryFn: ({ signal }) =>
         section === "reports"
           ? adminDashboardService.getReports({ signal })
+          : section === "stories"
+            ? adminDashboardService.getStoryAnalytics({ signal })
           : adminDashboardService.get(section, { ...filter, signal }),
       staleTime: 30_000,
       retry: false,
@@ -542,6 +546,26 @@ export default function AdminOverviewPage() {
       "totalQuizAnswers",
     ),
   }));
+  const topicReadRanking = list(d.stories.storiesByTheme)
+    ?.filter((row) => number(row?.publishedStoryReadingSessionsCount) && row.publishedStoryReadingSessionsCount > 0)
+    .slice()
+    .sort((a, b) => {
+      const aReads = number(a?.publishedStoryReadingSessionsCount)
+        ? a.publishedStoryReadingSessionsCount
+        : -1;
+      const bReads = number(b?.publishedStoryReadingSessionsCount)
+        ? b.publishedStoryReadingSessionsCount
+        : -1;
+      return bReads - aReads || String(a?.themeNameVi ?? "").localeCompare(String(b?.themeNameVi ?? ""));
+    });
+  const personalizedThemeRanking = list(d.stories.storiesByTheme)
+    ?.filter((row) => number(row?.personalizedStoriesCount) && row.personalizedStoriesCount > 0)
+    .slice()
+    .sort((a, b) => {
+      const aCount = number(a?.personalizedStoriesCount) ? a.personalizedStoriesCount : -1;
+      const bCount = number(b?.personalizedStoriesCount) ? b.personalizedStoriesCount : -1;
+      return bCount - aCount || String(a?.themeNameVi ?? "").localeCompare(String(b?.themeNameVi ?? ""));
+    });
   const queue = Array.isArray(q.reports.data)
     ? q.reports.data
         .filter((row) =>
@@ -628,7 +652,6 @@ export default function AdminOverviewPage() {
       <Group
         title="Kinh doanh"
         query={q.revenue}
-        label={scope(d.revenue, filter)}
       >
         <div className="ao-metrics ao-metrics-centered">
           <Metric label="Doanh thu" value={d.revenue.totalRevenue} unit="VND" />
@@ -645,7 +668,6 @@ export default function AdminOverviewPage() {
             rows={d.revenue.revenueByTime}
             lines={series(["revenue", "Doanh thu"])}
             unit="VND"
-            period={scope(d.revenue, filter)}
           />
           <Chart
             title="Cơ cấu doanh thu theo gói"
@@ -653,7 +675,6 @@ export default function AdminOverviewPage() {
             category="planName"
             lines={series(["totalRevenue", "Doanh thu"])}
             unit="VND"
-            period={scope(d.revenue, filter)}
             pie
           />
         </div>
@@ -663,10 +684,9 @@ export default function AdminOverviewPage() {
           category="planName"
           lines={series(["transactionsCount", "Giao dịch mua"])}
           unit="lượt"
-          period={scope(d.revenue, filter)}
         />
       </Group>
-      <Group title="Người dùng" query={q.users} label={scope(d.users, filter)}>
+      <Group title="Người dùng" query={q.users}>
         <div className="ao-metrics">
           <Metric
             label="Tổng người dùng"
@@ -691,14 +711,12 @@ export default function AdminOverviewPage() {
               ["newChildrenCount", "Hồ sơ trẻ mới"],
             )}
             unit="người / hồ sơ"
-            period={scope(d.users, filter)}
           />
         </div>
       </Group>
       <Group
         title="Gói sử dụng"
         query={q.subscriptions}
-        label={`${dateLabel(d.subscriptions.fromDate ?? filter.fromDate)} – ${dateLabel(d.subscriptions.toDate ?? filter.toDate)}`}
       >
         <div className="ao-metrics">
           <Metric
@@ -725,7 +743,6 @@ export default function AdminOverviewPage() {
             category="planName"
             lines={series(["totalPurchases", "Lượt mua"])}
             unit="lượt mua"
-            period={`${dateLabel(filter.fromDate)} – ${dateLabel(filter.toDate)}`}
             pie
           />
           <Chart
@@ -737,17 +754,11 @@ export default function AdminOverviewPage() {
               ["renewalsCount", "Gia hạn"],
             )}
             unit="lượt"
-            period={`${dateLabel(filter.fromDate)} – ${dateLabel(filter.toDate)}`}
           />
         </div>
       </Group>
-      <Group title="Nội dung" query={q.stories} label={allTime}>
+      <Group title="Truyện" query={q.stories} label="Số liệu tổng hợp toàn hệ thống">
         <div className="ao-metrics">
-          <Metric
-            label="Truyện mẫu"
-            value={d.stories.totalStoryTemplates}
-            unit="truyện"
-          />
           <Metric
             label="Truyện đã xuất bản"
             value={d.stories.publishedStoryTemplates}
@@ -757,49 +768,50 @@ export default function AdminOverviewPage() {
             label="Truyện cá nhân hóa"
             value={d.stories.totalPersonalizedStories}
             unit="truyện"
+            note="Tổng hệ thống, mọi trạng thái truyện"
           />
         </div>
         <div className="ao-charts">
           <Chart
-            title="Truyện theo chủ đề"
-            rows={d.stories.storiesByTheme}
+            title="Chủ đề có nhiều lượt đọc nhất · truyện đã xuất bản"
+            rows={topicReadRanking}
             category="themeNameVi"
-            lines={series(
-              ["totalTemplatesCount", "Truyện mẫu"],
-              ["publishedTemplatesCount", "Đã xuất bản"],
-            )}
-            unit="truyện"
-            period={allTime}
+            lines={series(["publishedStoryReadingSessionsCount", "Lượt đọc"])}
+            unit="lượt đọc"
           />
           <Chart
-            title="Trạng thái truyện mẫu"
+            title="Kiểm soát trạng thái nội dung"
             rows={[
-              ["Đã xuất bản", d.stories.publishedStoryTemplates],
-              ["Bản nháp + chờ duyệt", d.stories.draftOrPendingStoryTemplates],
-              ["Ngừng hoạt động + lưu trữ", d.stories.inactiveStoryTemplates],
-            ].map(([label, count]) => ({ label, count }))}
+              { label: "Tổng truyện đã tạo", count: d.stories.totalStoryTemplates },
+              { label: "Đã xuất bản", count: d.stories.publishedStoryTemplates },
+              { label: "Nháp + chờ duyệt", count: d.stories.draftOrPendingStoryTemplates },
+              { label: "Ngừng hoạt động + lưu trữ", count: d.stories.inactiveStoryTemplates },
+            ]}
             category="label"
-            lines={series(["count", "Truyện mẫu"])}
+            lines={series(["count", "Số truyện"])}
             unit="truyện"
-            period={allTime}
           />
         </div>
-        <Chart
-          title="Top 10 truyện được đọc"
-          rows={d.stories.mostReadStories}
-          category="title"
-          lines={series(
-            ["totalReadingSessions", "Lượt đọc"],
-            ["completedReadingSessions", "Lượt hoàn thành"],
-          )}
-          unit="lượt"
-          period={allTime}
-        />
+        <div className="ao-charts">
+          <Chart
+            title="Top truyện đã xuất bản theo lượt đọc"
+            rows={d.stories.mostReadPublishedStories}
+            category="title"
+            lines={series(["totalReadingSessions", "Lượt đọc"])}
+            unit="lượt đọc"
+          />
+          <Chart
+            title="Top chủ đề theo số truyện cá nhân hóa · mọi trạng thái"
+            rows={personalizedThemeRanking}
+            category="themeNameVi"
+            lines={series(["personalizedStoriesCount", "Truyện cá nhân hóa"])}
+            unit="truyện"
+          />
+        </div>
       </Group>
       <Group
         title="Hoạt động đọc và quiz"
         query={q.reading}
-        label={scope(d.reading, filter)}
       >
         <div className="ao-metrics">
           <Metric
@@ -831,7 +843,7 @@ export default function AdminOverviewPage() {
             unit="%"
           />
         </div>
-        <div className="ao-charts">
+        <div className="ao-charts ao-charts-even">
           <Chart
             title="Lượt đọc theo thời gian"
             temporal
@@ -841,7 +853,6 @@ export default function AdminOverviewPage() {
               ["completedSessions", "Hoàn thành"],
             )}
             unit="lượt"
-            period={scope(d.reading, filter)}
           />
           <Chart
             title="Tỷ lệ hoàn thành và độ chính xác quiz"
@@ -852,17 +863,12 @@ export default function AdminOverviewPage() {
               ["quizAccuracyPercentage", "Độ chính xác quiz"],
             )}
             unit="%"
-            period={scope(d.reading, filter)}
           />
         </div>
-        <p className="ao-note">
-          Tỷ lệ hiển thị — khi không có lượt đọc hoặc câu trả lời làm mẫu số.
-        </p>
       </Group>
       <Group
         title="AI và credit"
         query={q.aiCredits}
-        label={scope(d.aiCredits, filter)}
       >
         <div className="ao-metrics">
           <Metric
@@ -893,7 +899,6 @@ export default function AdminOverviewPage() {
             rows={d.aiCredits.aiCreditsByTime}
             lines={series(["creditsUsed", "Credit sử dụng"])}
             unit="credit"
-            period={scope(d.aiCredits, filter)}
           />
           <Chart
             title="Credit sử dụng theo tính năng"
@@ -901,38 +906,20 @@ export default function AdminOverviewPage() {
             category="featureNameVi"
             lines={series(["totalCreditsUsed", "Credit sử dụng"])}
             unit="credit"
-            period={scope(d.aiCredits, filter)}
+            pie
           />
         </div>
-        <div className="ao-charts">
+        <div className="ao-charts ao-charts-single">
           <Chart
-            title="Kết quả tạo nhân vật AI"
-            rows={[
-              ["Thành công", d.aiCredits.successfulAiCharacterGenerations],
-              ["Thất bại", d.aiCredits.failedAiCharacterGenerations],
-            ].map(([label, count]) => ({ label, count }))}
-            category="label"
-            lines={series(["count", "Lượt tạo"])}
-            unit="lượt"
-            period={scope(d.aiCredits, filter)}
-          />
-          <Chart
-            title="Tạo AI thành công theo thời gian"
+            title="Số lượt tạo nhân vật theo thời gian"
             temporal
             rows={d.aiCredits.aiCreditsByTime}
             lines={series(["successfulAiGenerations", "Thành công"])}
             unit="lượt"
-            period={scope(d.aiCredits, filter)}
           />
         </div>
-        <p className="ao-note">
-          Giá trị chi phí AI do hệ thống trả về:{" "}
-          <strong>{fmt(d.aiCredits.totalAiCostAmount)}</strong> · BE chưa xác
-          định đơn vị tiền tệ; không quy đổi sang VND. Chưa có chuỗi số lượt
-          thất bại theo thời gian.
-        </p>
       </Group>
-      <Group title="Kiểm duyệt" query={q.moderation} label={allTime}>
+      <Group title="Kiểm duyệt" query={q.moderation}>
         <div className="ao-metrics">
           <Metric
             label="Báo cáo chờ xử lý"
@@ -951,13 +938,11 @@ export default function AdminOverviewPage() {
           <Metric
             label="Từ khóa cần xử lý"
             value={d.moderation.pendingRestrictedKeywordsCount}
-            note="Bản nháp + chờ duyệt (Draft + Pending)"
             to="/admin/moderation?section=keywords"
           />
           <Metric
             label="Chủ đề cấm cần xử lý"
             value={d.moderation.pendingProhibitedThemesCount}
-            note="Bản nháp + chờ duyệt (Draft + Pending)"
             to="/admin/moderation?section=themes"
           />
         </div>
@@ -971,7 +956,6 @@ export default function AdminOverviewPage() {
             category="label"
             lines={series(["count", "Báo cáo"])}
             unit="báo cáo"
-            period={allTime}
           />
           <Chart
             title="Báo cáo theo đối tượng"
@@ -982,30 +966,34 @@ export default function AdminOverviewPage() {
             category="label"
             lines={series(["count", "Báo cáo"])}
             unit="báo cáo"
-            period={allTime}
           />
         </div>
       </Group>
       <Group
         title="Hàng chờ báo cáo"
         query={q.reports}
-        label="Tối đa 10 báo cáo chờ xử lý/đang xem xét mới nhất · không lọc ngày"
       >
         {queue.length ? (
           <ul className="ao-queue">
             {queue.map((row, index) => (
               <li key={row.id ?? index}>
-                <div>
-                  <strong>{row.reason || "—"}</strong>
-                  <small>
-                    {reportStatus[row.status] ?? "—"} ·{" "}
-                    {targetType[row.targetType] ?? "—"} ·{" "}
-                    {dateLabel(row.createdAt)}
-                  </small>
+                <div className="ao-queue-copy">
+                  <div className="ao-queue-meta">
+                    <span
+                      className={`ao-queue-status ${[0, "Pending", "0"].includes(row.status) ? "pending" : "processing"}`}
+                    >
+                      {reportStatus[row.status] ?? "—"}
+                    </span>
+                    <span>{targetType[row.targetType] ?? "—"}</span>
+                    <time dateTime={row.createdAt || undefined}>
+                      {dateLabel(row.createdAt)}
+                    </time>
+                  </div>
+                  <strong>{row.reason || "Chưa có lý do"}</strong>
                 </div>
                 {row.id && (
-                  <Link to={`/admin/reports/${row.id}`}>
-                    Xem báo cáo <span className="sr-only">{row.reason}</span> →
+                  <Link className="ao-queue-link" to={`/admin/reports/${row.id}`}>
+                    Xem báo cáo <span aria-hidden="true">→</span>
                   </Link>
                 )}
               </li>
@@ -1016,12 +1004,14 @@ export default function AdminOverviewPage() {
             Không có báo cáo chờ xử lý hoặc đang xem xét.
           </p>
         )}
-        <Link
-          className="workspace-button workspace-button-quiet"
-          to="/admin/reports"
-        >
-          Mở hàng đợi báo cáo →
-        </Link>
+        <div className="ao-queue-footer">
+          {queue.length > 0 && (
+            <small>Đang hiển thị {queue.length} báo cáo cần xử lý</small>
+          )}
+          <Link className="workspace-button workspace-button-quiet" to="/admin/reports">
+            Mở hàng đợi báo cáo →
+          </Link>
+        </div>
       </Group>
       <nav className="ao-links" aria-label="Truy cập nhanh">
         {quickLinks.map(([to, label]) => (

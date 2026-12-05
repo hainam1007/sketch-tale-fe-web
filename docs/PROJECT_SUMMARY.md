@@ -1,5 +1,11 @@
 # SketchTale — ngữ cảnh cho chat mới
 
+## Phiên đăng nhập Web — 05/12/2026
+
+FE `AuthProvider` đã chủ động refresh khi access JWT gần hết hạn (kiểm tra mỗi phút, khi focus/hiện tab); `httpClient` cũng refresh một lần khi request nhận 401. Lỗi FE vừa sửa: nếu refresh thành công nhưng một endpoint chức năng hoặc `/auth/profile` vẫn trả 401, FE trước đây xóa phiên/đẩy về đăng nhập. Nay chỉ 401 từ chính `/auth/refresh-token` (hoặc account lock 423) mới làm mất phiên; resource 401 vẫn báo lỗi của resource. Test intercept auth 6/6, build và lint exit 0 ngày 05/12; chưa kiểm tra bằng tài khoản thật trên Render.
+
+Backend source `b9765c7`: `AuthService` cấp refresh token 7 ngày và gia hạn 7 ngày sau mỗi lần rotation; JWT access dùng `JwtSettings:ExpiryMinutes` (mặc định trong code 60 phút nếu không cấu hình). Backend chỉ lưu một `RefreshToken` trong `UserTokens` cho mỗi user, nên lần đăng nhập mới cùng tài khoản có thể thay token của phiên cũ. FE không thể kéo dài quá hạn server hoặc giữ đồng thời nhiều thiết bị nếu BE không đổi contract lưu phiên. Không sửa Backend.
+
 ## Backend mới nhất — 05/12/2026 (`main` b9765c7)
 
 Đã fast-forward Backend từ `84df1d6` lên `b9765c7` (hai commit `efde163`, `b9765c7`), giữ nguyên bảy file Backend sửa cục bộ chưa commit. Source đã đối chiếu; Swagger runtime chỉ xác nhận path/schema, chưa xác nhận quyền và dữ liệu bằng token. Các mục ghi `84df1d6` bên dưới là snapshot của mốc 03/12, trừ khi được mục này cập nhật.
