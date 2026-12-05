@@ -2,7 +2,11 @@
 
 ## Dashboard role delta — Backend `b9765c7`, 05/12/2026
 
-`AdminDashboardController` bỏ role gate ở cấp class và đặt `[Authorize]` tại từng action. `stories` và `reading` cho cả Admin và Content Manager; `overview`, `revenue`, `subscriptions`, `users`, `ai-credits`, `moderation` vẫn chỉ Admin. Service/DTO thống kê không đổi: CM gọi hai GET được phép sẽ thấy số **toàn hệ thống**, không phải dữ liệu truyện do họ tạo. Các dòng “8 GET Admin-only” ở snapshot 01/12 bên dưới chỉ đúng với commit cũ. Chưa kiểm tra runtime sau deploy.
+`AdminDashboardController` bỏ role gate ở cấp class và đặt `[Authorize]` tại từng action. `stories` và `reading` cho cả Admin và Content Manager; `overview`, `revenue`, `subscriptions`, `users`, `ai-credits`, `moderation` vẫn chỉ Admin. Ở commit này, service/DTO thống kê không đổi: CM gọi hai GET được phép sẽ thấy số **toàn hệ thống**, không phải dữ liệu truyện do họ tạo. Các dòng “8 GET Admin-only” ở snapshot 01/12 bên dưới chỉ đúng với commit cũ. Chưa kiểm tra runtime sau deploy.
+
+## Biểu đồ truyện Admin — thay đổi working tree 05/12/2026
+
+Card `/admin` dùng bốn biểu đồ: lượt đọc theo chủ đề và top truyện đọc nhiều nhất sau khi lọc truyện `Active` bằng cách ghép `/admin/dashboard/stories` với `/story-template/all-stories`; vòng đời nội dung lấy các tổng trạng thái từ dashboard; biểu đồ cá nhân hóa xếp hạng chủ đề theo số GeneratedStory ở mọi trạng thái. Dashboard chỉ có số cá nhân hóa theo chủ đề, chưa có số theo từng truyện. FE yêu cầu đủ `topLimit` để không lọc trên top 10 thiếu dữ liệu. Các số liệu là toàn hệ thống và mọi thời điểm, chưa lọc theo Content Manager.
 
 `AdminCreateUserDto.Username` nay optional: BE tự tạo username từ phần đầu email và thêm hậu tố nếu trùng; không có email thì username vẫn bắt buộc. FE Admin hiện cần rà lại biểu mẫu tạo user trước khi coi giá trị username người nhập là giá trị đã lưu.
 

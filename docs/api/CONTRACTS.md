@@ -6,7 +6,7 @@ Source mới hơn snapshot `84df1d6` bên dưới. Đã pull hai commit `efde163
 
 | API/DTO | Contract source mới | FE hiện tại và lưu ý |
 | --- | --- | --- |
-| GET `/api/admin/dashboard/stories?topLimit=10` | `Admin,admin,ContentManager,content manager`; `DashboardStoriesDto` không đổi | Service vẫn tổng hợp mọi StoryTemplate/GeneratedStory/ReadingLog, không lọc `CreateBy` hoặc khoảng ngày. `mostReadStories` là top toàn thời gian, không phải mọi truyện của CM. FE CM chưa nối. |
+| GET `/api/admin/dashboard/stories?topLimit=10` | `Admin,admin,ContentManager,content manager`; `DashboardStoriesDto` từ commit `b9765c7` không đổi | Service tổng hợp toàn hệ thống, không lọc `CreateBy` hoặc khoảng ngày. `mostReadStories` là top toàn thời gian, không phải mọi truyện của CM. FE CM chưa nối. |
 | GET `/api/admin/dashboard/reading?fromDate&toDate&groupBy=day|month` | Cùng quyền Admin/CM; `DashboardReadingDto` không đổi | Service lọc thời gian theo `ReadingLog.CreatedAt`/quiz nhưng không lọc tác giả truyện. Các số tổng, completion và `readingByTime` là toàn hệ thống. FE CM chưa nối. |
 | Sáu GET dashboard còn lại | Chỉ `Admin,admin` | Không dùng token CM cho `overview`, `revenue`, `subscriptions`, `users`, `ai-credits`, `moderation`. |
 | POST `/api/auth/register/parent` | `RegisterParentDto.Username?: string`; BE sinh username từ email, thêm hậu tố số nếu trùng | FE register vẫn yêu cầu/gửi username; BE ghi username tự sinh. Không dùng giá trị form làm tên đăng nhập sau đăng ký nếu chưa GET xác nhận. |

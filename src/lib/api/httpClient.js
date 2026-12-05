@@ -233,7 +233,9 @@ export async function apiRequest({ path, method = "GET", body, signal, forceReal
       } catch (retryError) {
         const retryFailure = normalizeApiError(retryError);
         const currentPair = getTokenPair();
-        if ([401, 423].includes(retryFailure.status) && currentPair?.accessToken === retryToken && currentPair.sessionId === retryPair.sessionId) {
+        // A resource can reject this user with 401 even after refresh succeeded.
+        // Only an explicit account lock should invalidate the refreshed session.
+        if (retryFailure.status === 423 && currentPair?.accessToken === retryToken && currentPair.sessionId === retryPair.sessionId) {
           dispatchInvalidSession(retryFailure);
         }
         throw retryFailure;
