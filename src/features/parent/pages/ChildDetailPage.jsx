@@ -11,7 +11,7 @@ export default function ChildDetailPage() {
   const { childId } = useParams();
   const { setChildFormDirty } = useOutletContext();
   const queryClient = useQueryClient();
-  const childQuery = useQuery({ queryKey: queryKeys.child(user.id, childId), queryFn: () => childrenService.get({ childId }) });
+  const childQuery = useQuery({ queryKey: queryKeys.child(user.id, childId), queryFn: ({ signal }) => childrenService.get({ childId, signal }) });
   const mutation = useMutation({
     mutationFn: (payload) => childrenService.update({ childId, ...payload }),
     onSuccess: async (child) => {

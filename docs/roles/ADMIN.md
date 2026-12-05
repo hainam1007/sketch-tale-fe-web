@@ -1,5 +1,13 @@
 # Admin — audit và tích hợp API
 
+## Dashboard role delta — Backend `b9765c7`, 05/12/2026
+
+`AdminDashboardController` bỏ role gate ở cấp class và đặt `[Authorize]` tại từng action. `stories` và `reading` cho cả Admin và Content Manager; `overview`, `revenue`, `subscriptions`, `users`, `ai-credits`, `moderation` vẫn chỉ Admin. Service/DTO thống kê không đổi: CM gọi hai GET được phép sẽ thấy số **toàn hệ thống**, không phải dữ liệu truyện do họ tạo. Các dòng “8 GET Admin-only” ở snapshot 01/12 bên dưới chỉ đúng với commit cũ. Chưa kiểm tra runtime sau deploy.
+
+`AdminCreateUserDto.Username` nay optional: BE tự tạo username từ phần đầu email và thêm hậu tố nếu trùng; không có email thì username vẫn bắt buộc. FE Admin hiện cần rà lại biểu mẫu tạo user trước khi coi giá trị username người nhập là giá trị đã lưu.
+
+**Chi tiết báo cáo 03/12/2026:** `adminService.getContentReportEnrichment` nay đọc trang truyện bằng `GET /api/storypage-template/pages/{storyId}` theo Backend `84df1d6`; `/pages/by-story/{storyId}` không tồn tại. Route hiện tại loại trang `Inactive`, nên Admin chưa xem được toàn bộ bằng chứng của truyện đã ẩn trang. Cần BE cung cấp GET dành cho Admin có đủ trang, trạng thái và snapshot liên quan đến thời điểm báo cáo. Chưa kiểm chứng runtime.
+
 ## Gộp trang nội dung cấm — 01/12/2026
 
 Admin dùng một trang `/admin/moderation` với ba mục Chủ đề cấm, Từ cấm và Đề xuất cấm. Sidebar chỉ còn mục Nội dung cấm; query `section=themes|keywords|proposals` lưu mục đang xem. Link moderation cũ vẫn mở hàng chờ; `/admin/restrictions` và `/admin/prohibited-themes` chuyển tới mục tương ứng và giữ bộ lọc URL. Các biểu mẫu, thao tác và cờ WF-05 hiện có được giữ nguyên. Trạng thái từng mục được giữ khi chuyển mục trong trang chung, bao gồm khóa gửi lại quyết định chưa rõ kết quả.

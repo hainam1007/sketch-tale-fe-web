@@ -1,6 +1,16 @@
 # Parent — trạng thái và contract sử dụng
 
+## Đăng ký và hồ sơ bé — Backend `b9765c7`, 05/12/2026
+
+- Parent tự đăng ký: `username` trong `RegisterParentDto` nay optional; BE tự sinh từ phần trước `@` của email, lọc ký tự ngoài tập cho phép và thêm số khi trùng. Web đăng ký vẫn yêu cầu/gửi username; giá trị đó không còn quyết định username lưu trên server. Cần chỉnh form và xác minh response/đăng nhập sau đăng ký.
+- Tạo tài khoản bé: `POST /api/auth/register/child` nhận thêm `ageGroup` string (`Ag6to7`, `Age8to10`, `Age11to12`) và `gender` boolean nullable. Bỏ `ageGroup` mặc định `Ag6to7`; bỏ `gender` lưu null. Web `NewChildPage`/`authService.registerChildAccount` hiện chưa gửi hai field này, nên bé tạo mới theo đường Web vẫn dùng tuổi mặc định và chưa có giới tính.
+- `ChildProfileDto` thêm `gender: bool?`, lấy từ `User.Gender`; repository đã include `User`. `PUT /api/child-profiles/{id}` nhận `gender` và ghi vào user liên kết nếu có giá trị. `null`/bỏ field không xóa giá trị cũ. Web `parentProfileService` hiện chỉ map/gửi tuổi, nickname, reading level và giới hạn; cần nối `gender` nếu giao diện chỉnh hồ sơ cần dùng.
+
+Swagger runtime 05/12 đã có các field đăng ký/update mới; chưa thử thao tác tạo/sửa thật hoặc kiểm tra response hồ sơ với token Parent. Mục 03/12 bên dưới là snapshot cũ cho các field liên quan.
+
 ## Source hiện tại — 03/12/2026
+
+Reader hiện gọi `GET /api/storypage-template/pages/{storyId}` theo Backend `84df1d6`; env Web và giá trị mặc định cùng là `pages`. Controller không có `/published/{storyId}`. Repository trả mọi trang khác `Inactive`, kể cả Draft; FE chỉ render trang Active và từ chối story không Active. BE vẫn cần bảo vệ direct GET theo trạng thái story/page, vì filter FE không phải quyền truy cập. Các mô tả `/published` ở mốc trước phía dưới là lịch sử.
 
 `parentProfileService.list` gọi `GET /api/parent-profiles/child?parentId=<User.Id>`. Backend `84df1d6` vẫn có route này; `GET /api/child-profiles` lấy toàn bộ profile, không phải danh sách riêng theo JWT. Test intercept kiểm tra route đang dùng và không lấy hồ sơ khác. Với hồ sơ thật, các tab bé đi qua `ParentChildExperience → LiveChildSection`, nên màn export mock của nhánh demo không nằm trên đường đi production.
 

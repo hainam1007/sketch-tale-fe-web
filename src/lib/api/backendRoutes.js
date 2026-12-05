@@ -110,9 +110,8 @@ const documentedRoutes = [
   "GET /prohibited-themes/:id",
   "PATCH /prohibited-themes/:id",
   "DELETE /prohibited-themes/:id",
-  // Parent reader endpoint confirmed in live Swagger 2026-11-05.
+  // Current Backend controller exposes the page list at this route.
   "GET /storypage-template/pages/:storyId",
-  "GET /storypage-template/pages/by-story/:storyId",
   "GET /storypage-template/page/:pageId",
   "GET /storypage-template/published/:storyId",
   "GET /storypage-template/all-pages/:storyId",
@@ -163,6 +162,7 @@ const documentedRoutes = [
   "GET /subscription-plans/code/:plan-code",
   "POST /upload/background-image",
   "POST /upload/content-manager-image",
+  "POST /upload/content-manager-audio",
   "GET /upload/content-manager-images",
   "POST /upload/avatar",
   "GET /story-pages/:pageId/vocabularies",

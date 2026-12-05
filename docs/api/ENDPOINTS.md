@@ -1,6 +1,14 @@
 # Endpoint BE local và Swagger live
 
+## Source mới nhất — 05/12/2026 (`main` b9765c7)
+
+Hai GET `/api/admin/dashboard/stories` và `/reading` đã thêm role `ContentManager,content manager` bên cạnh Admin. Sáu GET dashboard còn lại chỉ Admin. Service hai GET mới mở quyền vẫn thống kê **toàn hệ thống**; `/stories` chỉ có `topLimit`, không lọc ngày/CM; `/reading` nhận `fromDate,toDate,groupBy` nhưng không lọc tác giả truyện. Bảng quyền 01/12 bên dưới là snapshot lịch sử.
+
+`POST /api/auth/register/parent`: username optional và BE sinh từ email. `POST /api/auth/register/child`: thêm `ageGroup`/`gender` optional; tuổi mặc định `Ag6to7`. GET/PUT `/api/child-profiles/{id}` thêm `gender` (bool nullable ở GET; PUT chỉ cập nhật khi có boolean). Admin tạo user: có email thì BE tự sinh username, không có email thì username bắt buộc. Swagger runtime 05/12 có request schema mới; chưa thử token CM hoặc mutation. Xem [contract](CONTRACTS.md).
+
 ## Source đang dùng — 03/12/2026 (`main` 84df1d6)
+
+`StoryPageTemplateController` chỉ khai báo `GET /api/storypage-template/pages/{storyId}` cho danh sách trang đọc và `GET /api/storypage-template/all-pages/{storyId}` cho Content Manager. Không có `/published/{storyId}` hoặc `/pages/by-story/{storyId}` trong checkout này. `/pages` hiện trả mọi trạng thái trừ `Inactive`, chưa gate trạng thái story cha; FE Parent lọc Active nhưng BE vẫn cần chặn direct GET. Các dòng `/published` và `/pages/by-story` trong bảng endpoint cũ bên dưới là snapshot lịch sử.
 
 `POST /api/child-vocabulary-progresses/mark-learned` thay `/quiz-attempt`; body `{vocabularyTemplateId,childProfileId?,isLearned}`, response có `isLearned` và `totalListenCount`. Summary từ vựng có số từ đã học/chưa học và tổng lượt nghe, không còn accuracy/mastered/quiz-attempt. Web Parent và Mobile đã đổi caller theo source này; chưa kiểm tra runtime deploy. Bảng delta 01/12 dưới đây là lịch sử của commit `587eba1`.
 
@@ -340,6 +348,7 @@ Local có, live không công bố:
 | --- | --- | --- |
 | POST `/api/upload/background-image` | UploadItemImage | JWT + content manager, ContentManager |
 | POST `/api/upload/content-manager-image` | UploadContentManagerImage | JWT + content manager, ContentManager |
+| POST `/api/upload/content-manager-audio` | UploadContentManagerAudio | JWT + content manager, ContentManager |
 | GET `/api/upload/content-manager-images` | GetContentManagerUploadedImages | JWT + content manager, ContentManager |
 | POST `/api/upload/avatar` | UploadAvatar | JWT |
 | POST `/api/upload/remove-background` | RemoveBackground | JWT |

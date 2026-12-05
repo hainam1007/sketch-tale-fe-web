@@ -78,9 +78,9 @@ async function listThemes({ signal } = {}) {
 }
 
 async function listActivePages({ storyId, signal }) {
-  // Render currently exposes `pages`; the newer Backend source exposes `published`.
-  // Select the deployed contract explicitly instead of retrying a content 404 on another route.
-  const pagesRoute = import.meta.env.VITE_PARENT_READER_PAGES_ROUTE || "published";
+  // The current Backend controller exposes `pages`. Keep the route configurable
+  // for deployments with a different contract; do not retry a content 404.
+  const pagesRoute = import.meta.env.VITE_PARENT_READER_PAGES_ROUTE || "pages";
   if (!["pages", "published"].includes(pagesRoute)) {
     throw new ApiError({ status: 500, code: "PARENT_READER_ROUTE_INVALID", message: "Cấu hình đường đọc truyện không hợp lệ." });
   }
@@ -129,10 +129,12 @@ async function getStory({ storyId, signal }) {
       message: "Truyện này chưa được phát hành cho gia đình.",
     });
   }
-  const pages = await listActivePages({ storyId, signal });
-  const [roles, slots] = await Promise.all([
+  const [roles, { pages, slots }] = await Promise.all([
     moduleApiRequest("parentCatalog", { path: `/story-template/${encodeURIComponent(storyId)}/roles`, signal }),
-    Promise.all(pages.map(page => moduleApiRequest("parentCatalog", { path: `/story-pages/${encodeURIComponent(page.id)}/slots`, signal }))),
+    listActivePages({ storyId, signal }).then(async (pages) => ({
+      pages,
+      slots: await Promise.all(pages.map(page => moduleApiRequest("parentCatalog", { path: `/story-pages/${encodeURIComponent(page.id)}/slots`, signal }))),
+    })),
   ]);
   return buildParentReader(mapStory(response, pages), roles, Object.fromEntries(pages.map((page, index) => [page.id, slots[index]])));
 }

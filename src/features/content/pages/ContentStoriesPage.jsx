@@ -1,7 +1,8 @@
 import { BookOpen, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { contentStoriesOptions } from "../hooks/contentCatalogQueries";
 import { useAuth } from "../../auth/useAuth";
 import { contentService } from "../services/contentService";
 import { queryKeys } from "../../../lib/api/queryKeys";
@@ -26,7 +27,8 @@ export default function ContentStoriesPage() {
     page: Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1,
     pageSize: PAGE_SIZE,
   };
-  const storiesQuery = useQuery({ queryKey: queryKeys.stories(user.id, filters), queryFn: ({ signal }) => contentService.listStories({ ...filters, signal }) });
+  const { search, status, category, sort, page: pageNumber, pageSize } = filters;
+  const storiesQuery = useQuery(useMemo(() => contentStoriesOptions(user.id, { search, status, category, sort, page: pageNumber, pageSize }), [user.id, search, status, category, sort, pageNumber, pageSize]));
   const assetsQuery = useQuery({ queryKey: queryKeys.assets(user.id), queryFn: ({ signal }) => contentService.listAssets({ signal }), enabled: featureApiModes.content !== "real" });
   const categoriesQuery = useQuery({ queryKey: queryKeys.contentCategories(user.id), queryFn: ({ signal }) => contentService.listCategories({ signal }), staleTime: 300_000 });
   const assets = assetsQuery.data?.items || [];

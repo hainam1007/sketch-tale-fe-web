@@ -1,4 +1,4 @@
-import { mockRequest } from "../../mocks/mockServer";
+import { mockRequest } from "./mockAdapter";
 import { ApiError } from "./errors";
 import { apiRequest } from "./httpClient";
 

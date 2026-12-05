@@ -237,6 +237,7 @@
 .payment-return-card { width: min(100%, 650px); padding: clamp(24px, 5vw, 46px); border: 1px solid #e5e1d6; border-radius: 20px; background: #fffefa; box-shadow: 0 16px 42px rgb(51 47 35 / 7%); }
 .payment-return-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 18px; border: 1px solid #e8d9ae; border-radius: 15px; color: #806116; background: #fff3ce; }
 .payment-return-icon.is-cancelled { border-color: #ecd0c7; color: #965343; background: #fff3ef; }
+.payment-return-icon.is-success { border-color: #b8e4c9; color: #18834b; background: #eaf8ef; }
 .payment-return-card h1 { margin: 8px 0 11px; color: #202b42; font-size: clamp(27px, 4vw, 38px); letter-spacing: -1px; line-height: 1.12; }
 .payment-return-card > p:not(.workspace-eyebrow) { max-width: 58ch; color: #68717c; font-size: 14px; line-height: 1.65; }
 .payment-return-note { padding: 12px 14px; margin-block: 20px; border: 1px solid #e8dfc4; border-radius: 11px; color: #715a22 !important; background: #fff8e5; font-size: 12px !important; }

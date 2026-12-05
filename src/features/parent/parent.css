@@ -93,6 +93,8 @@
 .parent-field label span, .parent-required-note span { color: #bd334a; }
 .parent-field input:not([type="radio"]) { width: 100%; min-height: 47px; padding: 11px 13px; border: 1px solid #d1d5da; border-radius: 9px; background: #fff; outline: 0; font-size: 14px; }
 .parent-field input:not([type="radio"]):focus { border-color: #b78213; box-shadow: 0 0 0 3px #f4c63e38; }
+.parent-field select { width: 100%; min-height: 47px; padding: 11px 13px; border: 1px solid #d1d5da; border-radius: 9px; background: #fff; outline: 0; font-size: 14px; }
+.parent-field select:focus { border-color: #b78213; box-shadow: 0 0 0 3px #f4c63e38; }
 .parent-field input[aria-invalid="true"] { border-color: #ae364c; }
 .parent-input-with-icon { position: relative; }
 .parent-input-with-icon > svg { position: absolute; top: 50%; left: 14px; color: #777e88; transform: translateY(-50%); pointer-events: none; }

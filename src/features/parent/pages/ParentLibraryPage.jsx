@@ -17,6 +17,7 @@ import { useAuth } from "../../auth/useAuth";
 import { childrenService } from "../services/childrenService";
 import { useParentDemo } from "../services/parentDemoState";
 import { moduleApiModes } from "../../../lib/api/featureApi";
+import { queryKeys } from "../../../lib/api/queryKeys";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import "../parent-library.css";
 import "../parent-experience.css";
@@ -38,6 +39,8 @@ function Cover({ story }) {
     <img
       src={story.imageUrl}
       alt={`Bìa truyện ${story.title}`}
+      loading="lazy"
+      decoding="async"
       onError={() => setFailedUrl(story.imageUrl)}
     />
   ) : (
@@ -54,6 +57,8 @@ function Cover({ story }) {
         }
         alt=""
         aria-hidden="true"
+        loading="lazy"
+        decoding="async"
       />
       <div className="library-jacket-title">
         <span>SKETCHTALE</span>
@@ -410,10 +415,11 @@ export default function ParentLibraryPage() {
 function StoryDetail({ story, userId, returnTo, onBack }) {
   const [pageIndex, setPageIndex] = useState(0);
   const detail = useQuery({
-    queryKey: ["parent-catalog-story", userId, story.id, moduleApiModes.parentCatalog],
+    queryKey: queryKeys.parentCatalogStory(userId, story.id, moduleApiModes.parentCatalog),
     queryFn: ({ signal }) =>
       childrenService.catalogStory({ storyId: story.id, signal }),
     enabled: moduleApiModes.parentCatalog === "real",
+    staleTime: 60_000,
   });
   const current = detail.data || story;
   const page = current.pages?.[pageIndex];

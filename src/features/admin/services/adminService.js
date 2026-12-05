@@ -65,7 +65,7 @@ async function getContentReportEnrichment({ item, signal }) {
     loadUserDirectory(signal),
     Number(item.targetType) === 1
       ? moduleApiRequest("adminReports", {
-          path: `/storypage-template/pages/by-story/${encodeURIComponent(item.targetId)}`,
+          path: `/storypage-template/pages/${encodeURIComponent(item.targetId)}`,
           signal,
         })
       : Promise.resolve([]),

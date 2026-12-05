@@ -4,7 +4,7 @@ import { authService, isRealApi } from "./authService";
 import { ACCESS_TOKEN_KEY, hasAccessToken, refreshAccessTokenIfNeeded } from "../../lib/api/httpClient";
 import { getTokenPair } from "../../lib/api/authTokenStorage";
 import { normalizeApiError } from "../../lib/api/errors";
-import { SESSION_KEY } from "../../mocks/mockServer";
+import { SESSION_KEY } from "../../lib/api/mockAdapter";
 
 import { AuthContext } from "./AuthContext";
 

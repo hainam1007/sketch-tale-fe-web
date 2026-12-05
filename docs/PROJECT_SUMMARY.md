@@ -1,6 +1,21 @@
 # SketchTale — ngữ cảnh cho chat mới
 
+## Backend mới nhất — 05/12/2026 (`main` b9765c7)
+
+Đã fast-forward Backend từ `84df1d6` lên `b9765c7` (hai commit `efde163`, `b9765c7`), giữ nguyên bảy file Backend sửa cục bộ chưa commit. Source đã đối chiếu; Swagger runtime chỉ xác nhận path/schema, chưa xác nhận quyền và dữ liệu bằng token. Các mục ghi `84df1d6` bên dưới là snapshot của mốc 03/12, trừ khi được mục này cập nhật.
+
+Swagger runtime đọc ngày 05/12 đã có schema `RegisterChildDto.ageGroup/gender`, `UpdateChildProfileDto.gender`, `RegisterParentDto.username` không required và hai path dashboard; chưa thử quyền bằng token CM. Runtime **chưa có** `POST /api/upload/content-manager-audio` dù `UploadController.cs` trong working tree có action chưa commit; `PUT /api/storypage-template/{id}` trên Swagger nhận multipart `audioFile`. FE Story Editor đã đổi upload lời kể của trang sang PUT này; audio từ vựng vẫn cần upload URL riêng và hiện bị chặn ở runtime.
+
+- Dashboard: `GET /api/admin/dashboard/stories` và `/reading` nay cho `Admin,admin,ContentManager,content manager`; sáu GET dashboard còn lại chỉ Admin. Service thống kê chưa đổi: `/reading` là tổng toàn hệ thống theo `fromDate/toDate/groupBy`, `/stories` là tổng/top toàn hệ thống, `topLimit` mặc định 10 và không có lọc ngày hay `CreateBy`. FE Content Manager hiện vẫn chỉ đọc catalog trong `getStatistics`; chưa nối hai GET mới. [Chi tiết và khoảng trống contract](api/CONTENT_STATISTICS.md).
+- Đăng ký Parent: `RegisterParentDto.Username` không còn bắt buộc; server sinh username từ phần trước `@` của email, lọc ký tự không hợp lệ và thêm hậu tố số khi trùng. FE register hiện vẫn yêu cầu/gửi username; cần chỉnh UI nếu muốn khớp cách đăng ký mới.
+- Tạo Child: `POST /api/auth/register/child` nhận thêm `ageGroup` (`Ag6to7`, `Age8to10`, `Age11to12`; bỏ trống mặc định `Ag6to7`) và `gender` (`bool?`). `ChildProfileDto` đọc thêm `gender`; `PUT /api/child-profiles/{id}` nhận `gender` và ghi vào `User.Gender`. FE tạo bé/chỉnh hồ sơ chưa gửi hai field mới.
+- Admin tạo user: khi có email, BE tự sinh username từ email; khi không có email vẫn yêu cầu username. FE cần tránh hứa rằng username nhập tay sẽ được dùng cho tài khoản có email.
+
 ## Source hiện tại — 03/12/2026
+
+**Reader route re-audit:** Backend checkout `84df1d6` khai báo `GET /api/storypage-template/pages/{storyId}` trong `StoryPageTemplateController.cs:21`; không có action `/published/{storyId}`. `StoryPageTemplateRepository.GetPagesByStoryIdAsync` trả các trang khác `Inactive`, kể cả Draft/Pending/Archived, và controller không kiểm tra story cha Active. Parent FE nay mặc định gọi `/pages/{storyId}` (các env cũng đặt `pages`), rồi lọc story và page Active trước khi render. Đây là lọc giao diện, không bảo vệ direct API GET; BE cần gate published hierarchy. Mọi ghi chú `/published` phía dưới là lịch sử của checkout trước, không phải contract của source hiện tại. Chưa xác minh deploy/runtime.
+
+Web đã tách các trang Parent, Content Manager, Admin và Home thành chunk theo route trong `src/app/App.jsx`. Cùng lệnh `npm run build`, JS entry giảm từ 1.469,86 KB (gzip 390,05 KB) xuống 462,04 KB (gzip 139,34 KB); CSS gắn trực tiếp trong HTML từ 569,30 KB xuống khoảng 37 KB. Đây là kích thước output build, chưa phải số đo tải trang trên mạng hoặc tổng byte cần tải sau khi mở từng route. Playwright intercept qua các route Home, Parent, Content, Admin và PayOS liên quan; bộ Content rộng có 41/43 ca qua trước khi tách route, hai ca còn lại dùng toast/fixture reader cũ so với UI hiện tại.
 
 Backend `main` `84df1d6` đã được pull chỉ để đọc. `POST /child-vocabulary-progresses/quiz-attempt` đã bị thay bằng `POST /mark-learned`; DTO tiến độ nay dùng `isLearned`, `totalVocabulariesTracked`, `totalUnlearnedVocabularies`, `totalListenCount`, không còn mastered/accuracy. Web Parent đã đổi màn tiến độ và allowlist theo DTO mới; Mobile gửi `mark-learned` trước khi đánh dấu local. Đây là tích hợp theo source, chưa xác nhận phiên bản Render.
 
