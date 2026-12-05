@@ -36,7 +36,6 @@ export default function FamilyProfilesLive({ showAddAction = false, showMascot =
       <div className="family-section-heading">
         <div>
           <h2 id="family-live-title">Hồ sơ bé</h2>
-          <p>{query.data.length} hồ sơ</p>
         </div>
         <div className="family-section-controls">
           <button

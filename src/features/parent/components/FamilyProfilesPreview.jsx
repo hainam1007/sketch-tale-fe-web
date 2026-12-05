@@ -16,7 +16,6 @@ export default function FamilyProfilesPreview({ showAddAction = false }) {
       <div className="family-section-heading">
         <div>
           <h2 id="family-profiles-heading">Hồ sơ bé</h2>
-          <p>{previewProfiles.length} hồ sơ</p>
         </div>
         <div className="family-section-controls">
           <button
