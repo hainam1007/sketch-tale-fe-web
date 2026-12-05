@@ -13,8 +13,8 @@ dist-ssr
 test-results
 playwright-report
 *.local
-.env
-.env.development
+.env*
+!.env.example
 
 # Editor directories and files
 .vscode/*
