@@ -194,7 +194,6 @@ export default function AdminAuditPage() {
         <label>Giá trị tra cứu<input aria-label="Giá trị tra cứu" value={valueDraft} onChange={(event) => setValueDraft(event.target.value)} required placeholder={scopeDraft === "user" ? "Nhập ID người dùng" : scopeDraft === "entity" ? "Nhập tên entity" : "Nhập ID đối tượng"} /></label>
         <button className="workspace-button" type="submit">Tra cứu</button>
       </form>
-      <p className="admin-refresh-note">Tra cứu theo người dùng hoặc đối tượng trước, sau đó lọc thời gian trong kết quả tìm được.</p>
       <div className="audit-filter-panel">
         <label>
           <span>Vai trò người thực hiện</span>

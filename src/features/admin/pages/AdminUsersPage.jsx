@@ -21,6 +21,7 @@ export default function AdminUsersPage() {
   const filters = useMemo(() => ({
     search: searchParams.get("search") || "",
     plan: searchParams.get("plan") || "all",
+    role: searchParams.get("role") || "all",
     page: normalizePage(searchParams.get("page")),
     pageSize: ADMIN_PAGE_SIZE,
     sort: "createdAt_desc",
@@ -118,12 +119,17 @@ export default function AdminUsersPage() {
         {createUserMutation.isSuccess && <p className="workspace-inline-success" role="status">Đã tạo tài khoản.</p>}
       </section>}
 
-      <section className="admin-filter-panel">
+      <section className="admin-filter-panel admin-users-filter-panel">
         <div className="admin-filter-title">
           <Funnel size={18} aria-hidden="true" />
           <strong>Bộ lọc hồ sơ</strong>
+          {(filters.search || filters.role !== "all" || filters.plan !== "all") && (
+            <button className="workspace-button workspace-button-quiet admin-clear-filter" type="button" onClick={clearFilters}>
+              <X size={16} aria-hidden="true" /> Xóa lọc
+            </button>
+          )}
         </div>
-        <div className="admin-filter-fields">
+        <div className="admin-users-filter-search">
           <label className="admin-search">
             <span className="sr-only">Tìm theo tên hoặc email</span>
             <MagnifyingGlass size={18} aria-hidden="true" />
@@ -133,20 +139,24 @@ export default function AdminUsersPage() {
               placeholder="Tìm kiếm theo tên người dùng hoặc email"
             />
           </label>
+        </div>
+        <div className="admin-users-filter-row">
           <label>
-            <span className="sr-only">Lọc theo gói dịch vụ</span>
+            <span className="sr-only">Lọc theo vai trò</span>
+            <select value={filters.role} onChange={(event) => updateFilter("role", event.target.value)}>
+              <option value="all">Tất cả vai trò</option>
+              {Object.entries(adminRoleLabels).map(([role, label]) => <option value={role} key={role}>{label}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">Lọc theo gói đăng ký</span>
             <select value={filters.plan} onChange={(event) => updateFilter("plan", event.target.value)}>
-              <option value="all">Tất cả gói</option>
+              <option value="all">Tất cả gói đăng ký</option>
               <option value="free">Gói Free</option>
               <option value="plus">Gói Plus</option>
               <option value="pro">Gói Pro</option>
             </select>
           </label>
-          {(filters.search || filters.plan !== "all") && (
-            <button className="workspace-button workspace-button-quiet admin-clear-filter" type="button" onClick={clearFilters}>
-              <X size={16} aria-hidden="true" /> Xóa lọc
-            </button>
-          )}
         </div>
       </section>
 
@@ -181,7 +191,7 @@ function UserTable({ data, actorId, returnTo, onPageChange, onToggleStatus, isTo
       <div className="workspace-state workspace-state-empty">
         <UserCircle size={29} aria-hidden="true" />
         <strong>Không có hồ sơ phù hợp</strong>
-        <p>Thử đổi từ khóa hoặc bộ lọc gói cước.</p>
+        <p>Thử đổi từ khóa hoặc bộ lọc gói đăng ký.</p>
       </div>
     );
   }
@@ -194,7 +204,7 @@ function UserTable({ data, actorId, returnTo, onPageChange, onToggleStatus, isTo
           <tr>
             <th>Tài khoản</th>
             <th>Email</th>
-            <th>Gói cước</th>
+            <th>Gói đăng ký</th>
             <th>Credit khả dụng</th>
             <th>Vai trò</th>
             <th>Trạng thái</th>

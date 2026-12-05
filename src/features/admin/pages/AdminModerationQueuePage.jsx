@@ -9,8 +9,8 @@ import { moderationOwnerId, moderationRuleService, moderationRuleStatuses, moder
 import "../admin.css";
 
 const ruleKinds = [
-  { kind: "restrictedKeywords", label: "Từ cấm", emptyDescription: "Các từ cấm Content Manager gửi duyệt sẽ xuất hiện tại đây.", field: "keyword", path: "/admin/moderation?section=keywords" },
-  { kind: "prohibitedThemes", label: "Chủ đề cấm", emptyDescription: "Các chủ đề cấm Content Manager gửi duyệt sẽ xuất hiện tại đây.", field: "name", path: "/admin/moderation?section=themes" },
+  { kind: "restrictedKeywords", label: "Từ cấm", field: "keyword", path: "/admin/moderation?section=keywords" },
+  { kind: "prohibitedThemes", label: "Chủ đề cấm", field: "name", path: "/admin/moderation?section=themes" },
 ];
 
 function createdAt(item) {
@@ -90,7 +90,7 @@ export default function AdminModerationQueuePage({ embedded = false }) {
     <section className="workspace-dashboard wf05-page">
       {!embedded && (<header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>)}
       {errors.length > 0 && <div className="wf05-reconcile" role="alert"><strong>Một số danh mục chưa tải được</strong><p>{errors.join(" · ")}</p><button className="workspace-button workspace-button-quiet" type="button" onClick={() => Promise.all(queries.map((query) => query.refetch()))}>Thử tải lại</button></div>}
-      {ruleKinds.map(({ kind, label, emptyDescription, field, path }, index) => {
+      {ruleKinds.map(({ kind, label, field, path }, index) => {
         const kindQuery = queries[index];
         const pending = (kindQuery.data || []).filter((item) => moderationStatus(item) === 1);
         const hasUnknownOwner = pending.some((item) => !moderationOwnerId(item));
@@ -123,7 +123,7 @@ export default function AdminModerationQueuePage({ embedded = false }) {
                 </div>
               </article>)}</div>
             ) : (
-              <div className="wf05-empty"><Clock size={25} aria-hidden="true" /><h3>Chưa có đề xuất</h3><p>{emptyDescription}</p></div>
+              <div className="wf05-empty"><Clock size={25} aria-hidden="true" /><h3>Chưa có đề xuất</h3></div>
             )}
           </section>
         );

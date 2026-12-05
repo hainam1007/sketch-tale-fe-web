@@ -161,7 +161,7 @@ async function findParentProfile(userId, signal) {
 
 export const adminService = {
   // 1. Quản lý tài khoản (users endpoint); hồ sơ Parent được ghép theo userId khi có.
-  listUsers: async ({ search = "", plan = "all", page = 1, pageSize = 50, sort = "createdAt_desc", signal } = {}) => {
+  listUsers: async ({ search = "", plan = "all", role = "all", page = 1, pageSize = 50, sort = "createdAt_desc", signal } = {}) => {
     const [usersRes, profilesRes] = await Promise.allSettled([
       apiRequest({ path: "/users", signal, forceReal: true }),
       listParentProfiles(signal),
@@ -188,6 +188,11 @@ export const adminService = {
 
     if (plan && plan !== "all") {
       items = items.filter((item) => String(item.plan || "").toLowerCase() === plan.toLowerCase());
+    }
+
+    if (role && role !== "all") {
+      const selectedRole = role.replace(/[\s_-]/g, "").toLowerCase();
+      items = items.filter((item) => String(item.role || "").replace(/[\s_-]/g, "").toLowerCase() === selectedRole);
     }
 
     if (sort === "credit_desc") {
@@ -281,7 +286,7 @@ export const adminService = {
     return { ...item, ...await getContentReportEnrichment({ item, signal }) };
   },
 
-  updateContentReportStatus: async ({ reportId, targetType, targetId, reason, status, suspendTargetOwner = false, suspensionDays, restoreTargetOwner = false, decisionNote, signal }) => {
+  updateContentReportStatus: async ({ reportId, targetType, targetId, reason, status, hideStory, restoreTargetOwner = false, decisionNote, signal }) => {
     return moduleApiRequest("adminReports", {
       path: `/content-reports/${encodeURIComponent(reportId)}`,
       method: "PATCH",
@@ -290,7 +295,7 @@ export const adminService = {
         targetId,
         reason,
         status: Number(status),
-        ...(suspendTargetOwner ? { suspendTargetOwner: true, suspensionDays: Number(suspensionDays) } : {}),
+        ...(hideStory === undefined ? {} : { hideStory: Boolean(hideStory) }),
         ...(restoreTargetOwner ? { restoreTargetOwner: true } : {}),
         ...(decisionNote?.trim() ? { decisionNote: String(decisionNote).trim() } : {}),
       }),

@@ -67,7 +67,6 @@ export default function AdminCatalogPage({ kind }) {
   const queryKey = ["admin-catalog", user.id, kind];
   const query = useQuery({ queryKey, queryFn: ({ signal }) => adminCatalogService.list({ kind, signal }), staleTime: 20_000 });
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [editor, setEditor] = useState(null);
   const [pendingSave, setPendingSave] = useState(null);
   const [notice, setNotice] = useState("");
@@ -137,15 +136,8 @@ export default function AdminCatalogPage({ kind }) {
 
   const filtered = useMemo(() => (query.data || []).filter((item) => {
     const text = Object.values(item).filter((value) => typeof value === "string" || typeof value === "number").join(" ").toLocaleLowerCase("vi");
-    const matchesSearch = text.includes(search.trim().toLocaleLowerCase("vi"));
-    if (statusFilter === "all") return matchesSearch;
-    if (kind === "themes") return matchesSearch && `raw:${String(item.status)}` === statusFilter;
-    return matchesSearch && (statusFilter === "active" ? item.isActive === true : item.isActive === false);
-  }), [query.data, search, statusFilter, kind]);
-
-  const statusOptions = useMemo(() => kind === "themes"
-    ? [...new Set((query.data || []).map((item) => item.status).filter((value) => value !== null && value !== undefined).map((value) => String(value)))]
-    : [], [query.data, kind]);
+    return text.includes(search.trim().toLocaleLowerCase("vi"));
+  }), [query.data, search]);
 
   const dirty = Boolean(editor && JSON.stringify(editor.values) !== JSON.stringify(editor.initial));
   const blocker = useBlocker(({ currentLocation, nextLocation }) => Boolean(editor && dirty && currentLocation.pathname !== nextLocation.pathname));
@@ -270,31 +262,13 @@ export default function AdminCatalogPage({ kind }) {
 
       {query.isError && query.data && <p className="admin-refresh-note" role="status">Không tải được bản mới; đang giữ dữ liệu gần nhất để đối chiếu.</p>}
 
-      <section className="admin-catalog-toolbar" aria-label={`Tìm ${page.title.toLocaleLowerCase("vi")}`}>
+      <section className="admin-catalog-toolbar admin-catalog-toolbar-no-filter" aria-label={`Tìm ${page.title.toLocaleLowerCase("vi")}`}>
+        <span aria-live="polite">{filtered.length} mục</span>
         <label className="admin-search">
           <span className="sr-only">Tìm trong danh sách</span>
           <MagnifyingGlass size={17} aria-hidden="true" />
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Tìm ${page.title.toLocaleLowerCase("vi")}`} />
         </label>
-        {kind === "themes" ? (
-          <label className="admin-catalog-filter">
-            <span className="sr-only">Lọc theo trạng thái</span>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              <option value="all">Mọi trạng thái</option>
-              {statusOptions.map((status) => <option key={status} value={`raw:${status}`}>{formatStatus(status)}</option>)}
-            </select>
-          </label>
-        ) : (
-          <label className="admin-catalog-filter">
-            <span className="sr-only">Lọc theo trạng thái</span>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              <option value="all">Mọi trạng thái</option>
-              <option value="active">Đang hoạt động</option>
-              <option value="inactive">Ngừng hoạt động</option>
-            </select>
-          </label>
-        )}
-        <span>{filtered.length} mục</span>
       </section>
 
       {editError && <p className="admin-mutation-error" role="alert">{editError}</p>}
@@ -306,9 +280,9 @@ export default function AdminCatalogPage({ kind }) {
           <Icon size={30} aria-hidden="true" />
           <strong>{query.data?.length ? "Không có kết quả phù hợp" : `Chưa có ${page.title.toLocaleLowerCase("vi")}`}</strong>
           <p>{query.data?.length ? "Thử từ khóa khác hoặc xóa bộ lọc." : "Tạo mục đầu tiên để bắt đầu cấu hình danh mục."}</p>
-          {(search || statusFilter !== "all") && (
-            <button className="workspace-button workspace-button-quiet" type="button" onClick={() => { setSearch(""); setStatusFilter("all"); }}>
-              Xóa bộ lọc
+          {search && (
+            <button className="workspace-button workspace-button-quiet" type="button" onClick={() => setSearch("")}>
+              Xóa tìm kiếm
             </button>
           )}
         </div>
