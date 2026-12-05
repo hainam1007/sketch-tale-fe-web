@@ -176,6 +176,8 @@ const router = createBrowserRouter(createRoutesFromElements(
         </Route>
         <Route element={<RequireRole roles={[ROLES.CONTENT, ROLES.ADMIN]} />}>
           <Route path="content/stories" element={<ContentStoriesPage />} />
+        </Route>
+        <Route element={<RequireRole roles={[ROLES.CONTENT]} />}>
           <Route path="content/stories/new" element={<StoryEditorPage mode="new" />} />
           <Route path="content/stories/:storyId" element={<StoryEditorLayout />}>
             <Route index element={<StoryMetadataPage />} />

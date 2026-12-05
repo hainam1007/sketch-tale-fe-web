@@ -63,7 +63,7 @@ function AdminUserDetail() {
       queryClient.invalidateQueries({ queryKey: ["admin-audit", user.id] });
     },
     onError: (err) => {
-      setErrorMsg(err.message || "Không thể cập nhật gói cước.");
+      setErrorMsg(err.message || "Không thể cập nhật gói đăng ký.");
       setSuccessMsg("");
     },
   });
@@ -268,7 +268,7 @@ function AdminUserDetail() {
                 disabled title="Tính năng đổi gói hiện chưa khả dụng"
               >
                 <Check size={18} aria-hidden="true" />
-                {updatePlanMutation.isPending ? "Đang cập nhật…" : "Cập nhật gói cước"}
+                {updatePlanMutation.isPending ? "Đang cập nhật…" : "Cập nhật gói đăng ký"}
               </button>
             </div>
           </form>

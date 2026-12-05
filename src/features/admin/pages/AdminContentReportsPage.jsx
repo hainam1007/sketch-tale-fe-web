@@ -88,6 +88,8 @@ export default function AdminContentReportsPage() {
   const search = searchParams.get("search") || "";
   const requestedStatus = searchParams.get("status");
   const status = ["active", "0", "1", "2", "3", "all"].includes(requestedStatus) ? requestedStatus : "active";
+  const requestedTargetType = searchParams.get("targetType");
+  const targetType = ["0", "1", "2"].includes(requestedTargetType) ? requestedTargetType : "all";
   const rows = useMemo(
     () =>
       (query.data || []).filter(
@@ -95,11 +97,12 @@ export default function AdminContentReportsPage() {
           `${item.id || ""} ${item.targetId || ""} ${item.reason || ""} ${item.createBy || ""} ${item.reporterName || ""} ${item.reporterEmail || ""}`
             .toLocaleLowerCase("vi")
             .includes(search.toLocaleLowerCase("vi")) &&
+          (targetType === "all" || String(item.targetType) === targetType) &&
           (status === "active"
             ? [0, 1].includes(Number(item.status))
             : status === "all" || String(item.status) === status),
       ),
-    [query.data, search, status],
+    [query.data, search, status, targetType],
   );
   const totalPages = Math.max(1, Math.ceil(rows.length / 10));
   const rawPage = Number(searchParams.get("page"));
@@ -141,8 +144,8 @@ export default function AdminContentReportsPage() {
         />
       </div>
 
-      <section className="admin-filter-panel">
-        <div className="admin-filter-fields">
+      <section className="admin-filter-panel admin-content-reports-filter" aria-label="Lọc báo cáo vi phạm">
+        <div className="admin-content-reports-search">
           <label className="admin-search">
             <span className="sr-only">Tìm báo cáo</span>
             <MagnifyingGlass size={18} aria-hidden="true" />
@@ -153,10 +156,25 @@ export default function AdminContentReportsPage() {
               placeholder="Tìm kiếm theo tên, email, lý do hoặc loại nội dung"
             />
           </label>
+        </div>
+        <div className="admin-content-reports-filter-row">
           <label>
-            <span className="sr-only">Trạng thái báo cáo</span>
+            <span className="sr-only">Loại nội dung được báo cáo</span>
             <select
-              aria-label="Trạng thái báo cáo"
+              aria-label="Loại nội dung được báo cáo"
+              value={targetType}
+              onChange={(event) => setFilter("targetType", event.target.value)}
+            >
+              <option value="all">Tất cả loại nội dung</option>
+              <option value="0">Nhân vật</option>
+              <option value="2">Trang truyện</option>
+              <option value="1">Truyện</option>
+            </select>
+          </label>
+          <label>
+            <span className="sr-only">Trạng thái xử lý báo cáo</span>
+            <select
+              aria-label="Trạng thái xử lý báo cáo"
               value={status}
               onChange={(event) => setFilter("status", event.target.value)}
             >
@@ -169,15 +187,6 @@ export default function AdminContentReportsPage() {
               ))}
             </select>
           </label>
-          <button
-            className="workspace-button workspace-button-quiet"
-            onClick={() => setSearchParams({})}
-          >
-            Xóa bộ lọc
-          </button>
-          <span className="admin-filter-result-count">
-            {rows.length} kết quả
-          </span>
         </div>
       </section>
 
@@ -267,9 +276,6 @@ export default function AdminContentReportsPage() {
             </tbody>
           </table>
           <div className="admin-table-footer">
-            <p className="admin-table-footnote">
-              {(currentPage - 1) * 10 + 1}–{Math.min(currentPage * 10, rows.length)} / {rows.length} báo cáo.
-            </p>
             <nav
               className="admin-pagination admin-report-pagination"
               aria-label="Phân trang báo cáo"
@@ -322,8 +328,7 @@ export function AdminContentReportDetailPage() {
 
   const [feedback, setFeedback] = useState("");
   const [errorFeedback, setErrorFeedback] = useState("");
-  const [suspendTargetOwner, setSuspendTargetOwner] = useState(false);
-  const [suspensionDays, setSuspensionDays] = useState(7);
+  const [hideReportedStory, setHideReportedStory] = useState(false);
   const [decisionNote, setDecisionNote] = useState("");
 
   const query = useQuery({
@@ -340,17 +345,16 @@ export function AdminContentReportDetailPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ nextStatus, suspendOwner = false, restoreOwner = false }) =>
+    mutationFn: ({ nextStatus, hideStory, restoreOwner = false }) =>
       adminService.updateContentReportStatus({
         reportId,
         targetType: query.data?.targetType,
         targetId: query.data?.targetId,
         reason: query.data?.reason,
         status: nextStatus,
-        suspendTargetOwner: suspendOwner,
+        hideStory,
         restoreTargetOwner: restoreOwner,
         decisionNote,
-        suspensionDays,
       }),
     onMutate: async (variables) => {
       if (variables.nextStatus !== 1 || variables.restoreOwner) return null;
@@ -384,7 +388,7 @@ export function AdminContentReportDetailPage() {
       setFeedback(variables.restoreOwner
         ? "Đã mở khóa tài khoản chủ truyện. Người dùng có thể đăng nhập lại."
         : variables.nextStatus === 2
-        ? `${Number(item?.targetType) === 1 ? "Đã ẩn truyện" : "Đã giải quyết báo cáo"} và chuyển sang "${reportStatusLabels[variables.nextStatus]}"${variables.suspendOwner ? `; tài khoản chủ truyện bị khóa ${suspensionDays} ngày` : ""}.`
+        ? `${variables.hideStory ? "Đã ẩn truyện và giải quyết báo cáo" : "Đã giải quyết báo cáo"}.`
         : variables.nextStatus === 3
           ? "Đã bác bỏ báo cáo; nội dung được giữ nguyên."
           : "Đã nhận báo cáo để xem xét.");
@@ -562,14 +566,11 @@ export function AdminContentReportDetailPage() {
             {Number(item.status) === 2 && item.canRestoreTargetOwner && item.targetOwnerLockedOut && <button className="workspace-button workspace-button-quiet" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending} onClick={() => updateMutation.mutate({ nextStatus: 2, restoreOwner: true })}>Mở khóa tài khoản chủ truyện</button>}
             {item.status === 1 && <>
               <label className="admin-report-decision-field" htmlFor="report-decision-note">Ghi chú (bắt buộc)<textarea id="report-decision-note" rows={2} maxLength={1000} value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} /></label>
-              {Number(item.targetType) === 1 && <div className="admin-report-suspension-options">
-                <label><input type="checkbox" checked={suspendTargetOwner} disabled={!item.targetOwnerCanBeSuspended} onChange={(event) => setSuspendTargetOwner(event.target.checked)} /> Tạm khóa tài khoản chủ truyện</label>
-                {!item.targetOwnerId && <small>Không thể xác định tác giả từ dữ liệu truyện; tài khoản không bị khóa.</small>}
-                {item.targetOwnerId && item.targetOwnerLockedOut && <small>Tài khoản chủ truyện đang bị khóa bởi quyết định khác; không thể ghi đè thời hạn khóa này.</small>}
-                {item.targetOwnerId && !item.targetOwnerLockedOut && !item.targetOwnerCanBeSuspended && <small>Tài khoản tạo truyện không thuộc vai Content Manager đủ điều kiện tạm khóa.</small>}
-                {suspendTargetOwner && <label>Thời hạn <select value={suspensionDays} onChange={(event) => setSuspensionDays(Number(event.target.value))}><option value={1}>1 ngày</option><option value={7}>7 ngày</option><option value={30}>30 ngày</option><option value={90}>90 ngày</option></select></label>}
-              </div>}
-              <button className="workspace-button" type="button" disabled={unknownOutcome || reviewContextPending || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2, suspendOwner: suspendTargetOwner })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : Number(item.targetType) === 1 ? "Ẩn truyện" : "Xác nhận"}</button>
+              {Number(item.targetType) === 1 && <label className="admin-report-hide-story-option">
+                <input type="checkbox" checked={hideReportedStory} disabled={unknownOutcome || updateMutation.isPending} onChange={(event) => setHideReportedStory(event.target.checked)} />
+                <span><strong>Ẩn truyện khi xác nhận</strong><small>Truyện sẽ không còn hiển thị cho người dùng.</small></span>
+              </label>}
+              <button className="workspace-button" type="button" disabled={unknownOutcome || reviewContextPending || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2, hideStory: Number(item.targetType) === 1 ? hideReportedStory : undefined })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : hideReportedStory && Number(item.targetType) === 1 ? "Xác nhận & ẩn truyện" : "Xác nhận xử lý"}</button>
               <button className="workspace-button workspace-button-danger" type="button" disabled={unknownOutcome || reviewContextPending || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 3 })}><X size={16} aria-hidden="true" /> Từ chối</button>
             </>}
             {[2, 3].includes(Number(item.status)) && <p className="admin-report-closed-note">Báo cáo đã kết thúc. Hồ sơ được giữ trong lịch sử kiểm duyệt và không còn nằm trong hàng chờ xử lý.</p>}

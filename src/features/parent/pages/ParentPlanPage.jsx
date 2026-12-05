@@ -154,7 +154,6 @@ export default function ParentPlanPage() {
             <div>
               <dt>Thời hạn đăng ký</dt>
               <dd>{formatSubscriptionDate(currentSubscription.startDate)} – {formatSubscriptionDate(currentSubscription.endDate)}</dd>
-              {currentSubscription.planName && <small>{currentSubscription.planName}</small>}
             </div>
           )}
         </dl>

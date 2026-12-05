@@ -44,7 +44,7 @@ const roleNavigation = {
   ],
   [ROLES.ADMIN]: [
     { to: "/admin", label: "Tổng quan", icon: House, end: true },
-    { to: "/content/stories", label: "Quản lý truyện", icon: BookOpen },
+    { to: "/content/stories", label: "Kho truyện", icon: BookOpen },
     { to: "/admin/users", label: "Tài khoản", icon: UsersThree },
     { to: "/admin/subscription-plans", label: "Gói sử dụng", icon: Package },
     { to: "/admin/credit-costs", label: "Chi phí credit", icon: Coins },

@@ -48,12 +48,10 @@ export default function AdminRestrictionsPage({ embedded = false }) {
 
   const items = useMemo(() => (keywordQuery.data || []).map(mapKeyword), [keywordQuery.data]);
   const search = searchParams.get("search") || "";
-  const status = searchParams.get("status") || "all";
 
   const filtered = useMemo(() => items.filter((item) =>
     (!search || `${item.value} ${item.reason}`.toLowerCase().includes(search.toLowerCase()))
-    && (status === "all" || item.status === status)
-  ), [items, search, status]);
+  ), [items, search]);
 
   const toggleMutation = useMutation({
     mutationFn: ({ item, nextStatus }) =>
@@ -174,19 +172,8 @@ export default function AdminRestrictionsPage({ embedded = false }) {
             <MagnifyingGlass size={18} aria-hidden="true" />
             <input aria-label="Tìm rule" value={search} onChange={(event) => updateFilter("search", event.target.value)} placeholder="Tìm từ khóa hoặc lý do" />
           </label>
-          <label>
-            <span className="sr-only">Lọc trạng thái rule</span>
-            <select aria-label="Lọc trạng thái rule" value={status} onChange={(event) => updateFilter("status", event.target.value)}>
-              <option value="all">Tất cả trạng thái</option>
-              <option value="draft">Bản nháp</option>
-              <option value="pending">Chờ duyệt</option>
-              <option value="active">Đang áp dụng</option>
-              <option value="disabled">Ngưng áp dụng</option>
-              <option value="archived">Lưu trữ</option>
-            </select>
-          </label>
-          {(search || status !== "all") && (
-            <button className="workspace-button workspace-button-quiet admin-clear-filter" type="button" onClick={() => { const next = new URLSearchParams(searchParams); next.delete("search"); next.delete("status"); setSearchParams(next); }}>
+          {search && (
+            <button className="workspace-button workspace-button-quiet admin-clear-filter" type="button" onClick={() => { const next = new URLSearchParams(searchParams); next.delete("search"); setSearchParams(next); }}>
               <X size={16} aria-hidden="true" /> Xóa lọc
             </button>
           )}

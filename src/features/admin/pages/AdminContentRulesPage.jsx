@@ -8,8 +8,8 @@ import "../content-rules.css";
 
 const sections = [
   { id: "themes", label: "Chủ đề cấm", icon: Prohibit },
-  { id: "keywords", label: "Từ cấm", icon: TextT, description: "Thiết lập từ khóa, cách khớp và hành động xử lý nội dung." },
-  { id: "proposals", label: "Đề xuất cấm", icon: ClockCounterClockwise, description: "Xem xét đề xuất từ Content Manager và quyết định duyệt hoặc trả về nháp." },
+  { id: "keywords", label: "Từ cấm", icon: TextT },
+  { id: "proposals", label: "Đề xuất cấm", icon: ClockCounterClockwise },
 ];
 
 export function LegacyContentRulesRedirect({ section }) {
@@ -36,13 +36,15 @@ export default function AdminContentRulesPage() {
         <Prohibit size={42} className="admin-heading-icon" aria-hidden="true" />
       </header>
       <nav className="admin-rules-navigation" aria-label="Quản lý nội dung cấm">
-        {sections.map(({ id, label, icon: Icon }) => {
-          const next = new URLSearchParams(params);
-          next.set("section", id);
-          return <Link key={id} to={`?${next}`} aria-current={active.id === id ? "page" : undefined}>
-            <Icon size={20} aria-hidden="true" /><span>{label}</span>
-          </Link>;
-        })}
+        <div className="admin-rules-navigation-track" data-active={active.id}>
+          {sections.map(({ id, label, icon: Icon }) => {
+            const next = new URLSearchParams(params);
+            next.set("section", id);
+            return <Link key={id} to={`?${next}`} aria-current={active.id === id ? "page" : undefined}>
+              <Icon size={20} aria-hidden="true" /><span>{label}</span>
+            </Link>;
+          })}
+        </div>
       </nav>
       <div className="admin-rules-section-heading">
         <h2>{active.label}</h2>
