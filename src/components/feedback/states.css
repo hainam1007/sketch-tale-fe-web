@@ -36,6 +36,33 @@
   font-weight: 700;
 }
 
+.route-loading-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--color-background, #fff9ec);
+}
+
+.route-loading-screen .loading-state {
+  width: 100%;
+  padding: 0;
+  gap: 16px;
+  border: 0;
+  background: transparent;
+}
+
+.route-loading-screen .workspace-loading-mascot {
+  width: 128px;
+  height: 128px;
+}
+
+.route-loading-screen .workspace-loading-label {
+  font-size: 16px;
+}
+
 .workspace-state-full {
   position: fixed;
   inset: 0;

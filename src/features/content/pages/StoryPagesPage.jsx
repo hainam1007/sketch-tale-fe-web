@@ -40,7 +40,7 @@ const StoryThumbnail = memo(function StoryThumbnail({ story, page, assets }) {
   return <StoryPageRenderer story={story} page={stillPage} assets={assets} playheadMs={0} isThumbnail />;
 });
 const STORY_ROLE_TYPES = [[0, "Nhân vật chính"], [1, "Bạn đồng hành"], [2, "Nhân vật hỗ trợ"], [3, "Khác"]];
-const storyTools = [["images", "Hình ảnh", ImageIcon], ["audio", "Âm thanh", SpeakerHigh], ["subtitles", "Phụ đề", TextT], ["quiz", "Quiz", Question], ["layers", "Nhân vật", UserPlus], ["motion", "Chuyển động", MagicWand]];
+const storyTools = [["images", "Hình ảnh", ImageIcon], ["layers", "Nhân vật", UserPlus], ["audio", "Âm thanh", SpeakerHigh], ["subtitles", "Phụ đề", TextT], ["motion", "Chuyển động", MagicWand], ["quiz", "Quiz", Question]];
 
 function compactAssetName(name = "") {
   const fileName = String(name || "");
@@ -417,7 +417,7 @@ export default function StoryPagesPage() {
     setRedoCount(rebasedRedo.length);
   }
 
-  const mutation = useStoryEditorMutation(({ action, pageId, roleId, slotId, payload, revision }) => {
+  const runStoryMutation = ({ action, pageId, roleId, slotId, payload, revision }) => {
     if (action === "add") return contentService.addPage({ storyId, revision, ...payload });
     if (action === "update") return contentService.updatePage({ storyId, pageId, revision, currentStory: queryClient.getQueryData(queryKeys.story(user.id, storyId)), onProgress: setSaveStep, ...payload });
     if (action === "delete-page") return contentService.deletePage({ storyId, pageId, revision });
@@ -426,7 +426,12 @@ export default function StoryPagesPage() {
     if (action === "update-slot") return contentService.updateSlot({ storyId, roleId, slotId, revision, currentStory: queryClient.getQueryData(queryKeys.story(user.id, storyId)), ...payload });
     if (action === "delete-slot") return contentService.deleteSlot({ storyId, roleId, slotId, revision });
     return contentService.reorderPages({ storyId, pageIds: payload, revision });
-  });
+  };
+  const mutation = useStoryEditorMutation(runStoryMutation);
+  const importMutation = useStoryEditorMutation(runStoryMutation);
+  const uploadBackgroundMutation = useStoryEditorMutation(({ pageId, payload, revision }) =>
+    contentService.updatePage({ storyId, pageId, revision, currentStory: queryClient.getQueryData(queryKeys.story(user.id, storyId)), ...payload }),
+  );
   const uploadAudioMutation = useMutation({
     scope: { id: `content-story-${storyId}` },
     retry: false,
@@ -462,7 +467,7 @@ export default function StoryPagesPage() {
     },
   });
   const assets = assetsQuery.data?.items || EMPTY_ASSETS;
-  const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown || uploadAudioMutation.error?.mutationAccepted || uploadAudioMutation.error?.mutationOutcomeUnknown);
+  const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown || uploadBackgroundMutation.error?.mutationAccepted || uploadBackgroundMutation.error?.mutationOutcomeUnknown || uploadAudioMutation.error?.mutationAccepted || uploadAudioMutation.error?.mutationOutcomeUnknown);
   const publishOutcomeBlocked = Boolean(publishError?.mutationAccepted || publishError?.mutationOutcomeUnknown);
   const selectedPage = story.pages.find((page) => page.id === selectedPageId) || story.pages[0];
   const slotsUnavailable = Boolean(selectedPage?.slotsUnavailable);
@@ -525,8 +530,8 @@ export default function StoryPagesPage() {
       const original = story.roles.flatMap((role) => role.slots || []).find((slot) => slot.id === id);
       return original && (values?.__deleted || JSON.stringify(values) !== JSON.stringify(slotValues(original)));
     }), [pageDrafts, slotDrafts, story.pages, story.roles]);
-  const dirty = pendingAssetUploads > 0 || mutation.isPending || isAutoSaving || quickCharacterBusy || quickCharacterOpen || uploadAudioMutation.isPending || draftsDirty;
-  useEditorSaveState({ onSave: () => saveAllDraftsRef.current?.(), dirty: importBusy || dirty || (featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges)), isSaving: importBusy || mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
+  const dirty = uploadBackgroundMutation.isPending || pendingAssetUploads > 0 || mutation.isPending || isAutoSaving || quickCharacterBusy || quickCharacterOpen || uploadAudioMutation.isPending || draftsDirty;
+  useEditorSaveState({ onSave: () => saveAllDraftsRef.current?.(), dirty: importBusy || dirty || (featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges)), isSaving: importBusy || pendingAssetUploads > 0 || uploadBackgroundMutation.isPending || mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadBackgroundMutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
 
   useEffect(() => {
     // A conflicting snapshot needs explicit reconciliation; never overwrite it.
@@ -721,8 +726,7 @@ export default function StoryPagesPage() {
       backgroundUrl: selectedPage.backgroundUrl || "",
     }, assets, parsed.value);
     if (!backgroundComposition.ok) throw new Error(backgroundComposition.issues[0]?.message || "Không thể chuẩn bị bố cục ảnh nền.");
-    const nextStory = await mutation.mutateAsync({
-      action: "update",
+    const nextStory = await uploadBackgroundMutation.mutateAsync({
       pageId,
       payload: {
         text: selectedPage.text || "",
@@ -867,7 +871,7 @@ export default function StoryPagesPage() {
   });
 
   function addPage() {
-    if (mutation.isPending || mutationOutcomeBlocked) return;
+    if (mutation.isPending || importBusy || mutationOutcomeBlocked) return;
     if (isPlaying) stopPreview();
     mutation.mutate({ action: "add", payload: { ...emptyPage, text: "", backgroundUrl: "", compositionJson: "", currentStory: story } }, { onSuccess: (nextStory) => {
       const next = nextStory.pages.at(-1);
@@ -879,7 +883,7 @@ export default function StoryPagesPage() {
   }
 
   async function saveAllDrafts() {
-    if (saveCycleInProgressRef.current || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked) return false;
+    if (saveCycleInProgressRef.current || mutation.isPending || pendingAssetUploads > 0 || uploadBackgroundMutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked) return false;
     const pendingPages = Object.entries(draftStateRef.current.pageDrafts).filter(([pageId, values]) => {
       const original = story.pages.find((page) => page.id === pageId);
       return original && JSON.stringify(values) !== JSON.stringify(pageValues(original));
@@ -1099,21 +1103,21 @@ export default function StoryPagesPage() {
   useEffect(() => { saveAllDraftsRef.current = saveAllDrafts; });
 
   useEffect(() => {
-    if (!dirty || localError || isAutoSaving || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked) return undefined;
+    if (importBusy || !dirty || localError || isAutoSaving || mutation.isPending || pendingAssetUploads > 0 || uploadBackgroundMutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked) return undefined;
     let timeoutId;
     const reset = () => { window.clearTimeout(timeoutId); timeoutId = window.setTimeout(() => { void saveAllDraftsRef.current?.(); }, 60_000); };
     reset();
     const events = ["pointerdown", "pointermove", "keydown", "wheel"];
     events.forEach((name) => window.addEventListener(name, reset, { passive: true }));
     return () => { window.clearTimeout(timeoutId); events.forEach((name) => window.removeEventListener(name, reset)); };
-  }, [dirty, pageDrafts, slotDrafts, localError, isAutoSaving, mutation.isPending, uploadAudioMutation.isPending, mutationOutcomeBlocked]);
+  }, [importBusy, dirty, pageDrafts, slotDrafts, localError, isAutoSaving, mutation.isPending, pendingAssetUploads, uploadBackgroundMutation.isPending, uploadAudioMutation.isPending, mutationOutcomeBlocked]);
 
   function uploadAudio(file) {
     if (selectedPage) uploadAudioMutation.mutate({ file, pageId: selectedPage.id });
   }
 
   function addCharacter() {
-    if (mutation.isPending || mutationOutcomeBlocked) return;
+    if (mutation.isPending || importBusy || mutationOutcomeBlocked) return;
     const role = story.roles.find((item) => item.id === roleToAdd);
     if (!role || !selectedPage) return;
     setLocalError("");
@@ -1126,7 +1130,7 @@ export default function StoryPagesPage() {
   }
 
   function openQuickCharacterDialog() {
-    if (!selectedPage || slotsUnavailable || mutation.isPending || mutationOutcomeBlocked) return;
+    if (!selectedPage || slotsUnavailable || mutation.isPending || importBusy || mutationOutcomeBlocked) return;
     setQuickCharacterName("");
     setQuickCharacterType("0");
     setQuickCharacterAssetId("");
@@ -1161,7 +1165,7 @@ export default function StoryPagesPage() {
 
   async function submitQuickCharacter(event) {
     event.preventDefault();
-    if (!selectedPage || slotsUnavailable || mutation.isPending || mutationOutcomeBlocked || quickCharacterNeedsReload) return;
+    if (!selectedPage || slotsUnavailable || mutation.isPending || importBusy || mutationOutcomeBlocked || quickCharacterNeedsReload) return;
     if (!pendingRoleToPlace && !quickCharacterName.trim()) {
       setQuickCharacterError("Nhập tên nhân vật.");
       return;
@@ -1222,7 +1226,7 @@ export default function StoryPagesPage() {
   function reorderPages(draggedId, targetId) {
     const fromIndex = story.pages.findIndex((page) => page.id === draggedId);
     const toIndex = story.pages.findIndex((page) => page.id === targetId);
-    if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex || mutation.isPending || mutationOutcomeBlocked) return;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex || mutation.isPending || importBusy || mutationOutcomeBlocked) return;
     const next = [...story.pages];
     const [movedPage] = next.splice(fromIndex, 1);
     next.splice(toIndex, 0, movedPage);
@@ -1237,13 +1241,13 @@ export default function StoryPagesPage() {
   }
 
   function moveSelectedPage(offset) {
-    if (!selectedPage || mutation.isPending || mutationOutcomeBlocked) return;
+    if (!selectedPage || mutation.isPending || importBusy || mutationOutcomeBlocked) return;
     const target = story.pages[selectedPageIndex + offset];
     if (target) reorderPages(selectedPage.id, target.id);
   }
 
   async function deleteSelectedPage() {
-    if (!selectedPage || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked) return;
+    if (!selectedPage || importBusy || mutation.isPending || uploadBackgroundMutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked) return;
     const pageId = selectedPage.id;
     const currentIndex = selectedPageIndex;
     const persistedSlots = story.roles.flatMap((role) => (role.slots || [])
@@ -1438,16 +1442,17 @@ export default function StoryPagesPage() {
     onAnimationErrorChange: setAnimationError,
   };
 
-  const isSaving = isAutoSaving || mutation.isPending || uploadAudioMutation.isPending;
-  const hasSaveError = Boolean(localError || mutation.error || uploadAudioMutation.error);
+  const isUploadingMedia = pendingAssetUploads > 0 || uploadBackgroundMutation.isPending || uploadAudioMutation.isPending;
+  const isSaving = importBusy || isAutoSaving || mutation.isPending || isUploadingMedia;
+  const hasSaveError = Boolean(localError || mutation.error || uploadBackgroundMutation.error || uploadAudioMutation.error);
   const hasLocalOnlyChanges = featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges);
-  const saveStatus = isSaving ? saveStep || "Đang lưu…" : hasSaveError ? "Lỗi lưu" : dirty ? "Chờ tự lưu…" : hasLocalOnlyChanges ? "Chỉ lưu trên thiết bị" : "Đã lưu";
+  const saveStatus = importBusy ? "Đang tải demo…" : isUploadingMedia ? "Đang tải tư liệu…" : isSaving ? saveStep || "Đang lưu…" : hasSaveError ? "Lỗi lưu" : dirty ? "Chờ tự lưu…" : hasLocalOnlyChanges ? "Chỉ lưu trên thiết bị" : "Đã lưu";
   const inspectorTitle = activeTool === "images" ? "Hình ảnh" : activeTool === "audio" ? "Âm thanh" : activeTool === "subtitles" ? "Phụ đề" : activeTool === "quiz" ? "Quiz" : activeTool === "motion" ? "Chuyển động" : "Nhân vật";
 
 
   return <section className="story-editor-panel story-studio-page">
     {recovery?.conflict && <p role="alert" className="editor-field-error">Có bản khôi phục khác dữ liệu máy chủ. Bản gốc được giữ trên thiết bị, chưa tự áp dụng hoặc ghi đè. Hãy đối chiếu dữ liệu trước khi tiếp tục.</p>}
-    <header className="story-studio-topbar" inert={importBusy}>
+    <header className="story-studio-topbar">
       <Link className="story-studio-back" to="/content/stories" aria-label="Quay lại kho truyện"><ArrowLeft size={17} aria-hidden="true" /><span>Truyện</span></Link>
       <div className="story-studio-identity"><small>STORY EDITOR</small><strong title={story.title}>{story.title}</strong><span className={dirty || isSaving || hasSaveError || hasLocalOnlyChanges ? "is-dirty" : ""} role="status" aria-live="polite">{saveStatus}</span></div>
       <div className="story-studio-topbar-actions"><button type="button" className="workspace-button workspace-button-quiet" onClick={() => void saveAllDrafts()} disabled={!dirty || isSaving || mutationOutcomeBlocked}>Lưu ngay</button>
@@ -1459,9 +1464,7 @@ export default function StoryPagesPage() {
         }} onImport={async (pages, progress, roles, resume) => {
           const savedStory = queryClient.getQueryData(queryKeys.story(user.id, storyId)) || story;
           if (roles) {
-            const imported = await importManifestStory({ bundle: { pages, roles }, story: savedStory, mutate: (variables) => mutation.mutateAsync(variables), progress, resume });
-            const firstScene = imported.pages.find(page => page.text?.replace(/\r\n?/g, '\n') === pages[0].text.replace(/\r\n?/g, '\n'));
-            if (firstScene) setSelectedPageId(firstScene.id);
+            await importManifestStory({ bundle: { pages, roles }, story: savedStory, mutate: (variables) => importMutation.mutateAsync(variables), progress, resume });
             await refetchStory?.();
             return;
           }
@@ -1469,7 +1472,7 @@ export default function StoryPagesPage() {
           for (let index = 0; index < pages.length; index += 1) {
             const { name, subtitles, ...payload } = pages[index];
             const previousIds = new Set(currentStory.pages.map((page) => page.id));
-            currentStory = await mutation.mutateAsync({ action: "add", payload: { ...payload, currentStory } });
+            currentStory = await importMutation.mutateAsync({ action: "add", payload: { ...payload, currentStory } });
             const added = currentStory.pages.filter((page) => !previousIds.has(page.id));
             if (added.length !== 1 || !added[0].backgroundUrl || (payload.audioFile && !added[0].audioNarrationUrl)) throw new Error(`Chưa xác nhận đủ media của trang ${name}`);
             const saved = parseStoryComposition(added[0].compositionJson);
@@ -1479,9 +1482,8 @@ export default function StoryPagesPage() {
               const asset = { id: `page-audio:${page.id}`, kind: "audio", name: payload.audioFile.name, url: page.audioNarrationUrl, mimeType: payload.audioFile.type };
               const encoded = serializeCompositionString({ ...pageValues(page), audioTracks: [{ id: `page-audio-track:${page.id}`, assetId: asset.id, name: "Lời kể", type: "voiceover", startMs: 0, volume: 1 }] }, [asset], saved.value);
               if (!encoded.ok) throw new Error(encoded.issues[0].message);
-              currentStory = await mutation.mutateAsync({ action: "update", pageId: page.id, payload: { text: payload.text, status: page.status, compositionJson: encoded.json, compositionMode: "replace", expectedCompositionJson: page.compositionJson } });
+              currentStory = await importMutation.mutateAsync({ action: "update", pageId: page.id, payload: { text: payload.text, status: page.status, compositionJson: encoded.json, compositionMode: "replace", expectedCompositionJson: page.compositionJson } });
             }
-            setSelectedPageId(added[0].id);
             progress(index + 1);
           }
           await refetchStory?.();
@@ -1496,26 +1498,28 @@ export default function StoryPagesPage() {
           } catch (error) { preview?.close(); setLocalError(error.message); }
         }}><Eye size={16} aria-hidden="true" /> Xem trước</Link>
         <details className="story-studio-section-menu"><summary className="workspace-button workspace-button-quiet">Đi tới mục</summary><nav aria-label="Chuyển phần chỉnh sửa"><Link to={`/content/stories/${storyId}/pages`}>Dựng truyện</Link><Link to={`/content/stories/${storyId}`}>Thông tin truyện</Link><Link to={`/content/stories/${storyId}/roles`}>Nhân vật</Link><Link to={`/content/stories/${storyId}/vocabulary`}>Từ vựng</Link><Link to={`/content/stories/${storyId}/quizzes`}>Câu hỏi</Link><Link to={`/content/stories/${storyId}/preview`}>Xem thử</Link></nav></details>
-        <button className="workspace-button" type="button" onClick={onPublish} disabled={!onPublish || publishOutcomeBlocked || isPublishing || story.hasUnverifiedComposition}><CheckCircle size={16} aria-hidden="true" />{isPublishing ? "Đang xuất bản…" : "Xuất bản"}</button>
+        <button className="workspace-button" type="button" onClick={onPublish} disabled={importBusy || !onPublish || publishOutcomeBlocked || isPublishing || story.hasUnverifiedComposition}><CheckCircle size={16} aria-hidden="true" />{isPublishing ? "Đang xuất bản…" : "Xuất bản"}</button>
       </div>
     </header>
 
     {validation && !(hasLocalOnlyChanges && validation.message.includes("chỉ được lưu trên thiết bị")) && <p className={`story-studio-validation${validation.type === "error" ? " is-error" : ""}`} role="status">{validation.message}</p>}
     <PublishIssues error={publishError} />
     <EditorMutationMessage mutation={mutation} showSuccess={false} />
+    <EditorMutationMessage mutation={uploadBackgroundMutation} showSuccess={false} />
+    <EditorMutationMessage mutation={uploadAudioMutation} showSuccess={false} />
     {localError && <div className="editor-mutation-message editor-mutation-error" role="alert"><span>{localError}</span><button className="workspace-button workspace-button-quiet story-retry-button" type="button" onClick={() => { setLocalError(""); void saveAllDraftsRef.current?.(); }} disabled={mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked}>Thử lại</button><DismissButton onClick={() => setLocalError("")} /></div>}
     {assetsQuery.isLoading && <p className="editor-help">Đang tải thư viện tư liệu…</p>}
     {assetsQuery.isError && !assetsErrorDismissed && <div className="editor-mutation-message editor-mutation-error" role="alert"><span>Không thể tải thư viện tư liệu: {assetsQuery.error?.message}</span><button className="workspace-text-link" type="button" onClick={() => { setAssetsErrorDismissed(false); void assetsQuery.refetch(); }}>Thử lại</button><DismissButton onClick={() => setAssetsErrorDismissed(true)} /></div>}
-    <div className={`story-studio-workspace${activeTool && selectedPage ? "" : " has-no-panel"}${timelineCollapsed ? " is-timeline-collapsed" : ""}`} ref={workspaceRef} inert={Boolean(mutationOutcomeBlocked || importBusy)}>
+    <div className={`story-studio-workspace${activeTool && selectedPage ? "" : " has-no-panel"}${timelineCollapsed ? " is-timeline-collapsed" : ""}`} ref={workspaceRef} inert={mutationOutcomeBlocked}>
       <nav className="story-tool-rail" aria-label="Công cụ dựng truyện">
         {storyTools.map(([id, label, Icon]) => <button key={id} type="button" className={activeTool === id ? "active" : ""} aria-pressed={activeTool === id} aria-controls="story-inspector" disabled={!selectedPage} onClick={() => { if ((id === "audio" || id === "motion") && timelineCollapsed) { setTimelineCollapsed(false); if (activeTool === id) return; } setActiveTool((current) => { const next = current === id ? "" : id; if (next !== "motion") setIsDrawingPath(false); return next; }); }}><Icon size={21} aria-hidden="true" /><span>{label}</span></button>)}
       </nav>
       <aside id="story-inspector" className={`story-studio-panel${activeTool && selectedPage ? "" : " is-collapsed"}`} aria-label={`${activeTool === "motion" ? "Chuyển động" : activeTool === "audio" ? "Âm thanh" : activeTool === "subtitles" ? "Phụ đề" : activeTool === "quiz" ? "Quiz" : activeTool === "layers" ? "Nhân vật" : "Hình ảnh"}`}>
         {activeTool && <div className="story-inspector-header"><h2>{inspectorTitle}</h2><button type="button" className="icon-button story-inspector-close" aria-label="Đóng bảng công cụ" onClick={() => { workspaceRef.current?.querySelector('.story-tool-rail button[aria-pressed="true"]')?.focus(); setActiveTool(""); setIsDrawingPath(false); }}><X size={15} aria-hidden="true" /></button></div>}
-        {activeTool === "images" && selectedPage && <ImageFields key={selectedPage.id} values={pageDraft} assets={assets} hasBackground={Boolean(pageDraft.backgroundMode !== "none" && (assets.some((asset) => asset.id === pageDraft.backgroundAssetId && asset.url) || selectedPage.backgroundUrl))} onBackgroundChange={updateBackgroundTransform} onUploadBackground={uploadPageBackground} uploadDisabled={mutation.isPending || mutationOutcomeBlocked} prefix={`page-${selectedPage.id}`} />}
+        {activeTool === "images" && selectedPage && <ImageFields key={selectedPage.id} values={pageDraft} assets={assets} hasBackground={Boolean(pageDraft.backgroundMode !== "none" && (assets.some((asset) => asset.id === pageDraft.backgroundAssetId && asset.url) || selectedPage.backgroundUrl))} onBackgroundChange={updateBackgroundTransform} onUploadBackground={uploadPageBackground} uploadDisabled={importBusy || mutation.isPending || uploadBackgroundMutation.isPending || mutationOutcomeBlocked} prefix={`page-${selectedPage.id}`} />}
         
         {activeTool === "images" && selectedPage && (selectedImage || selectedSlotRecord) && <div className="story-image-object-fields"><div className="story-studio-panel-heading story-inspector-section-heading"><h3>{selectedImage?.name || selectedSlotRecord?.role.name}</h3></div>{selectedImage ? <SlotFields values={selectedImage} assets={assets} onChange={(name, value) => changeCanvasTransform(selectedImage.id, { [name]: value })} /> : <SlotFields key={selectedSlotRecord.slot.id} values={slotDraft} assets={assets} onChange={updateSlotField} />}</div>}
-        {activeTool === "audio" && selectedPage && <AudioSequence values={pageDraft.audioTracks || []} assets={assets} audioDurations={audioDurations} onDuration={(id, length) => setAudioDurations((previous) => previous[id] === length ? previous : { ...previous, [id]: length })} onChange={(value) => updatePageField("audioTracks", value)} onUpload={uploadAudio} isUploading={uploadAudioMutation.isPending} uploadError={uploadAudioMutation.error?.message} />}
+        {activeTool === "audio" && selectedPage && <AudioSequence values={pageDraft.audioTracks || []} assets={assets} audioDurations={audioDurations} onDuration={(id, length) => setAudioDurations((previous) => previous[id] === length ? previous : { ...previous, [id]: length })} onChange={(value) => updatePageField("audioTracks", value)} onUpload={uploadAudio} isUploading={importBusy || uploadAudioMutation.isPending} uploadError={uploadAudioMutation.error?.message} />}
         {activeTool === "subtitles" && selectedPage && <>
           <div className="story-inspector-tabs" role="tablist" aria-label="Phụ đề và từ vựng">
             <button id="story-subtitles-tab" type="button" role="tab" aria-controls="story-subtitles-panel" aria-selected={subtitlePanelTab === "subtitles"} className={subtitlePanelTab === "subtitles" ? "active" : ""} onClick={() => setSubtitlePanelTab("subtitles")}>Phụ đề</button>
@@ -1523,7 +1527,7 @@ export default function StoryPagesPage() {
           </div>
           <section id="story-subtitles-panel" role="tabpanel" aria-labelledby="story-subtitles-tab" className="story-subtitle-editor" aria-label="Chỉnh sửa phụ đề" hidden={subtitlePanelTab !== "subtitles"}>
           <input ref={subtitleFileInputRef} className="story-srt-input" type="file" accept=".srt,application/x-subrip,text/plain" aria-label="Chọn file phụ đề SRT" onChange={importSubtitleFile} />
-          <div className="story-subtitle-actions"><button type="button" className="workspace-button" onClick={() => { const cue = { id: uid("subtitle"), text: "", startMs: nextSubtitleStart(pageDraft.subtitles || [], Math.round(playheadMs)), durationMs: 2000 }; updatePageField("subtitles", [...(pageDraft.subtitles || []), cue]); setSelectedMedia({ field: "subtitles", id: cue.id }); }}> <Plus size={16} /> Thêm phụ đề</button><button type="button" className="workspace-button workspace-button-quiet" disabled={mutation.isPending || mutationOutcomeBlocked} onClick={() => subtitleFileInputRef.current?.click()}><UploadSimple size={16} aria-hidden="true" /> Nhập SRT</button></div>
+          <div className="story-subtitle-actions"><button type="button" className="workspace-button" onClick={() => { const cue = { id: uid("subtitle"), text: "", startMs: nextSubtitleStart(pageDraft.subtitles || [], Math.round(playheadMs)), durationMs: 2000 }; updatePageField("subtitles", [...(pageDraft.subtitles || []), cue]); setSelectedMedia({ field: "subtitles", id: cue.id }); }}> <Plus size={16} /> Thêm phụ đề</button><button type="button" className="workspace-button workspace-button-quiet" disabled={mutation.isPending || importBusy || mutationOutcomeBlocked} onClick={() => subtitleFileInputRef.current?.click()}><UploadSimple size={16} aria-hidden="true" /> Nhập SRT</button></div>
           {subtitleImportMessage && <p className={`story-subtitle-import-status${subtitleImportMessage.type === "error" ? " is-error" : ""}`} role={subtitleImportMessage.type === "error" ? "alert" : "status"}>{subtitleImportMessage.text}</p>}
           {(pageDraft.subtitles || []).map((cue, index) => <article key={cue.id} className={`story-cue${selectedMedia?.id === cue.id ? " is-selected" : ""}`}>
             <div className="story-cue-heading"><button type="button" onClick={() => { setSelectedMedia({ field: "subtitles", id: cue.id }); updatePlayhead(cue.startMs); }}>Phụ đề {index + 1}</button><button type="button" className="icon-button" aria-label={`Xóa phụ đề ${index + 1}`} onClick={() => updatePageField("subtitles", pageDraft.subtitles.filter((item) => item.id !== cue.id))}><Trash size={16} /></button></div>
@@ -1541,26 +1545,26 @@ export default function StoryPagesPage() {
         </div>
 
         {activeTool === "layers" && <>
-          {pageDraft.imageObjects?.length > 0 && <div className="story-inspector-image-objects" aria-label="Ảnh phụ trên trang">{pageDraft.imageObjects.map((item) => <button className="workspace-button workspace-button-quiet story-inspector-asset-name" type="button" key={item.id} title={item.name} onClick={() => selectSlot(item.id)}>{compactAssetName(item.name)}</button>)}</div>}{pageSlots.length ? <ul className="story-studio-layer-list">{pageSlots.map(({ role, slot }) => <li key={slot.id}><button type="button" className={selectedSlotId === slot.id ? "active" : ""} onClick={() => selectSlot(slot.id)}><span>{role.name}</span><small>Lớp {slot.layer}</small></button></li>)}</ul> : <p className="editor-help">{selectedPage.slotsUnavailable ? "Không tải được vị trí nhân vật của trang này." : "Trang chưa có nhân vật."}</p>}<label className="story-studio-add-character"><select aria-label="Thêm nhân vật" disabled={slotsUnavailable} value={roleToAdd} onChange={(event) => setRoleToAdd(event.target.value)}><option value="">Thêm nhân vật</option>{story.roles.map((role) => <option value={role.id} key={role.id}>{role.name}</option>)}</select><button className="workspace-button" type="button" disabled={!roleToAdd || mutation.isPending || mutationOutcomeBlocked || slotsUnavailable} onClick={addCharacter}><Plus size={16} aria-hidden="true" /> Thêm</button></label></>}
-        {activeTool === "layers" && <button className="workspace-button workspace-button-quiet story-quick-character-trigger" type="button" onClick={openQuickCharacterDialog} disabled={!selectedPage || slotsUnavailable || mutation.isPending || mutationOutcomeBlocked}><UserPlus size={16} aria-hidden="true" /> Tạo nhân vật mới</button>}
+          {pageDraft.imageObjects?.length > 0 && <div className="story-inspector-image-objects" aria-label="Ảnh phụ trên trang">{pageDraft.imageObjects.map((item) => <button className="workspace-button workspace-button-quiet story-inspector-asset-name" type="button" key={item.id} title={item.name} onClick={() => selectSlot(item.id)}>{compactAssetName(item.name)}</button>)}</div>}{pageSlots.length ? <ul className="story-studio-layer-list">{pageSlots.map(({ role, slot }) => <li key={slot.id}><button type="button" className={selectedSlotId === slot.id ? "active" : ""} onClick={() => selectSlot(slot.id)}><span>{role.name}</span><small>Lớp {slot.layer}</small></button></li>)}</ul> : <p className="editor-help">{selectedPage.slotsUnavailable ? "Không tải được vị trí nhân vật của trang này." : "Trang chưa có nhân vật."}</p>}<label className="story-studio-add-character"><select aria-label="Thêm nhân vật" disabled={slotsUnavailable} value={roleToAdd} onChange={(event) => setRoleToAdd(event.target.value)}><option value="">Thêm nhân vật</option>{story.roles.map((role) => <option value={role.id} key={role.id}>{role.name}</option>)}</select><button className="workspace-button" type="button" disabled={!roleToAdd || mutation.isPending || importBusy || mutationOutcomeBlocked || slotsUnavailable} onClick={addCharacter}><Plus size={16} aria-hidden="true" /> Thêm</button></label></>}
+        {activeTool === "layers" && <button className="workspace-button workspace-button-quiet story-quick-character-trigger" type="button" onClick={openQuickCharacterDialog} disabled={!selectedPage || slotsUnavailable || mutation.isPending || importBusy || mutationOutcomeBlocked}><UserPlus size={16} aria-hidden="true" /> Tạo nhân vật mới</button>}
         {activeTool === "motion" && <StoryAnimationEditor {...animationEditorProps} showPanel showTimeline={false} />}
       </aside>
       <div className="story-studio-canvas">
         {selectedPage && composedPage ? <>
-          <div className="story-pages-canvas-toolbar"><span className="story-canvas-page-label">Trang {selectedPageIndex + 1} / {story.pages.length}</span><div className="story-canvas-actions"><div className="story-page-order-actions" aria-label="Sắp xếp trang"><button className="workspace-button workspace-button-quiet" type="button" aria-label="Đưa trang trước" title="Đưa trang trước" disabled={selectedPageIndex <= 0 || mutation.isPending || mutationOutcomeBlocked} onClick={() => moveSelectedPage(-1)}><CaretLeft size={15} aria-hidden="true" /> Trước</button><button className="workspace-button workspace-button-quiet" type="button" aria-label="Đưa trang sau" title="Đưa trang sau" disabled={selectedPageIndex < 0 || selectedPageIndex >= story.pages.length - 1 || mutation.isPending || mutationOutcomeBlocked} onClick={() => moveSelectedPage(1)}><CaretRight size={15} aria-hidden="true" /> Sau</button></div><button className="workspace-button workspace-button-quiet workspace-button-danger story-page-delete" type="button" aria-label="Xóa trang hiện tại" title="Xóa trang hiện tại" disabled={mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={deleteSelectedPage}><Trash size={15} aria-hidden="true" /> Xóa trang</button><button className="workspace-button workspace-button-quiet story-timeline-toggle" type="button" aria-controls="story-timeline" aria-expanded={!timelineCollapsed} onClick={() => setTimelineCollapsed((value) => !value)}>{timelineCollapsed ? "Mở timeline" : "Thu gọn timeline"}</button><button className="workspace-button workspace-button-quiet" type="button" onClick={() => setActiveTool("layers")}><UserPlus size={16} aria-hidden="true" /> Nhân vật</button></div></div>
+          <div className="story-pages-canvas-toolbar"><span className="story-canvas-page-label">Trang {selectedPageIndex + 1} / {story.pages.length}</span><div className="story-canvas-actions"><div className="story-page-order-actions" aria-label="Sắp xếp trang"><button className="workspace-button workspace-button-quiet" type="button" aria-label="Đưa trang trước" title="Đưa trang trước" disabled={selectedPageIndex <= 0 || mutation.isPending || importBusy || mutationOutcomeBlocked} onClick={() => moveSelectedPage(-1)}><CaretLeft size={15} aria-hidden="true" /> Trước</button><button className="workspace-button workspace-button-quiet" type="button" aria-label="Đưa trang sau" title="Đưa trang sau" disabled={selectedPageIndex < 0 || selectedPageIndex >= story.pages.length - 1 || mutation.isPending || importBusy || mutationOutcomeBlocked} onClick={() => moveSelectedPage(1)}><CaretRight size={15} aria-hidden="true" /> Sau</button></div><button className="workspace-button workspace-button-quiet workspace-button-danger story-page-delete" type="button" aria-label="Xóa trang hiện tại" title="Xóa trang hiện tại" disabled={importBusy || mutation.isPending || uploadBackgroundMutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={deleteSelectedPage}><Trash size={15} aria-hidden="true" /> Xóa trang</button><button className="workspace-button workspace-button-quiet story-timeline-toggle" type="button" aria-controls="story-timeline" aria-expanded={!timelineCollapsed} onClick={() => setTimelineCollapsed((value) => !value)}>{timelineCollapsed ? "Mở timeline" : "Thu gọn timeline"}</button><button className="workspace-button workspace-button-quiet" type="button" onClick={() => setActiveTool("layers")}><UserPlus size={16} aria-hidden="true" /> Nhân vật</button></div></div>
           {selectedPage.slotsUnavailable && dismissedSlotWarningPageId !== selectedPage.id && <div className="story-slot-load-warning" role="status"><span>Không tải được vị trí nhân vật của trang này. Bạn vẫn có thể chỉnh sửa các phần khác của truyện.</span><button className="workspace-button workspace-button-quiet" type="button" onClick={() => { setDismissedSlotWarningPageId(""); void refetchStory?.(); }}>Thử tải lại</button><DismissButton onClick={() => setDismissedSlotWarningPageId(selectedPage.id)} /></div>}{isDrawingPath && <div className="story-path-mode-banner"><span>Đang vẽ đường đi cho {selectedSlotRecord?.role.name || "nhân vật đã chọn"}. {pathDrawingMode === "polyline" ? "Bấm lần lượt các điểm trên cảnh, rồi chọn Hoàn tất." : "Kéo đến điểm kết thúc, rồi thả để lưu đường."}</span><button type="button" className="workspace-button workspace-button-quiet" onClick={() => setIsDrawingPath(false)}>Hủy</button></div>}
         <div className="story-canvas-stage-wrap" onPointerDownCapture={selectPageBackground}><StoryPageRenderer story={composedStory} page={composedPage} assets={assets} showBranding={false} selectedSlotId={selectedSlotId} onSlotContextMenu={openCharacterMenu} onSlotSelect={(slotId) => { setSelectedClipId(""); setSelectedPathPoint(null); selectSlot(slotId); if (activeTool === "motion" && animationTab === "path" && pathDrawingMode !== "freehand") { if (isPlaying) stopPreview(); setIsDrawingPath(true); } }} onSlotPositionStart={activeTool !== "motion" ? beginCanvasTransform : undefined} onSlotPositionEnd={activeTool !== "motion" ? (slotId) => endUndoGroup(`slot:${slotId}:transform`) : undefined} onSlotTransformChange={activeTool !== "motion" ? changeCanvasTransform : undefined} onBackgroundTransformChange={activeTool === "images" && !selectedSlotRecord && !selectedImage ? updateBackgroundTransform : undefined} onBackgroundTransformStart={beginBackgroundTransform} onBackgroundTransformEnd={endBackgroundTransform} isPlaying={isPlaying} playToken={playToken} playheadMs={playheadMs} isDrawingPath={isDrawingPath} pathDrawingMode={pathDrawingMode} pathStartPoint={selectedSlotPosition ? { x: selectedSlotPosition.x, y: selectedSlotPosition.y } : undefined} onPathCommit={commitPath} onPathCancel={() => setIsDrawingPath(false)} onPathPointChange={activeTool === "motion" ? updatePathPoint : undefined} onPathPointStart={(clipId, index) => beginUndoGroup(`page:${selectedPage.id}:path:${clipId}:point:${index}`)} onPathPointEnd={(clipId, index) => endUndoGroup(`page:${selectedPage.id}:path:${clipId}:point:${index}`)} onPathPointSelect={(index) => setSelectedPathPoint({ clipId: selectedClipId, index })} selectedPathPointIndex={selectedPathPointIndex} selectedAnimationClipId={selectedClipId} /></div>
           <div className="story-filmstrip-shell">
             {filmstripCanScrollPrev && <button className="story-filmstrip-navigation-button" type="button" onClick={() => scrollFilmstrip(-1)} aria-label="Xem các trang trước" title="Xem các trang trước"><CaretLeft size={19} aria-hidden="true" /></button>}
             <div className="story-filmstrip-viewport" ref={filmstripViewportRef} role="region" aria-label="Chọn và kéo thả để sắp xếp trang truyện" tabIndex={0}>
               <div className="story-filmstrip">
-                {story.pages.map((page, index) => <button type="button" key={page.id} draggable={!mutation.isPending && !mutationOutcomeBlocked} className={`${selectedPage.id === page.id ? "active" : ""}${draggedPageId === page.id ? " is-dragging" : ""}${dropTargetPageId === page.id ? " is-drop-target" : ""}`} aria-current={selectedPage.id === page.id ? "page" : undefined} aria-label={`Chọn trang ${index + 1}${selectedPage.id === page.id ? ", đang mở" : ""}. Kéo để sắp xếp.`} onClick={() => selectPage(page)} onDragStart={(event) => { draggedPageRef.current = page.id; setDraggedPageId(page.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", page.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDropTargetPageId(page.id); }} onDrop={(event) => { event.preventDefault(); const draggedId = draggedPageRef.current || event.dataTransfer.getData("text/plain"); reorderPages(draggedId, page.id); draggedPageRef.current = ""; setDraggedPageId(""); setDropTargetPageId(""); }} onDragEnd={() => { draggedPageRef.current = ""; setDraggedPageId(""); setDropTargetPageId(""); }}><span className="story-page-thumbnail" aria-hidden="true"><StoryThumbnail story={composedStory} page={composedStory.pages[index]} assets={assets} /></span></button>)}
-                <button type="button" className="story-filmstrip-add" onClick={addPage} disabled={mutation.isPending || mutationOutcomeBlocked} aria-label="Thêm trang" title="Thêm trang"><Plus size={22} aria-hidden="true" /></button>
+                {story.pages.map((page, index) => <button type="button" key={page.id} draggable={!importBusy && !mutation.isPending && !mutationOutcomeBlocked} className={`${selectedPage.id === page.id ? "active" : ""}${draggedPageId === page.id ? " is-dragging" : ""}${dropTargetPageId === page.id ? " is-drop-target" : ""}`} aria-current={selectedPage.id === page.id ? "page" : undefined} aria-label={`Chọn trang ${index + 1}${selectedPage.id === page.id ? ", đang mở" : ""}. Kéo để sắp xếp.`} onClick={() => selectPage(page)} onDragStart={(event) => { draggedPageRef.current = page.id; setDraggedPageId(page.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", page.id); }} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDropTargetPageId(page.id); }} onDrop={(event) => { event.preventDefault(); const draggedId = draggedPageRef.current || event.dataTransfer.getData("text/plain"); reorderPages(draggedId, page.id); draggedPageRef.current = ""; setDraggedPageId(""); setDropTargetPageId(""); }} onDragEnd={() => { draggedPageRef.current = ""; setDraggedPageId(""); setDropTargetPageId(""); }}><span className="story-page-thumbnail" aria-hidden="true"><StoryThumbnail story={composedStory} page={composedStory.pages[index]} assets={assets} /></span></button>)}
+                <button type="button" className="story-filmstrip-add" onClick={addPage} disabled={mutation.isPending || importBusy || mutationOutcomeBlocked} aria-label="Thêm trang" title="Thêm trang"><Plus size={22} aria-hidden="true" /></button>
               </div>
             </div>
             {filmstripCanScrollNext && <button className="story-filmstrip-navigation-button" type="button" onClick={() => scrollFilmstrip(1)} aria-label="Xem các trang tiếp theo" title="Xem các trang tiếp theo"><CaretRight size={19} aria-hidden="true" /></button>}
           </div>
-        </> : <div className="editor-empty"><button ref={emptyPageActionRef} className="workspace-button" type="button" onClick={addPage} disabled={mutation.isPending || mutationOutcomeBlocked} aria-busy={mutation.isPending}>{mutation.isPending ? "Đang tạo trang…" : <><Plus size={16} aria-hidden="true" /> Tạo trang đầu tiên</>}</button></div>}
+        </> : <div className="editor-empty"><button ref={emptyPageActionRef} className="workspace-button" type="button" onClick={addPage} disabled={mutation.isPending || importBusy || mutationOutcomeBlocked} aria-busy={mutation.isPending}>{mutation.isPending ? "Đang tạo trang…" : <><Plus size={16} aria-hidden="true" /> Tạo trang đầu tiên</>}</button></div>}
       </div>
       <StoryAnimationEditor {...animationEditorProps} showPanel={false} showTimeline={!timelineCollapsed} />
     </div>
@@ -1577,7 +1581,7 @@ export default function StoryPagesPage() {
           </>}
           {quickCharacterError && <p className="editor-field-error" role="alert">{quickCharacterError}</p>}
           {quickCharacterNeedsReload && <p className="editor-help" role="status">Tải lại truyện để đồng bộ danh sách nhân vật trước khi tiếp tục.</p>}
-          <div className="asset-picker-dialog-actions"><button className="workspace-button workspace-button-quiet" type="button" onClick={closeQuickCharacterDialog} disabled={quickCharacterBusy}>Hủy</button><button className="workspace-button" type="submit" disabled={quickCharacterBusy || mutation.isPending || mutationOutcomeBlocked || slotsUnavailable || quickCharacterNeedsReload}>{quickCharacterBusy ? "Đang lưu…" : pendingRoleToPlace ? "Thử đặt lên trang" : "Tạo và đặt lên trang"}</button></div>
+          <div className="asset-picker-dialog-actions"><button className="workspace-button workspace-button-quiet" type="button" onClick={closeQuickCharacterDialog} disabled={quickCharacterBusy}>Hủy</button><button className="workspace-button" type="submit" disabled={quickCharacterBusy || mutation.isPending || importBusy || mutationOutcomeBlocked || slotsUnavailable || quickCharacterNeedsReload}>{quickCharacterBusy ? "Đang lưu…" : pendingRoleToPlace ? "Thử đặt lên trang" : "Tạo và đặt lên trang"}</button></div>
         </form>
       </section>
     </div>}

@@ -154,9 +154,6 @@ function ReportDetail({ reportId, userId, storyTitles, storyCatalogQuery, onClos
         <section className="parent-report-processing" aria-label="Kết quả xử lý">
           <h3>Thông tin xử lý</h3>
           <p>{Number(report.status) === 0 ? "Báo cáo đang chờ admin tiếp nhận." : Number(report.status) === 1 ? "Admin đang xem xét báo cáo của bạn." : Number(report.status) === 2 ? "Admin đã giải quyết báo cáo của bạn." : Number(report.status) === 3 ? "Admin đã bác bỏ báo cáo / xác định nội dung không vi phạm." : "Chưa có thông tin xử lý."}</p>
-          <div className="parent-report-admin-note"><h4>Ghi chú của admin</h4>
-          <p className="parent-report-note">{report.decisionNote?.trim() || "Chưa có ghi chú xử lý từ admin."}</p>
-          {report.reviewedAt && <small>Thời gian xử lý: {formatDate(report.reviewedAt)}</small>}</div>
         </section>
       </>}
       <div className="parent-report-dialog-actions"><button type="button" className="workspace-button workspace-button-quiet" onClick={onClose}>Đóng</button></div>

@@ -18,6 +18,7 @@ import RouteErrorPage from "./router/RouteErrorPage";
 import RequireRole from "./router/RequireRole";
 import ParentAvailabilityGate from "../features/parent/layouts/ParentAvailabilityGate";
 import ParentUnavailableFeature from "../features/parent/components/ParentUnavailableFeature";
+import { LoadingState } from "../components/feedback/States";
 import { ROLES } from "../lib/permissions/roles";
 import { moduleApiModes } from "../lib/api/featureApi";
 
@@ -121,7 +122,7 @@ function RouteEffects() {
 }
 
 function AppRouterLayout() {
-  return <><RouteEffects /><Suspense fallback={<main id="main" role="status" aria-live="polite">Đang mở trang…</main>}><Outlet /></Suspense></>;
+  return <><RouteEffects /><Suspense fallback={<main id="main" className="route-loading-screen" tabIndex={-1}><LoadingState label="Đang mở trang…" /></main>}><Outlet /></Suspense></>;
 }
 
 function ChildProfileRoute() {
