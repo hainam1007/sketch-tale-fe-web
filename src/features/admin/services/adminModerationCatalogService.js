@@ -25,7 +25,7 @@ function request(path, options = {}) {
 function rows(response) {
   const items = Array.isArray(response) ? response : response?.items;
   if (!Array.isArray(items) || items.some((item) => !item || typeof item !== "object" || Array.isArray(item) || typeof item.id !== "string")) {
-    throw new Error("Backend trả danh mục kiểm duyệt không đúng định dạng.");
+    throw new Error("Chưa thể tải danh mục kiểm duyệt. Vui lòng thử lại.");
   }
   return items;
 }

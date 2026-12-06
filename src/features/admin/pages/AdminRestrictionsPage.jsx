@@ -1,5 +1,5 @@
 import AdminStatusButton from "../components/AdminStatusButton";
-import { Trash, PencilSimple, Plus, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
+import { PencilSimple, Plus, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -10,12 +10,7 @@ import { ErrorState, LoadingState, EmptyState } from "../../../components/feedba
 import StatusBadge from "../../../components/ui/StatusBadge";
 import "../admin.css";
 
-const keywordEnums = {
-  matchType: [[0, "Khớp chính xác"], [1, "Có chứa"], [2, "Biểu thức chính quy"]],
-  severityLevel: [[0, "Thấp"], [1, "Trung bình"], [2, "Cao"], [3, "Chặn ngay"]],
-  action: [[0, "Từ chối"], [1, "Chuyển kiểm duyệt"], [2, "Che nội dung"]],
-};
-const blankKeyword = { keyword: "", description: "", matchType: "", severityLevel: "", action: "", status: "2" };
+const blankKeyword = { keyword: "", description: "" };
 
 function mapKeyword(item) {
   const status = Number(item.status);
@@ -40,7 +35,6 @@ export default function AdminRestrictionsPage({ embedded = false }) {
   const [editor, setEditor] = useState(null);
   const [formValues, setFormValues] = useState(blankKeyword);
   const [formError, setFormError] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const keywordQuery = useQuery({
     queryKey: ["admin-restricted-keywords", user.id],
@@ -81,14 +75,11 @@ export default function AdminRestrictionsPage({ embedded = false }) {
   });
 
   const saveMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: (status) => {
       const payload = {
         keyword: formValues.keyword.trim(),
         description: formValues.description.trim(),
-        matchType: Number(formValues.matchType),
-        severityLevel: Number(formValues.severityLevel),
-        action: Number(formValues.action),
-        status: Number(formValues.status),
+        status,
       };
       return editor?.id
         ? adminService.updateRestrictedKeyword({ keywordId: editor.id, payload })
@@ -97,16 +88,6 @@ export default function AdminRestrictionsPage({ embedded = false }) {
     onSuccess: async () => {
       setEditor(null);
       setFormValues(blankKeyword);
-      await queryClient.invalidateQueries({ queryKey: ["admin-restricted-keywords", user.id] });
-      queryClient.invalidateQueries({ queryKey: ["admin-audit", user.id] });
-      queryClient.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: () => adminService.deleteRestrictedKeyword({ keywordId: deleteTarget.id }),
-    onSuccess: async () => {
-      setDeleteTarget(null);
       await queryClient.invalidateQueries({ queryKey: ["admin-restricted-keywords", user.id] });
       queryClient.invalidateQueries({ queryKey: ["admin-audit", user.id] });
       queryClient.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
@@ -125,22 +106,19 @@ export default function AdminRestrictionsPage({ embedded = false }) {
     setFormValues(item ? {
       keyword: item.keyword || "",
       description: item.description || "",
-      matchType: String(item.matchType ?? ""),
-      severityLevel: String(item.severityLevel ?? ""),
-      action: String(item.action ?? ""),
-      status: String(item.backendStatus ?? 2),
     } : blankKeyword);
     setEditor(item || { id: null });
   }
 
   function saveKeyword(event) {
     event.preventDefault();
-    if (!formValues.keyword.trim() || ["matchType", "severityLevel", "action", "status"].some((key) => formValues[key] === "")) {
-      setFormError("Nhập từ khóa và chọn đầy đủ các quy tắc kiểm duyệt.");
+    if (saveMutation.isPending) return;
+    if (!formValues.keyword.trim()) {
+      setFormError("Nh\u1eadp t\u1eeb kh\u00f3a tr\u01b0\u1edbc khi l\u01b0u.");
       return;
     }
     setFormError("");
-    saveMutation.mutate();
+    saveMutation.mutate(event.nativeEvent.submitter?.value === "draft" ? 0 : 2);
   }
 
   if (keywordQuery.isLoading) return <LoadingState label="Đang tải từ khóa hạn chế" />;
@@ -218,16 +196,6 @@ export default function AdminRestrictionsPage({ embedded = false }) {
                       >
                         <PencilSimple size={16} aria-hidden="true" />
                       </button>
-                      <button
-                        className="admin-icon-btn is-danger"
-                        type="button"
-                        title="Xóa từ khóa"
-                        aria-label={`Xóa từ khóa ${item.value}`}
-                        onClick={() => setDeleteTarget(item)}
-                        disabled={item.backendStatus === 1}
-                      >
-                        <Trash size={16} aria-hidden="true" />
-                      </button>
                       <AdminStatusButton
                         active={item.status === "active"}
                         name={`từ khóa ${item.value}`}
@@ -249,9 +217,9 @@ export default function AdminRestrictionsPage({ embedded = false }) {
         />
       )}
 
-      {(toggleMutation.isError || saveMutation.isError || deleteMutation.isError) && (
+      {(toggleMutation.isError || saveMutation.isError) && (
         <p className="admin-mutation-error" role="alert">
-          <WarningCircle size={16} aria-hidden="true" /> {(toggleMutation.error || saveMutation.error || deleteMutation.error).message}
+          <WarningCircle size={16} aria-hidden="true" /> {(toggleMutation.error || saveMutation.error).message}
         </p>
       )}
       {toggleMutation.isSuccess && <p className="workspace-inline-success" role="status">Đã cập nhật trạng thái từ khóa.</p>}
@@ -277,52 +245,18 @@ export default function AdminRestrictionsPage({ embedded = false }) {
                   <span>Mô tả</span>
                   <textarea value={formValues.description} onChange={(event) => setFormValues((current) => ({ ...current, description: event.target.value }))} />
                 </label>
-                {Object.entries(keywordEnums).map(([key, options]) => (
-                  <label className="admin-catalog-field" key={key}>
-                    <span>{{ matchType: "Cách khớp", severityLevel: "Mức độ", action: "Hành động" }[key]} <b>*</b></span>
-                    <select value={formValues[key]} onChange={(event) => setFormValues((current) => ({ ...current, [key]: event.target.value }))}>
-                      <option value="">Chọn giá trị</option>
-                      {options.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-                    </select>
-                  </label>
-                ))}
-                <label className="admin-catalog-field">
-                  <span>Trạng thái <b>*</b></span>
-                  <select value={formValues.status} onChange={(event) => setFormValues((current) => ({ ...current, status: event.target.value }))}>
-                    <option value="0">Bản nháp</option>
-                    <option value="1">Chờ duyệt</option>
-                    <option value="2">Đang áp dụng</option>
-                    <option value="3">Ngưng áp dụng</option>
-                    <option value="4">Lưu trữ</option>
-                  </select>
-                </label>
               </div>
               {formError && <p className="admin-field-error" role="alert">{formError}</p>}
               <div className="admin-dialog-actions">
-                <button className="workspace-button workspace-button-quiet" type="button" onClick={() => setEditor(null)} disabled={saveMutation.isPending}>Hủy</button>
-                <button className="workspace-button" type="submit" disabled={saveMutation.isPending}>{saveMutation.isPending ? "Đang lưu…" : "Lưu từ khóa"}</button>
+                <button className="workspace-button workspace-button-quiet" type="submit" value="draft" disabled={saveMutation.isPending}>Lưu nháp</button>
+                <button className="workspace-button" type="submit" disabled={saveMutation.isPending}>{saveMutation.isPending ? "\u0110ang l\u01b0u\u2026" : "\u00c1p d\u1ee5ng"}</button>
               </div>
             </form>
           </section>
         </div>
       )}
 
-      {deleteTarget && (
-        <div className="admin-overlay" role="presentation">
-          <section className="admin-editor-panel admin-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="keyword-delete-title">
-            <h2 id="keyword-delete-title">Xóa từ khóa hạn chế?</h2>
-            <p>Xóa hoặc vô hiệu hóa “{deleteTarget.keyword}” khỏi danh sách kiểm duyệt.</p>
-            {deleteMutation.isError && <p role="alert">{deleteMutation.error.message}</p>}
-            <div className="admin-dialog-actions">
-              <button className="workspace-button workspace-button-quiet" type="button" onClick={() => setDeleteTarget(null)} disabled={deleteMutation.isPending}>Hủy</button>
-              <button className="workspace-button workspace-button-danger" type="button" onClick={() => deleteMutation.mutate()} disabled={deleteMutation.isPending}>
-                <Trash size={16} aria-hidden="true" />
-                {deleteMutation.isPending ? "Đang xử lý…" : "Xác nhận xóa"}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+
     </div>
   );
 }

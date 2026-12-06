@@ -26,6 +26,7 @@ import "./workspace.css";
 import "../../features/content/content.css";
 import "../../features/parent/parent.css";
 import "../../features/admin/admin.css";
+import "../../features/admin/admin-design-system.css";
 
 const roleNavigation = {
   [ROLES.PARENT]: [

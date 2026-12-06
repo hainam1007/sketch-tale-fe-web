@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pause, Play, SpeakerHigh, SpeakerX } from "@phosphor-icons/react";
+import { ArrowsOut, ArrowsIn, Pause, Play, SpeakerHigh, SpeakerX } from "@phosphor-icons/react";
+import "./parent-reader-stage.css";
 import StoryPageRenderer from "../../content/components/StoryPageRenderer";
 import { animationDuration } from "../../content/utils/storyAnimation";
 import { syncStoryAudio, stopStoryAudio } from "../../content/utils/storyAudio";
@@ -15,6 +16,13 @@ function formatTime(milliseconds) {
 // Key this component by page and session to dispose playback on navigation.
 export default function ParentReaderStage({ story, page, onFinished, renderNarration }) {
   const [playing, setPlaying] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const onKeyDown = (event) => { if (event.key === "Escape") setExpanded(false); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [expanded]);
   const [time, setTime] = useState(0);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
@@ -67,11 +75,11 @@ export default function ParentReaderStage({ story, page, onFinished, renderNarra
     setPlaying(value => !value);
   }
   const progress = duration ? Math.min(100, time / duration * 100) : 0;
-  return <div className="parent-reader-spread-grid">
+  return <div className={`parent-reader-spread-grid${expanded ? " is-expanded" : ""}${renderNarration ? "" : " is-image-only"}`}>
     <section className="parent-reader-playback" aria-label={`Trang ${page.pageNumber}`}>
     <div className="parent-video-player">
       <button className="parent-video-screen" type="button" onClick={togglePlayback} aria-label={playing ? "Tạm dừng truyện" : "Phát truyện"}>
-        <StoryPageRenderer story={story} page={page} assets={page.assets} playheadMs={time} isPlaying={playing} showBranding={false} showPageText={false} stageSubtitle={subtitleAt(page, time)} />
+        <StoryPageRenderer story={story} page={page} assets={page.assets} playheadMs={time} isPlaying={playing} showBranding={false} showPageText={false} stageSubtitle={expanded ? subtitleAt(page, time) : ""} />
       </button>
       <div className="parent-reader-controls" aria-label="Điều khiển trình phát">
         <input
@@ -99,11 +107,14 @@ export default function ParentReaderStage({ story, page, onFinished, renderNarra
             </button>
             <input type="range" aria-label="Âm lượng" min="0" max="1" step="0.05" value={muted ? 0 : volume} style={{ "--volume-progress": `${muted ? 0 : volume * 100}%` }} onChange={event => { const next = Number(event.target.value); setMuted(false); setVolume(next); }} />
           </div>
+          <button type="button" className="parent-reader-icon-button" onClick={() => setExpanded(value => !value)} aria-label={expanded ? "Thu nhỏ màn hình" : "Mở rộng màn hình"} title={expanded ? "Thu nhỏ màn hình (Esc)" : "Mở rộng màn hình"} aria-pressed={expanded}>
+            {expanded ? <ArrowsIn size={21} aria-hidden="true" /> : <ArrowsOut size={21} aria-hidden="true" />}
+          </button>
         </div>
       </div>
     </div>
       {error && <p role="alert">{error}</p>}
     </section>
-    {renderNarration?.({ isPlaying: playing, playheadMs: time })}
+    <div className="parent-reader-narration-panel" hidden={expanded}>{renderNarration?.({ isPlaying: playing, playheadMs: time })}</div>
   </div>;
 }

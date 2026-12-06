@@ -23,7 +23,7 @@ function request(kind, options = {}) {
 function rows(response, label) {
   const items = Array.isArray(response) ? response : response?.items;
   if (!Array.isArray(items)) {
-    const error = new Error(`Backend trả về danh sách ${label} không đúng định dạng.`);
+    const error = new Error(`Chưa thể tải ${label}. Vui lòng thử lại.`);
     error.code = "ADMIN_CATALOG_RESPONSE_INVALID";
     throw error;
   }

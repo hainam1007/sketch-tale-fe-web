@@ -7,7 +7,7 @@ function childPath(childId) {
 
 function assertChild(payload, childId) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-    throw new Error("Backend trả dữ liệu học tập không đúng định dạng.");
+    throw new Error("Chưa thể tải tiến độ học tập. Vui lòng thử lại.");
   }
   if (String(payload.childProfileId || "").toLowerCase() !== String(childId).toLowerCase()) {
     throw new Error("Dữ liệu học tập không thuộc hồ sơ bé đang xem.");
@@ -16,7 +16,7 @@ function assertChild(payload, childId) {
 }
 
 function assertChildRows(payload, childId) {
-  if (!Array.isArray(payload)) throw new Error("Backend trả danh sách từ vựng không đúng định dạng.");
+  if (!Array.isArray(payload)) throw new Error("Chưa thể tải danh sách từ vựng. Vui lòng thử lại.");
   if (payload.some((item) => !item || String(item.childProfileId || "").toLowerCase() !== String(childId).toLowerCase())) {
     throw new Error("Danh sách từ vựng không thuộc hồ sơ bé đang xem.");
   }

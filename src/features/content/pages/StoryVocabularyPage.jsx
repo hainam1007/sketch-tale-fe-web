@@ -86,7 +86,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
   const selectedFormPage = story.pages.find((page) => page.id === formPageId);
   const formRawText = embedded ? rawText : selectedFormPage?.text || selectedFormPage?.rawText || "";
   const hasRawText = Boolean(formRawText.trim());
-  const canEnterVocabulary = hasRawText;
+  const canEnterVocabulary = hasRawText || Boolean(editingId);
   const rawTextHighlights = rawTextParts(formRawText, formWord);
   useEffect(() => {
     setRawTextOpen(false);
@@ -135,7 +135,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
 
   async function saveVocabulary() {
     if (submitLock.current) return;
-    if (!formRawText.trim()) return;
+    if (!formRawText.trim() && !editingId) return;
     const prefilledWord = embedded && !dirty && !editingId ? prefillWord.trim() : "";
     if (prefilledWord) {
       setValues((current) => ({ ...current, pageId: defaultPageId, word: prefilledWord }));
@@ -153,7 +153,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
       : true;
     const pageDiffers = Boolean(editingId && payload.pageId !== baseline.pageId);
     if (editingId && !wordDiffers && payload.word !== baseline.word) {
-      return setValidationErrors({ word: "Backend hiện giữ nguyên từ khi chỉ đổi chữ hoa/thường. Hãy khôi phục cách viết cũ hoặc đổi nội dung từ rồi lưu." });
+      return setValidationErrors({ word: "Nếu chỉ đổi chữ hoa/thường, hãy khôi phục cách viết cũ hoặc thay nội dung từ rồi lưu." });
     }
 
     const action = editingId ? "update" : "add";
@@ -170,11 +170,11 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
         }
         const rawText = await contentService.getSavedPageRawText({ storyId, pageId: payload.pageId });
         if (!rawText.trim()) {
-          setValidationErrors({ word: "Trang chưa có RawText đã lưu trên máy chủ. Hãy lưu nội dung trang rồi quay lại; bản nháp chưa lưu không được tính." });
+          setValidationErrors({ word: "Trang chưa có nội dung đã lưu. Hãy lưu trang rồi quay lại thêm từ." });
           return;
         }
         if (!vocabularyAppearsInRawText(payload.word, rawText)) {
-          setValidationErrors({ word: "Từ chưa xuất hiện trong RawText đã lưu của trang. Hãy lưu nội dung trang rồi thử lại; kiểm tra này dùng NFC, không phân biệt hoa/thường và khớp chuỗi con." });
+          setValidationErrors({ word: "Từ này chưa xuất hiện trong nội dung trang đã lưu. Hãy kiểm tra nội dung rồi thử lại." });
           return;
         }
       }
@@ -183,7 +183,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
     } catch (error) {
       const message = error?.message || "Không thể lưu từ vựng.";
       if (error?.status === 400 || error?.status === 422) {
-        const lowered = message.toLowerCase();
+        const lowered = `${message} ${error?.serverMessage || ""}`.toLowerCase();
         const field = error?.fieldErrors && Object.keys(error.fieldErrors).some((key) => /meaning/i.test(key))
           || /nghĩa/.test(lowered)
           ? "meaning"
@@ -191,7 +191,9 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
             || /từ vựng|rawtext|nội dung văn bản/.test(lowered)
             ? "word"
             : "form";
-        setValidationErrors({ [field]: message });
+        setValidationErrors({ [field]: field === "word" && /rawtext|nội dung văn bản/.test(lowered)
+          ? "Từ này chưa xuất hiện trong nội dung trang đã lưu. Hãy kiểm tra rồi thử lại."
+          : message });
       } else {
         setValidationErrors({ form: message });
       }
@@ -231,7 +233,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
           <input id="story-editor-vocabulary-word" name="vocabulary-word" value={formWord} required disabled={!canEnterVocabulary} autoComplete="off" onFocus={() => setRawTextOpen(true)} onChange={(event) => update("word", event.target.value)} aria-expanded={rawTextOpen && hasRawText} aria-controls={hasRawText ? "story-vocabulary-rawtext-picker" : undefined} />
         </EditorField>
         {rawTextOpen && hasRawText && <div id="story-vocabulary-rawtext-picker" className="story-vocabulary-rawtext-picker">
-          <div className="story-vocabulary-rawtext-heading"><button type="button" className="story-vocabulary-rawtext-close" aria-label="Đóng RawText" onClick={() => setRawTextOpen(false)}><X size={15} aria-hidden="true" /></button></div>
+          <div className="story-vocabulary-rawtext-heading"><button type="button" className="story-vocabulary-rawtext-close" aria-label="Đóng nội dung trang" onClick={() => setRawTextOpen(false)}><X size={15} aria-hidden="true" /></button></div>
           <p ref={rawTextRef} className="story-vocabulary-rawtext" onMouseUp={captureRawTextSelection} onKeyUp={captureRawTextSelection}>
             {rawTextHighlights.map((part, index) => part.matched
               ? <button type="button" key={`${index}-${part.text}`} className="story-vocabulary-rawtext-match" title="Chọn cụm này" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseRawTextWord(part.text)}>{part.text}</button>
@@ -239,6 +241,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
           </p>
         </div>}
         <EditorField label="Nghĩa" name="vocabulary-meaning" required value={values.meaning} error={validationErrors.meaning} onChange={(value) => update("meaning", value)} placeholder="Giải thích ngắn, dễ hiểu" disabled={!canEnterVocabulary} />
+        <EditorField label="Đường dẫn âm thanh (không bắt buộc)" name="vocabulary-audio" value={values.audioUrl} onChange={(value) => update("audioUrl", value)} placeholder="https://..." disabled={!canEnterVocabulary} />
       </div>
       {validationErrors.form && <p className="editor-field-error" role="alert">{validationErrors.form}</p>}
       <div className="editor-form-actions"><button className="workspace-button" type="button" onClick={saveVocabulary} disabled={!canEnterVocabulary || mutation.isPending || isCheckingSavedText || mutationOutcomeBlocked || !story.pages.length}><FloppyDisk size={16} aria-hidden="true" /> {isCheckingSavedText ? embedded ? "Đang lưu trang..." : "Đang kiểm tra trang đã lưu..." : mutation.isPending ? "Đang lưu..." : editingId ? "Lưu từ" : "Thêm từ"}</button></div>

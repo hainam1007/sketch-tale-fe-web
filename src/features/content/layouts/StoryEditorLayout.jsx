@@ -170,7 +170,7 @@ export default function StoryEditorLayout() {
     })) return;
     try {
       clearContentMockOverlay(user.id, storyId);
-      setValidation({ type: "success", message: "Đã bỏ các thay đổi chỉ lưu trên thiết bị. Dữ liệu backend đang được tải lại." });
+      setValidation({ type: "success", message: "Đã bỏ các thay đổi chỉ lưu trên thiết bị. Đang tải lại nội dung đã lưu." });
       await queryClient.invalidateQueries({ queryKey: queryKeys.story(user.id, storyId) });
       await queryClient.invalidateQueries({ queryKey: queryKeys.storyPreview(user.id, storyId) });
     } catch {

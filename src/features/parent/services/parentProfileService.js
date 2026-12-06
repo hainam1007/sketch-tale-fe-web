@@ -22,7 +22,7 @@ function mapProfile(value) {
     throw new ApiError({
       status: 502,
       code: "PARENT_PROFILE_RESPONSE_INVALID",
-      message: "Backend trả về hồ sơ bé không đúng định dạng.",
+      message: "Chưa thể tải hồ sơ của bé. Vui lòng thử lại.",
     });
   }
 
@@ -49,7 +49,7 @@ async function getProfile(childId, signal) {
   });
   const profile = mapProfile(response);
   if (profile.id.toLowerCase() !== childId.toLowerCase()) {
-    throw new ApiError({ status: 502, code: "PARENT_PROFILE_ID_MISMATCH", message: "Backend trả về hồ sơ không đúng bé đang chọn." });
+    throw new ApiError({ status: 502, code: "PARENT_PROFILE_ID_MISMATCH", message: "Chưa thể mở đúng hồ sơ bé đã chọn. Vui lòng thử lại." });
   }
   return profile;
 }
@@ -75,7 +75,7 @@ export const parentProfileService = {
       ? response
       : response?.items ?? response?.childProfiles ?? response?.ChildProfiles;
     if (!Array.isArray(rows)) {
-      throw new ApiError({ status: 502, code: "PARENT_PROFILE_LIST_INVALID", message: "Backend trả về danh sách hồ sơ bé không đúng định dạng." });
+      throw new ApiError({ status: 502, code: "PARENT_PROFILE_LIST_INVALID", message: "Chưa thể tải danh sách hồ sơ bé. Vui lòng thử lại." });
     }
     return rows.map(mapProfile);
   },

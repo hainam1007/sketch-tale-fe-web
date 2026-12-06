@@ -139,7 +139,7 @@ export default function ParentPlanPage() {
                         ? "Chưa tải được"
                         : "Chưa có đăng ký"}
             </dd>
-            {moduleApiModes.parentSubscription !== "real" && !(currentPlanId || currentPlanName) && <small>API này chưa được bật vì Backend chưa xác nhận quyền truy cập theo Parent.</small>}
+            {moduleApiModes.parentSubscription !== "real" && !(currentPlanId || currentPlanName) && <small>Chưa thể xem gói hiện tại. Vui lòng thử lại sau.</small>}
             {moduleApiModes.parentSubscription === "real" && subscriptionsQuery.isError && <small>{subscriptionsQuery.error.message}</small>}
             {!currentSubscription && (currentPlanId || currentPlanName) && (
               <small>Theo gói đang áp dụng trong hồ sơ phụ huynh.</small>

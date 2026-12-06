@@ -1,5 +1,11 @@
 # Admin — audit và tích hợp API
 
+## Đồng bộ giao diện Admin — 07/12/2026
+
+`admin-design-system.css` cung cấp lớp giao diện chung, giới hạn trong `.workspace-app-admin`: màu kem/vàng, tiêu đề, điều hướng, nút, bộ lọc, bảng, phân trang, biểu mẫu, dashboard và nội dung cấm. Desktop đặt tìm kiếm/bộ lọc danh mục trên cùng hàng; mobile tăng vùng bấm và xếp lại bộ lọc. Giữ nguyên API, dữ liệu, route, quyền, feature flag và các khóa thao tác nghiệp vụ. Các route đã chuyển hướng vẫn giữ chuyển hướng. Không thay đổi backend/DB.
+
+Kiểm tra bố cục bằng `npx.cmd playwright test --config playwright.admin-design.config.js` với dữ liệu mock ở 1366/768/390px. Ảnh kiểm tra lưu trong `artifacts/admin-ui-refresh/`; đây không phải nghiệm thu dữ liệu production.
+
 ## Dashboard role delta — Backend `b9765c7`, 05/12/2026
 
 `AdminDashboardController` bỏ role gate ở cấp class và đặt `[Authorize]` tại từng action. `stories` và `reading` cho cả Admin và Content Manager; `overview`, `revenue`, `subscriptions`, `users`, `ai-credits`, `moderation` vẫn chỉ Admin. Ở commit này, service/DTO thống kê không đổi: CM gọi hai GET được phép sẽ thấy số **toàn hệ thống**, không phải dữ liệu truyện do họ tạo. Các dòng “8 GET Admin-only” ở snapshot 01/12 bên dưới chỉ đúng với commit cũ. Chưa kiểm tra runtime sau deploy.

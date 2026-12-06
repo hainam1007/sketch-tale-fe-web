@@ -9,7 +9,7 @@ function mapCharacter(value) {
   const id = read(value, "characterId") ?? read(value, "id");
   const childId = read(value, "childProfileId");
   if (typeof id !== "string" || typeof childId !== "string") {
-    throw new ApiError({ status: 502, code: "PARENT_APPROVAL_RESPONSE_INVALID", message: "Backend trả về yêu cầu phê duyệt không đúng định dạng." });
+    throw new ApiError({ status: 502, code: "PARENT_APPROVAL_RESPONSE_INVALID", message: "Chưa thể tải yêu cầu phê duyệt. Vui lòng thử lại." });
   }
   return {
     id,
@@ -36,7 +36,7 @@ export const parentApprovalService = {
       signal,
     });
     if (!Array.isArray(response)) {
-      throw new ApiError({ status: 502, code: "PARENT_CHARACTERS_RESPONSE_INVALID", message: "Backend trả về danh sách nhân vật không đúng định dạng." });
+      throw new ApiError({ status: 502, code: "PARENT_CHARACTERS_RESPONSE_INVALID", message: "Chưa thể tải danh sách nhân vật. Vui lòng thử lại." });
     }
     const items = response.map(mapCharacter);
     if (items.some((item) => item.childProfileId.toLowerCase() !== childId.toLowerCase())) {

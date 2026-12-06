@@ -32,6 +32,26 @@ function tokenFrom(payload, ...keys) {
   return null;
 }
 
+function responseErrorMessage(status, path) {
+  if (status === 400 || status === 422) return "Thông tin chưa hợp lệ. Hãy kiểm tra lại rồi thử tiếp.";
+  if (status === 401 && path.startsWith("/auth/login")) return "Thông tin đăng nhập chưa đúng. Hãy kiểm tra và thử lại.";
+  if (status === 401 && path === "/auth/refresh-token") return "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+  if (status === 401) return "Yêu cầu chưa được chấp nhận. Hãy thử lại hoặc đăng nhập lại.";
+  if (status === 403) return "Bạn không có quyền thực hiện thao tác này.";
+  if (status === 404) return "Không tìm thấy nội dung bạn cần. Nội dung có thể đã được thay đổi.";
+  if (status === 409) return "Dữ liệu đã thay đổi. Hãy tải lại trang trước khi tiếp tục.";
+  if (status === 413) return "Tệp quá lớn. Hãy chọn tệp nhỏ hơn.";
+  if (status === 423) return "Tài khoản đang bị khóa. Vui lòng liên hệ hỗ trợ.";
+  if (status === 429) return "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.";
+  if (status >= 500) return "Dịch vụ đang gián đoạn. Vui lòng thử lại sau ít phút.";
+  return "Chưa thể hoàn tất yêu cầu. Vui lòng thử lại.";
+}
+
+function userFieldErrors(fields) {
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)) return {};
+  return Object.fromEntries(Object.keys(fields).map((key) => [key, "Hãy kiểm tra lại thông tin này."]));
+}
+
 function withRefreshLock(action) {
   if (typeof navigator !== "undefined" && navigator.locks?.request) {
     return navigator.locks.request(`sketchtale-auth-refresh:${apiBaseUrl}`, action);
@@ -70,7 +90,7 @@ async function refreshTokens(failedAccessToken, failedSessionId) {
     const accessToken = tokenFrom(payload, "token", "accessToken", "access_token", "jwt", "jwtToken");
     const refreshToken = tokenFrom(payload, "refreshToken", "refresh_token");
     if (!accessToken || !refreshToken) {
-      throw new ApiError({ status: 502, code: "INVALID_REFRESH_RESPONSE", message: "Backend chưa trả về đầy đủ cặp token mới." });
+      throw new ApiError({ status: 502, code: "INVALID_REFRESH_RESPONSE", message: "Chưa thể duy trì phiên đăng nhập. Vui lòng thử lại." });
     }
 
     const latestPair = getTokenPair();
@@ -162,13 +182,17 @@ async function realRequest({ path, method, body, signal, skipAuth = false, acces
   }
   if (!response.ok) {
     const problem = payload?.error && typeof payload.error === "object" ? payload.error : payload;
-    throw new ApiError({
+    const error = new ApiError({
       status: response.status,
       code: problem?.code || "HTTP_ERROR",
-      message: problem?.message || problem?.detail || problem?.title || (typeof payload === "string" ? payload : undefined),
-      fieldErrors: problem?.fieldErrors || problem?.errors,
+      message: responseErrorMessage(response.status, path),
+      fieldErrors: userFieldErrors(problem?.fieldErrors || problem?.errors),
       requestId: problem?.requestId || response.headers.get("x-request-id") || undefined,
     });
+    // Feature adapters may use this to identify a field, but UI copy must use
+    // the curated message above rather than rendering server internals.
+    error.serverMessage = problem?.message || problem?.detail || problem?.title || (typeof payload === "string" ? payload : "");
+    throw error;
   }
   if (payload && typeof payload === "object" && Object.prototype.hasOwnProperty.call(payload, "data")) {
     return payload.data;

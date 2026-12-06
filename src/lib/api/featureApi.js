@@ -38,18 +38,18 @@ export const moduleApiModes = Object.freeze({
 });
 
 const featureLabels = {
-  admin: "Admin",
-  parent: "Parent",
-  content: "Content Manager",
-  parentProfile: "hồ sơ Parent",
-  parentCatalog: "thư viện Parent",
-  parentSubscription: "gói Parent",
-  parentQuizResults: "kết quả quiz Parent",
-  parentPayment: "thanh toán Parent",
-  parentApprovals: "phê duyệt Parent",
-  parentContentReports: "báo cáo nội dung Parent",
-  adminReports: "báo cáo Admin",
-  adminModerationCatalog: "danh mục kiểm duyệt Admin",
+  admin: "quản trị",
+  parent: "gia đình",
+  content: "biên tập truyện",
+  parentProfile: "hồ sơ gia đình",
+  parentCatalog: "thư viện truyện",
+  parentSubscription: "gói dịch vụ",
+  parentQuizResults: "kết quả học tập",
+  parentPayment: "thanh toán",
+  parentApprovals: "phê duyệt",
+  parentContentReports: "báo cáo nội dung",
+  adminReports: "báo cáo",
+  adminModerationCatalog: "danh mục kiểm duyệt",
 };
 
 export function isFeatureMockMode(feature) {
@@ -68,7 +68,7 @@ export function moduleApiRequest(module, options) {
   throw new ApiError({
     status: 503,
     code: `${String(module).toUpperCase()}_API_NOT_CONFIGURED`,
-    message: `Khu vực ${featureLabels[module] || "này"} chưa được cấu hình API.`,
+    message: `Khu vực ${featureLabels[module] || "này"} hiện chưa khả dụng. Vui lòng thử lại sau.`,
   });
 }
 
@@ -80,7 +80,7 @@ export function featureApiRequest(feature, options) {
   throw new ApiError({
     status: 503,
     code: `${String(feature).toUpperCase()}_API_NOT_CONFIGURED`,
-    message: `Khu vực ${featureLabels[feature] || "này"} chưa được kết nối với API backend.`,
+    message: `Khu vực ${featureLabels[feature] || "này"} hiện chưa khả dụng. Vui lòng thử lại sau.`,
   });
 }
 
@@ -91,6 +91,6 @@ export function adminCatalogApiRequest(options) {
   throw new ApiError({
     status: 503,
     code: "ADMIN_CATALOG_API_NOT_CONFIGURED",
-    message: "Danh mục Admin chưa được cấu hình cho môi trường này.",
+    message: "Danh mục này hiện chưa khả dụng. Vui lòng thử lại sau.",
   });
 }

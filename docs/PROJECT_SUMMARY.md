@@ -1,5 +1,11 @@
 # SketchTale — ngữ cảnh cho chat mới
 
+## Rà soát Web/Mobile — 07/12/2026
+
+Snapshot đang rà soát: Web `a18c64a`, Mobile `0eead71`, Backend chỉ đọc tại `2e31418`; cả ba workspace có thay đổi chưa commit nên hash không đại diện cho toàn bộ nội dung đang chạy. FE đã chuyển nhiều lỗi trả về từ dịch vụ sang thông báo tiếng Việt dễ hiểu, giới hạn trang tổng quan Admin tối đa ba yêu cầu mạng đồng thời, và bỏ lần tải trùng dữ liệu hồ sơ khi mở Home Mobile. Biểu mẫu từ vựng đã cho sửa nghĩa/âm thanh của từ cũ khi trang chưa có chữ, nhưng vẫn kiểm tra nội dung đã lưu nếu đổi từ. Test intercept cho giới hạn yêu cầu và ca từ vựng này đã qua; build/lint Web exit 0 (lint còn cảnh báo). Chưa đo được độ trễ thực tế với dịch vụ production.
+
+`.env.production` vẫn đặt `VITE_PARENT_API_MODE=mock` và `VITE_ADMIN_API_MODE=mock`, dù một số module con đặt `real`. Cần kiểm tra từng màn hình trước khi phát hành để tránh hiển thị dữ liệu mẫu. Mobile chưa phân tích được bằng `flutter analyze` trong máy hiện tại do Dart/Flutter cài đặt thấp hơn ràng buộc Dart `^3.13.2` của repo. Không sửa Backend.
+
 ## Phiên đăng nhập Web — 05/12/2026
 
 FE `AuthProvider` đã chủ động refresh khi access JWT gần hết hạn (kiểm tra mỗi phút, khi focus/hiện tab); `httpClient` cũng refresh một lần khi request nhận 401. Lỗi FE vừa sửa: nếu refresh thành công nhưng một endpoint chức năng hoặc `/auth/profile` vẫn trả 401, FE trước đây xóa phiên/đẩy về đăng nhập. Nay chỉ 401 từ chính `/auth/refresh-token` (hoặc account lock 423) mới làm mất phiên; resource 401 vẫn báo lỗi của resource. Test intercept auth 6/6, build và lint exit 0 ngày 05/12; chưa kiểm tra bằng tài khoản thật trên Render.

@@ -118,7 +118,7 @@ export default function StoryReaderTextPanel({
         <div><span>TỪ VỰNG</span><h3>{selectedVocabulary.word}</h3></div>
         <button type="button" aria-label="Đóng chi tiết từ vựng" onClick={() => setSelectedVocabulary(null)}><X size={18} aria-hidden="true" /></button>
       </div>
-      <p>{selectedVocabulary.meaning || "API chưa trả nghĩa cho từ này."}</p>
+      <p>{selectedVocabulary.meaning || "Chưa có giải nghĩa cho từ này."}</p>
       {selectedVocabulary.audioUrl && <audio
         key={selectedVocabulary.id}
         ref={attachAudio}

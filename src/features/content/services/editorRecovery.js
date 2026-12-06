@@ -17,8 +17,16 @@ export function readEditorRecovery(key, story) {
 
 export function writeEditorRecovery(key, story, drafts) {
   const previous = localStorage.getItem(key);
-  // Back up before replacement/removal; failed storage writes keep the old copy.
-  if (previous) localStorage.setItem(`${key}:backup`, previous);
+  // Preserve conflicting snapshots separately from the rolling backup.
+  if (previous) {
+    let saved;
+    try { saved = JSON.parse(previous); } catch { saved = null; }
+    if (!saved || saved.version !== 2 || saved.baseline !== recoveryBaseline(story)) {
+      const archiveKey = `${key}:conflict:${Date.now()}`;
+      localStorage.setItem(archiveKey, previous);
+    }
+    localStorage.setItem(`${key}:backup`, previous);
+  }
   if (!Object.keys(drafts.pageDrafts).length && !Object.keys(drafts.slotDrafts).length) {
     localStorage.removeItem(key);
     return;

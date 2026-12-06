@@ -9,7 +9,7 @@ function invalidResponse() {
   return new ApiError({
     status: 502,
     code: "PARENT_QUIZ_RESULTS_RESPONSE_INVALID",
-    message: "Backend trả về lịch sử quiz không đúng định dạng.",
+    message: "Chưa thể tải lịch sử câu hỏi của bé. Vui lòng thử lại.",
   });
 }
 

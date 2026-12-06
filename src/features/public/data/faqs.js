@@ -25,7 +25,7 @@ export const faqs = [
     group: "Dành cho phụ huynh",
     question: "Một phụ huynh có thể quản lý nhiều bé không?",
     answer:
-      "Có, theo các Child account đã được liên kết và được Backend cho phép. Free có 1, Pro tối đa 3 và Family tối đa 5 Child theo cấu hình hiện tại.",
+      "Có, theo các Child account đã được liên kết và được phép sử dụng. Free có 1, Pro tối đa 3 và Family tối đa 5 Child theo cấu hình hiện tại.",
   },
   {
     id: "controls",

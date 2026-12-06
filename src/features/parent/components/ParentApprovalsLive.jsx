@@ -148,7 +148,7 @@ function ApprovalDetail({ item, busy, mutationError, onDecision }) {
       </div>
       {isPending && imageState !== "ready" && (
         <p className="approval-image-warning" role="status">
-          {imageState === "failed" ? "Không tải được ảnh nhân vật; hãy thử lại trước khi quyết định." : imageState === "missing" ? "Backend chưa có ảnh nhân vật để xem trước; chưa thể đưa ra quyết định." : "Đang tải ảnh để phụ huynh xem trước khi quyết định."}
+          {imageState === "failed" ? "Không tải được ảnh nhân vật; hãy thử lại trước khi quyết định." : imageState === "missing" ? "Nhân vật chưa có ảnh để xem trước; chưa thể đưa ra quyết định." : "Đang tải ảnh để phụ huynh xem trước khi quyết định."}
           {imageState === "failed" && <button type="button" className="approval-image-retry" onClick={() => { setImageState("loading"); setImageAttempt((attempt) => attempt + 1); }}>Tải lại ảnh</button>}
         </p>
       )}

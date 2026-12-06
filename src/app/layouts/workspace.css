@@ -973,7 +973,7 @@
   .story-reader-narration { scroll-behavior: auto; }
 }
 
-/* Shared reading surface: keep narration and long definitions independently scrollable. */
+/* Shared reading surface: narration scrolls while definitions stay fully visible. */
 .story-reader-text-panel { display: flex; flex-direction: column; padding: 20px; }
 .story-reader-text-heading { flex: 0 0 auto; align-items: baseline; }
 .story-reader-text-heading h2 { font-size: 22px; letter-spacing: -.025em; }
@@ -990,7 +990,7 @@
 .story-reader-text-size-0 .story-reader-narration-line { font-size: 16px; }
 .story-reader-text-size-1 .story-reader-narration-line { font-size: 18px; }
 .story-reader-text-size-2 .story-reader-narration-line { font-size: 21px; }
-.story-reader-vocabulary-detail { flex: 0 1 auto; min-height: 0; max-height: 220px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.story-reader-vocabulary-detail { flex: 0 0 auto; max-height: none; overflow: visible; }
 .story-reader-vocabulary-detail-heading h3 { overflow-wrap: anywhere; }
 .story-reader-vocabulary-detail-heading button { width: 44px; height: 44px; flex-basis: 44px; }
 .story-reader-vocabulary-status, .story-reader-vocabulary-error { flex: 0 0 auto; }
@@ -999,5 +999,4 @@
   .story-reader-text-heading h2 { font-size: 20px; }
   .story-reader-narration-line { padding-inline: 9px; }
   .story-reader-reading-tools { gap: 8px; }
-  .story-reader-vocabulary-detail { max-height: 180px; }
 }
