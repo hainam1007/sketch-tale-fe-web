@@ -1,5 +1,5 @@
-import { ApiError } from "../../../lib/api/errors";
-import { hydratePageFromComposition, parseStoryComposition } from "../../content/services/storyComposition";
+import { ApiError } from "../../../lib/api/errors.js";
+import { hydratePageFromComposition, parseStoryComposition } from "../../content/services/storyComposition.js";
 
 export const readField = (row, key) => row?.[key] ?? row?.[key[0].toUpperCase() + key.slice(1)];
 const sameId = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();

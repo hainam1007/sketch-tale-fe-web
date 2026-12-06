@@ -14,6 +14,7 @@ import ResetPasswordPage from "../features/auth/pages/ResetPasswordPage";
 import ForbiddenPage from "../features/auth/pages/ForbiddenPage";
 import AppProviders from "./providers/AppProviders";
 import RequireAuth from "./router/RequireAuth";
+import RouteErrorPage from "./router/RouteErrorPage";
 import RequireRole from "./router/RequireRole";
 import ParentAvailabilityGate from "../features/parent/layouts/ParentAvailabilityGate";
 import ParentUnavailableFeature from "../features/parent/components/ParentUnavailableFeature";
@@ -131,7 +132,7 @@ function ChildProfileRoute() {
 }
 
 const router = createBrowserRouter(createRoutesFromElements(
-  <Route element={<AppRouterLayout />}>
+  <Route element={<AppRouterLayout />} errorElement={<RouteErrorPage />}>
     <Route element={<PublicLayout />}>
       <Route index element={<HomePage />} />
       <Route path="faq" element={<FaqPage />} />
@@ -196,6 +197,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         </Route>
         <Route element={<RequireRole roles={[ROLES.ADMIN]} />}>
           <Route path="admin" element={<AdminOverviewPage />} />
+          <Route path="admin/stories/:storyId/read" element={<ParentStoryReaderPage />} />
           <Route path="admin/users" element={<AdminUsersPage />} />
           <Route path="admin/users/:userId" element={<AdminUserDetailPage />} />
           <Route path="admin/reports" element={<AdminContentReportsPage />} />

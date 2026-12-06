@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { parseSrtSubtitles, readSrtFile } from "../utils/parseSrt";
 import { serializeCompositionString } from "../services/storyComposition";
+import { readStoryPackageManifest } from "../services/storyPackageManifest";
 
 const types = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", srt: "text/plain", txt: "text/plain" };
 
@@ -8,6 +9,7 @@ export default function StoryPackageImport({ disabled, onImport, onBusy }) {
   const zipInput = useRef(null);
   const folderInput = useRef(null);
   const [pages, setPages] = useState([]);
+  const [roles, setRoles] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -17,6 +19,7 @@ export default function StoryPackageImport({ disabled, onImport, onBusy }) {
     event.target.value = "";
     if (!selected.length) return;
     setPages([]);
+    setRoles(null);
     setMessage("");
     setBusy(true);
     onBusy(true);
@@ -27,6 +30,13 @@ export default function StoryPackageImport({ disabled, onImport, onBusy }) {
         const { unzipStoryPackage } = await import("../services/storyPackageArchive");
         const entries = await unzipStoryPackage(await selected[0].arrayBuffer());
         files = Object.entries(entries).map(([name, bytes]) => new File([bytes], name, { type: types[name.split(".").pop().toLowerCase()] || "" }));
+      }
+      const bundle = await readStoryPackageManifest(files);
+      if (bundle) {
+        setPages(bundle.pages);
+        setRoles(bundle.roles);
+        setMessage(`Đã đọc ${bundle.pages.length} trang và ${bundle.roles.length} nhân vật, kèm bố cục và animation.`);
+        return;
       }
       const groups = new Map();
       for (const file of files) {
@@ -63,12 +73,12 @@ export default function StoryPackageImport({ disabled, onImport, onBusy }) {
     onBusy(true);
     let completed = 0;
     try {
-      await onImport(pages, (count) => { completed = count; setMessage(`Đang nhập ${count}/${pages.length} trang…`); });
+      await onImport(pages, (count) => { completed = count; setMessage(`Đang nhập ${count}/${pages.length} trang…`); }, roles);
       setMessage(`Đã thêm ${completed} trang vào truyện. Bạn có thể xem thử và chỉnh sửa.`);
       setPages([]);
     } catch (error) {
       setBlocked(true);
-      setMessage(`Đã hoàn tất ${completed} trang. Dừng nhập: ${error.message}. Trang đang gửi có thể đã được tạo; hãy tải lại và đối chiếu trước khi nhập các trang còn lại.`);
+      setMessage(`Đã hoàn tất ${completed} trang. Dừng nhập: ${error.message}. Nhân vật và trang đang gửi có thể đã được tạo; hãy tải lại và đối chiếu trước khi nhập lại.`);
     } finally { setBusy(false); onBusy(false); }
   }
 
@@ -76,7 +86,8 @@ export default function StoryPackageImport({ disabled, onImport, onBusy }) {
     <summary className="workspace-button workspace-button-quiet">Nhập gói truyện demo</summary>
     <div className="story-package-import-panel">
     <p>Chọn ZIP hoặc thư mục. Mỗi trang dùng tên chung: 01.png, 01.srt, 01.mp3, 01.txt. Ảnh bắt buộc; phụ đề, lời kể và nội dung TXT tùy chọn. Thời gian SRT tính từ đầu từng trang.</p>
-    <p>Thêm vào cuối truyện hiện tại, tối đa 50 trang. Gói này hỗ trợ ảnh nền, phụ đề và một lời kể mỗi trang.</p>
+    <p>Thêm vào cuối truyện hiện tại, tối đa 50 trang. Gói có story.json hỗ trợ nhân vật, vị trí và CompositionJson kèm animation. Gói đơn giản vẫn dùng ảnh, SRT và audio cùng tên.</p>
+    {roles && <p>Nhân vật: {roles.map(role => role.name).join(', ')}. Tạo các vai mới trong truyện này.</p>}
     <input hidden ref={zipInput} type="file" accept=".zip" onChange={(event) => void prepare(event, true)} />
     <input hidden ref={folderInput} type="file" webkitdirectory="" multiple onChange={(event) => void prepare(event, false)} />
     <div className="story-package-actions">

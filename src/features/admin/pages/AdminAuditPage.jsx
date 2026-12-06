@@ -157,7 +157,6 @@ export default function AdminAuditPage() {
     <div className="workspace-dashboard audit-page">
       <div className="workspace-page-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / AUDIT VIEWER</p>
           <h1>Nhật ký thao tác</h1>
         </div>
         <div className="admin-page-heading-actions">
@@ -237,8 +236,10 @@ export default function AdminAuditPage() {
           <div>
             <h2>Thao tác đã ghi nhận</h2>
             <p aria-live="polite">{total} thao tác phù hợp bộ lọc.</p>
+          </div>
             <button
               className="workspace-button workspace-button-quiet"
+              type="button"
               onClick={() => {
                 setSearchDraft("");
                 setSearchParams({});
@@ -246,7 +247,6 @@ export default function AdminAuditPage() {
             >
               Xóa bộ lọc
             </button>
-          </div>
         </div>
         {items.length ? (
           <>
@@ -349,7 +349,6 @@ export default function AdminAuditPage() {
         >
           <div className="admin-dialog-heading">
             <div>
-              <p className="workspace-eyebrow">AUDIT EVENT</p>
               <h2 id="audit-detail-title">Chi tiết thao tác</h2>
             </div>
             <button

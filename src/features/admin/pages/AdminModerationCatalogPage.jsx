@@ -236,7 +236,6 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
       {!embedded && (
       <div className="workspace-page-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / DANH MỤC KIỂM DUYỆT</p>
           <h1>{titles[kind]}</h1>
         </div>
         <div className="admin-page-heading-actions">
@@ -439,9 +438,6 @@ function ModerationCatalogEditor({
       >
         <div className="admin-dialog-heading">
           <div>
-            <p className="workspace-eyebrow">
-              QUẢN TRỊ / {titles[kind].toLocaleUpperCase("vi")}
-            </p>
             <h2 id="moderation-editor-title">
               {editor.id ? "S\u1eeda m\u1ee5c" : "Th\u00eam m\u1ee5c"}
             </h2>

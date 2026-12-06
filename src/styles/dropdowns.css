@@ -20,15 +20,15 @@ select:focus-visible {
 
   select {
     color-scheme: light;
+    display: inline-flex;
+    align-items: center;
   }
 
   select::picker-icon {
     color: #795a12;
-    transition: transform 180ms ease;
-  }
-
-  select:open::picker-icon {
-    transform: rotate(180deg);
+    align-self: center;
+    flex-shrink: 0;
+    line-height: 1;
   }
 
   select::picker(select) {

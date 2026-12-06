@@ -7,6 +7,7 @@ import { adminService } from "../services/adminService";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
+import AdminRefreshButton from "../components/AdminRefreshButton";
 import { ADMIN_PAGE_SIZE, adminRoleLabels, normalizeAdminListResponse, normalizePage } from "../models";
 
 export default function AdminUsersPage() {
@@ -97,13 +98,15 @@ export default function AdminUsersPage() {
     <div className="workspace-dashboard admin-users-page">
       <div className="workspace-page-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / QUẢN LÝ NGƯỜI DÙNG</p>
           <h1>Tài khoản Người dùng</h1>
         </div>
+        <div className="admin-page-heading-actions">
+        <AdminRefreshButton onClick={() => usersQuery.refetch()} isRefreshing={usersQuery.isFetching} />
         <button className="workspace-button" type="button" onClick={() => { setCreateOpen((value) => !value); createUserMutation.reset(); }}>
           {createOpen ? <X size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
           {createOpen ? "Đóng" : "Tạo tài khoản"}
         </button>
+        </div>
       </div>
 
       {createOpen && <section className="admin-filter-panel" aria-labelledby="admin-create-user-title">
@@ -160,7 +163,6 @@ export default function AdminUsersPage() {
         </div>
       </section>
 
-      {usersQuery.isFetching && usersQuery.data && <p className="admin-refresh-note" role="status">Đang đồng bộ danh sách…</p>}
       {usersQuery.isLoading ? (
         <LoadingState label="Đang tải danh sách người dùng" />
       ) : usersQuery.isError && !usersQuery.data ? (
@@ -180,7 +182,7 @@ export default function AdminUsersPage() {
         </>
       )}
     </div>
-    {pendingStatus && <div className="admin-overlay" role="presentation"><section className="admin-editor-panel admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-user-status-confirm-title"><p className="workspace-eyebrow">CẬP NHẬT TRẠNG THÁI</p><h2 id="admin-user-status-confirm-title">{pendingStatus.isLocked ? "Khóa tài khoản?" : "Mở khóa tài khoản?"}</h2><p><strong>{pendingStatus.name}</strong></p><label className="admin-catalog-field"><span>Lý do (chưa được lưu)</span><textarea rows={3} value={statusReason} onChange={(event) => setStatusReason(event.target.value)} /></label>{toggleStatusMutation.isError && <p className="admin-mutation-error" role="alert">{toggleStatusMutation.error.message}</p>}<div className="admin-dialog-actions"><button className="workspace-button workspace-button-quiet" type="button" disabled={toggleStatusMutation.isPending} onClick={() => setPendingStatus(null)}>Hủy</button><button className="workspace-button workspace-button-danger" type="button" disabled={toggleStatusMutation.isPending} onClick={confirmStatusChange}>{toggleStatusMutation.isPending ? "Đang lưu…" : pendingStatus.isLocked ? "Xác nhận khóa" : "Xác nhận mở khóa"}</button></div></section></div>}
+    {pendingStatus && <div className="admin-overlay" role="presentation"><section className="admin-editor-panel admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-user-status-confirm-title"><h2 id="admin-user-status-confirm-title">{pendingStatus.isLocked ? "Khóa tài khoản?" : "Mở khóa tài khoản?"}</h2><p><strong>{pendingStatus.name}</strong></p><label className="admin-catalog-field"><span>Lý do (chưa được lưu)</span><textarea rows={3} value={statusReason} onChange={(event) => setStatusReason(event.target.value)} /></label>{toggleStatusMutation.isError && <p className="admin-mutation-error" role="alert">{toggleStatusMutation.error.message}</p>}<div className="admin-dialog-actions"><button className="workspace-button workspace-button-quiet" type="button" disabled={toggleStatusMutation.isPending} onClick={() => setPendingStatus(null)}>Hủy</button><button className="workspace-button workspace-button-danger" type="button" disabled={toggleStatusMutation.isPending} onClick={confirmStatusChange}>{toggleStatusMutation.isPending ? "Đang lưu…" : pendingStatus.isLocked ? "Xác nhận khóa" : "Xác nhận mở khóa"}</button></div></section></div>}
     </>
   );
 }

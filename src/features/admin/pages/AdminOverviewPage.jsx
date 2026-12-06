@@ -563,7 +563,6 @@ export default function AdminOverviewPage() {
     <div className="workspace-dashboard ao-dashboard">
       <header className="ao-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / TỔNG QUAN</p>
           <h1>Tổng quan</h1>
         </div>
         <div className="ao-heading-actions">

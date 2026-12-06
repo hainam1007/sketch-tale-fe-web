@@ -1,5 +1,7 @@
 import { moduleApiRequest } from "../../../lib/api/featureApi";
 import { apiRequest } from "../../../lib/api/httpClient";
+import { buildParentReader } from "../../parent/services/parentReaderModel";
+import { normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText } from "../../content/services/storyComposition";
 
 function mutationBody(payload) {
   return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined));
@@ -65,7 +67,7 @@ async function getContentReportRecord({ reportId, signal }) {
 }
 
 async function getContentReportEnrichment({ item, signal }) {
-  const [usersResult, pagesResult] = await Promise.allSettled([
+  const [usersResult, pagesResult, targetResult] = await Promise.allSettled([
     loadUserDirectory(signal),
     Number(item.targetType) === 1
       ? moduleApiRequest("adminReports", {
@@ -73,19 +75,39 @@ async function getContentReportEnrichment({ item, signal }) {
           signal,
         })
       : Promise.resolve([]),
+    Number(item.targetType) === 1
+      ? moduleApiRequest("adminReports", { path: `/story-template/stories/${encodeURIComponent(item.targetId)}`, signal })
+      : Number(item.targetType) === 2
+        ? moduleApiRequest("adminReports", { path: `/storypage-template/page/${encodeURIComponent(item.targetId)}`, signal })
+        : moduleApiRequest("adminReports", { path: `/content-reports/${encodeURIComponent(item.id)}/target-preview`, signal }),
   ]);
+  const target = targetResult.status === "fulfilled" ? targetResult.value : null;
+  const targetTitle = Number(item.targetType) === 1 ? target?.title ?? target?.Title ?? item.targetTitle : Number(item.targetType) === 2 ? `Trang ${target?.pageNumber ?? target?.PageNumber ?? ""}`.trim() : target?.title ?? item.targetTitle;
+  const targetCoverImageUrl = Number(item.targetType) === 1 ? target?.coverImageUrl ?? target?.CoverImageUrl ?? item.targetCoverImageUrl : Number(item.targetType) === 2 ? target?.backgroundUrl ?? target?.BackgroundUrl ?? item.targetCoverImageUrl : target?.imageUrl ?? item.targetCoverImageUrl;
+  let targetStoryTitle = Number(item.targetType) === 1 ? targetTitle : "";
+  if (Number(item.targetType) === 2 && (target?.storyTemplateId ?? target?.StoryTemplateId)) {
+    try {
+      const story = await moduleApiRequest("adminReports", { path: `/story-template/stories/${encodeURIComponent(target.storyTemplateId ?? target.StoryTemplateId)}`, signal });
+      targetStoryTitle = story.title ?? story.Title ?? "";
+    } catch (error) { if (signal?.aborted) throw error; }
+  }
   const usersMap = usersResult.status === "fulfilled" ? usersResult.value : {};
   let targetPages = [];
   let targetPagesError = "";
-  if (Number(item.targetType) === 1) {
-    if (pagesResult.status === "rejected") {
-      targetPagesError = pagesResult.reason?.message || "Không thể tải các trang truyện.";
+  let targetReader = null;
+  const singlePage = Number(item.targetType) === 2;
+  const storyId = singlePage ? target?.storyTemplateId ?? target?.StoryTemplateId : item.targetId;
+  const readerPages = singlePage ? (target ? { status: "fulfilled", value: [target] } : targetResult) : pagesResult;
+  if ([1, 2].includes(Number(item.targetType))) {
+    if (readerPages.status === "rejected") {
+      targetPagesError = readerPages.reason?.message || "Không thể tải các trang truyện.";
     } else {
       try {
-        targetPages = collectionItems(pagesResult.value, "trang truyện")
+        if (!storyId) throw new Error("Không xác định được truyện chứa trang bị báo cáo.");
+        targetPages = collectionItems(readerPages.value, "trang truyện")
           .filter((page) => {
-            const storyId = page.storyTemplateId ?? page.StoryTemplateId;
-            return !storyId || storyId.toLowerCase() === item.targetId.toLowerCase();
+            const pageStoryId = page.storyTemplateId ?? page.StoryTemplateId;
+            return !pageStoryId || pageStoryId.toLowerCase() === storyId.toLowerCase();
           })
           .map((page) => ({
             ...page,
@@ -96,6 +118,24 @@ async function getContentReportEnrichment({ item, signal }) {
             audioNarrationUrl: page.audioNarrationUrl ?? page.AudioNarrationUrl,
           }))
           .sort((left, right) => Number(left.pageNumber) - Number(right.pageNumber));
+        const request = (path) => moduleApiRequest("adminReports", { path, signal });
+        const [roles, slots] = await Promise.all([
+          request(`/story-template/${encodeURIComponent(storyId)}/roles`),
+          Promise.all(targetPages.map(page => request(`/story-pages/${encodeURIComponent(page.id)}/slots`))),
+        ]);
+        targetReader = buildParentReader({
+          id: storyId,
+          title: targetTitle || "Nội dung truyện",
+          imageUrl: targetCoverImageUrl || "",
+          expectedPageCount: singlePage ? 1 : target?.totalPageNumbers ?? target?.TotalPageNumbers ?? null,
+          pages: targetPages.map(page => ({
+            ...page,
+            text: normalizeApiPageText(page.rawText),
+            imageUrl: normalizeApiPageBackground(page.backgroundUrl),
+            audioUrl: page.audioNarrationUrl || "",
+            compositionJson: normalizeApiPageComposition(page.compositionJson ?? page.CompositionJson),
+          })),
+        }, collectionItems(roles, "vai truyện"), Object.fromEntries(targetPages.map((page, index) => [page.id, collectionItems(slots[index], "vị trí nhân vật")])));
       } catch (error) {
         targetPagesError = error.message || "Backend trả danh sách trang truyện không hợp lệ.";
       }
@@ -109,6 +149,12 @@ async function getContentReportEnrichment({ item, signal }) {
     targetOwnerName: targetOwner.name,
     targetOwnerEmail: targetOwner.email,
     targetPages,
+    targetReader,
+    targetTitle,
+    targetStoryTitle,
+    targetCoverImageUrl,
+    targetDescription: target?.description ?? target?.Description ?? item.targetDescription,
+    targetPreviewError: targetResult.status === "rejected" ? targetResult.reason?.message || "Không thể tải nội dung bị báo cáo." : "",
     targetPagesError,
   };
 }

@@ -51,7 +51,7 @@ export default function ContentOverviewPage() {
   return (
     <div className="workspace-dashboard cm-home">
       <header className="workspace-page-heading cm-home-heading">
-        <div><p className="workspace-eyebrow">KHÔNG GIAN NỘI DUNG</p><h1>Tổng quan</h1></div>
+        <div><h1>Tổng quan</h1></div>
         <Link className="workspace-button" to="/content/stories/new"><Plus size={18} aria-hidden="true" /> Tạo truyện</Link>
       </header>
 

@@ -251,11 +251,11 @@ export default function ContentModerationPage() {
     }
   }
 
-  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><p className="workspace-eyebrow">CONTENT MANAGER / NỘI DUNG CẤM</p><h1>Nội dung cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend hiện chưa xác nhận owner scope và áp dụng keyword theo trạng thái Active. Bật API chỉ sau khi các điều kiện này được kiểm tra trên môi trường thử nghiệm.</p></section></main>;
+  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><h1>Nội dung cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend hiện chưa xác nhận owner scope và áp dụng keyword theo trạng thái Active. Bật API chỉ sau khi các điều kiện này được kiểm tra trên môi trường thử nghiệm.</p></section></main>;
   return (
     <main className="workspace-dashboard wf05-page">
       <header className="workspace-page-heading">
-        <div><p className="workspace-eyebrow">CONTENT MANAGER / NỘI DUNG CẤM</p><h1>Nội dung cấm</h1></div>
+        <div><h1>Nội dung cấm</h1></div>
         <Prohibit size={42} className="admin-heading-icon" aria-hidden="true" />
       </header>
 
@@ -288,7 +288,6 @@ export default function ContentModerationPage() {
           <input type="search" aria-label={`Tìm trong danh mục ${kinds[kind].label.toLocaleLowerCase("vi")}`} value={activeSearch} onChange={(event) => setActiveSearch(event.target.value)} placeholder={`Tìm ${kinds[kind].valueLabel.toLocaleLowerCase("vi")}, mô tả hoặc thuộc tính quy tắc`} />
         </label>
         {!query.isPending && !query.isError && <p className="wf05-active-results" aria-live="polite">Hiển thị {filteredActiveItems.length} / {activeItems.length} quy tắc đang áp dụng.</p>}
-        {query.isFetching && !query.isPending && <p className="wf05-muted" role="status">Đang đồng bộ với máy chủ…</p>}
         {query.isPending ? <LoadingState label="Đang tải danh mục đang áp dụng" /> : query.isError ? <ErrorState title="Không thể tải danh mục đang áp dụng" message={query.error.message} onRetry={() => query.refetch()} /> : activeItems.length === 0 ? <EmptyState icon={Prohibit} title="Chưa có quy tắc đang áp dụng" message={`Chưa có ${kinds[kind].valueLabel.toLocaleLowerCase("vi")} nào ở trạng thái Active.`} /> : filteredActiveItems.length === 0 ? <EmptyState icon={MagnifyingGlass} title="Không tìm thấy quy tắc phù hợp" message="Thử tìm bằng nội dung, mô tả hoặc thuộc tính quy tắc khác." /> : <div className="wf05-rule-list">{filteredActiveItems.map((item) => (
           <article className="wf05-rule-row wf05-active-rule" key={item.id}>
             <div className="wf05-rule-copy">
