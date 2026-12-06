@@ -133,6 +133,9 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
         const anchor = slot.anchor || "center";
         const translate = anchor === "top-left" ? "translate(0, 0)" : anchor === "top-right" ? "translate(-100%, 0)" : anchor === "bottom-left" ? "translate(0, -100%)" : anchor === "bottom-right" ? "translate(-100%, -100%)" : "translate(-50%, -50%)";
         const animated = Number.isFinite(playheadMs) ? evaluateSlotAnimation(slot, clips, playheadMs) : null;
+        // Keep the initial pose selectable in the editor. Reader playback and
+        // scrubbing after time zero retain the authored fade/visibility.
+        if (animated && onSlotSelect && !isPlaying && playheadMs === 0) animated.opacity = 1;
         const x = animated?.x ?? slot.x;
         const y = animated?.y ?? slot.y;
         const scale = animated?.scale ?? slot.scale ?? 1;

@@ -10,6 +10,7 @@ export default function StoryPackageImport({ disabled, onImport, onBeforeImport,
   const folderInput = useRef(null);
   const [pages, setPages] = useState([]);
   const [roles, setRoles] = useState(null);
+  const [resume, setResume] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -77,8 +78,8 @@ export default function StoryPackageImport({ disabled, onImport, onBeforeImport,
       setMessage("Đang lưu chỉnh sửa hiện tại…");
       await onBeforeImport?.();
       importStarted = true;
-      await onImport(pages, (count) => { completed = count; setMessage(`Đang nhập ${count}/${pages.length} trang…`); }, roles);
-      setMessage(`Đã thêm ${completed} trang vào truyện. Bạn có thể xem thử và chỉnh sửa.`);
+      await onImport(pages, (count) => { completed = count; setMessage(`Đã xử lý ${count}/${pages.length} cảnh…`); }, roles, resume);
+      setMessage(`Đã hoàn tất ${completed} cảnh trong gói. Bạn có thể xem thử và chỉnh sửa.`);
       setPages([]);
     } catch (error) {
       if (!importStarted) {
@@ -93,7 +94,7 @@ export default function StoryPackageImport({ disabled, onImport, onBeforeImport,
   return <details className="story-package-import">
     <summary className="workspace-button workspace-button-quiet">Demo</summary>
     <div className="story-package-import-panel">
-    {roles && <p>Nhân vật: {roles.map(role => role.name).join(', ')}. Tạo các vai mới trong truyện này.</p>}
+    {roles && <><p>Nhân vật: {roles.map(role => role.name).join(', ')}.</p><label><input type="checkbox" checked={resume} disabled={busy || blocked} onChange={event => setResume(event.target.checked)} /> Tiếp tục lần nhập bị dở</label><p>{resume ? 'Dùng lại vai cùng tên và cảnh khớp phụ đề từ chính gói này. Chỉ chọn khi tiếp tục cùng gói đã nhập trước đó.' : 'Tạo mới các vai và thêm cảnh vào cuối truyện.'}</p></>}
     <input hidden ref={zipInput} type="file" accept=".zip" onChange={(event) => void prepare(event, true)} />
     <input hidden ref={folderInput} type="file" webkitdirectory="" multiple onChange={(event) => void prepare(event, false)} />
     <div className="story-package-actions">
