@@ -2,7 +2,6 @@ import ParentReaderStage from "../components/ParentReaderStage";
 ﻿import { useState } from "react";
 import {
   BookOpen,
-  Heart,
   MagnifyingGlass,
   ArrowLeft,
   ArrowRight,
@@ -15,7 +14,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { childrenService } from "../services/childrenService";
-import { useParentDemo } from "../services/parentDemoState";
 import { moduleApiModes } from "../../../lib/api/featureApi";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
@@ -72,9 +70,7 @@ export default function ParentLibraryPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [demo, updateDemo] = useParentDemo(user.id, "catalog");
   const [sort, setSort] = useState("default");
-  const [savedOnly, setSavedOnly] = useState(false);
   const [view, setView] = useState("grid");
   const catalog = useQuery({
     queryKey: ["parent-stories", user.id, moduleApiModes.parentCatalog],
@@ -84,10 +80,8 @@ export default function ParentLibraryPage() {
   const category = params.get("category") || "";
   const stories = catalog.data?.items || [];
   const selected = stories.find((story) => story.id === params.get("story"));
-  const saved = demo.saved || [];
-  const savedCount = stories.filter((story) => saved.includes(story.id)).length;
   const featured = stories[0];
-  const hasFilters = Boolean(search || category || savedOnly);
+  const hasFilters = Boolean(search || category);
   const normalize = (value) =>
     String(value)
       .normalize("NFD")
@@ -98,7 +92,6 @@ export default function ParentLibraryPage() {
     .filter(
       (story) =>
         (!category || story.category === category) &&
-        (!savedOnly || saved.includes(story.id)) &&
         normalize(
           `${story.title} ${story.description} ${topicLabel(story.category)}`,
         ).includes(normalize(search)),
@@ -111,13 +104,6 @@ export default function ParentLibraryPage() {
     if (value) next.set(name, value);
     else next.delete(name);
     setParams(next, { replace: name !== "story" });
-  }
-  function favorite(id) {
-    updateDemo({
-      saved: saved.includes(id)
-        ? saved.filter((value) => value !== id)
-        : [...saved, id],
-    });
   }
   function openStory(story) {
     const query = params.toString();
@@ -239,15 +225,6 @@ export default function ParentLibraryPage() {
                   </button>
                 )}
               </label>
-              <button
-                className="family-save-filter"
-                aria-pressed={savedOnly}
-                title="Danh sách đã lưu chỉ có trên trình duyệt này"
-                onClick={() => setSavedOnly(!savedOnly)}
-              >
-                <Heart weight={savedOnly ? "fill" : "regular"} size={20} /> Đã
-                lưu ({savedCount})
-              </button>
               <label className="family-sort">
                 <span className="sr-only">Sắp xếp truyện</span>
                 <select
@@ -278,9 +255,7 @@ export default function ParentLibraryPage() {
             <div className="family-section-heading">
               <div>
                 <h2>
-                  {savedOnly
-                    ? "Những truyện muốn đọc cùng bé"
-                    : category
+                  {category
                       ? topicLabel(category)
                       : "Chọn một câu chuyện hôm nay"}
                 </h2>
@@ -299,7 +274,6 @@ export default function ParentLibraryPage() {
                       next.delete("q");
                       next.delete("category");
                       setParams(next, { replace: true });
-                      setSavedOnly(false);
                     }}
                   >
                     Xóa bộ lọc <X size={14} aria-hidden="true" />
@@ -352,17 +326,6 @@ export default function ParentLibraryPage() {
                           </span>
                         )}
                       </button>
-                      <button
-                        className="family-book-heart"
-                        aria-label={`${saved.includes(story.id) ? "Bỏ lưu" : "Lưu"} ${story.title}`}
-                        aria-pressed={saved.includes(story.id)}
-                        onClick={() => favorite(story.id)}
-                      >
-                        <Heart
-                          size={21}
-                          weight={saved.includes(story.id) ? "fill" : "regular"}
-                        />
-                      </button>
                     </div>
                     <div className="catalog-book-copy">
                       <p className="catalog-category">
@@ -388,18 +351,15 @@ export default function ParentLibraryPage() {
               <div className="family-panel family-empty">
                 <BookOpen size={40} />
                 <h2>
-                  {savedOnly
-                    ? "Lưu một câu chuyện cho tối nay"
-                    : "Chưa tìm thấy câu chuyện phù hợp"}
+                  Chưa tìm thấy câu chuyện phù hợp
                 </h2>
                 <p>
-                  Thử chủ đề khác hoặc chọn biểu tượng trái tim trên bìa truyện.
+                  Thử chủ đề khác hoặc thay đổi từ khóa tìm kiếm.
                 </p>
                 <button
                   className="workspace-button"
                   onClick={() => {
                     setParams({});
-                    setSavedOnly(false);
                   }}
                 >
                   Xem tất cả truyện

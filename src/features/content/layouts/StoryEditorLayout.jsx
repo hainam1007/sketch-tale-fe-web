@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, CheckCircle, DotsThree, EyeSlash, FloppyDisk, Rocket, WarningCircle, X } from "@phosphor-icons/react";
-import { Link, NavLink, Outlet, useBlocker, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, BookOpen, CheckCircle, DotsThree, FloppyDisk, Rocket, WarningCircle, X } from "@phosphor-icons/react";
+import { Link, NavLink, Outlet, useBlocker, useLocation, useParams } from "react-router-dom";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { contentService } from "../services/contentService";
@@ -20,7 +20,6 @@ const tabs = [["", "Thông tin"], ["/pages", "Dựng truyện"], ["/roles", "Nh�
 export default function StoryEditorLayout() {
   const { user } = useAuth();
   const { storyId } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const isStudio = location.pathname.replace(/\/$/, "").endsWith("/pages");
   const queryClient = useQueryClient();
@@ -115,18 +114,6 @@ export default function StoryEditorLayout() {
     },
     onError: () => setValidation(null),
   });
-  const hideMutation = useMutation({
-    mutationFn: () => contentService.hideStory({ storyId, revision: storyQuery.data?.revision }),
-    scope: { id: `content-story-${storyId}` },
-    retry: false,
-    onSuccess: () => {
-      queryClient.setQueryData(queryKeys.story(user.id, storyId), (current) => current ? { ...current, status: "hidden", backendStatus: 3 } : current);
-      queryClient.invalidateQueries({ queryKey: ["stories", user.id] });
-      navigate("/content/stories", { replace: true });
-    },
-    onError: () => setValidation(null),
-  });
-
   if (storyQuery.isLoading) return <StoryEditorLoadingState isStudio={isStudio} label="Đang mở trình chỉnh sửa truyện" />;
   if (storyQuery.isError) return <ErrorState title="Không thể mở truyện" message={storyQuery.error.message} onRetry={() => storyQuery.refetch()} />;
 
@@ -135,10 +122,10 @@ export default function StoryEditorLayout() {
   const hasLocalOnlyChanges = Boolean(localOnlyChanges?.hasChanges);
   const hasUnverifiedComposition = featureApiModes.content === "real" && Boolean(story.hasUnverifiedComposition);
   const visibleValidation = validation?.revision !== undefined && validation.revision !== story.revision ? null : validation;
-  const actionError = publishMutation.error || hideMutation.error;
-  const mutationOutcomeBlocked = [publishMutation, hideMutation].some(({ error }) => error?.mutationAccepted || error?.mutationOutcomeUnknown);
+  const actionError = publishMutation.error;
+  const mutationOutcomeBlocked = Boolean(publishMutation.error?.mutationAccepted || publishMutation.error?.mutationOutcomeUnknown);
   const publishStatusBlocked = !["draft", "pending", "published", "archived"].includes(story.status);
-  const busy = publishMutation.isPending || hideMutation.isPending || publishConfirming;
+  const busy = publishMutation.isPending || publishConfirming;
 
   async function publish() {
     if (publishAttemptRef.current || publishMutation.isPending || mutationOutcomeBlocked) return;
@@ -164,13 +151,6 @@ export default function StoryEditorLayout() {
       if (keepAttemptBlocked) publishAttemptRef.current = true;
       else publishAttemptRef.current = false;
     }
-  }
-
-  async function hide() {
-    if (mutationOutcomeBlocked) return;
-    if (hasLocalOnlyChanges) return setValidation({ type: "error", message: "Hãy đồng bộ hoặc bỏ thay đổi chỉ lưu trên thiết bị trước khi ẩn truyện." });
-    if (editorDirty) return setValidation({ type: "error", message: "Hãy lưu thay đổi trước khi ẩn truyện." });
-    if (await confirmToast({ title: "Ẩn truyện?", message: `Ẩn “${story.title}” khỏi danh mục truyện?`, confirmLabel: "Ẩn truyện", tone: "danger" }) && !isContentEditorDirty()) hideMutation.mutate();
   }
 
   function downloadLocalBackup() {
@@ -220,7 +200,7 @@ export default function StoryEditorLayout() {
       </div>
       <div className="story-editor-actions">
         <button className="workspace-button" type="button" onClick={publish} disabled={busy || mutationOutcomeBlocked || editorDirty || hasPendingContentWork || hasLocalOnlyChanges || hasUnverifiedComposition || publishStatusBlocked} title={hasLocalOnlyChanges ? "Có thay đổi chỉ lưu trên thiết bị." : hasUnverifiedComposition ? "Có bố cục hoặc tham chiếu cần xử lý." : mutationOutcomeBlocked ? "Tải lại truyện để kiểm tra trạng thái thao tác trước khi tiếp tục." : publishStatusBlocked ? "Trạng thái hiện tại không được xuất bản." : hasPendingContentWork ? "Chờ lưu và tải tư liệu hoàn tất." : undefined}><Rocket size={17} aria-hidden="true" /> {publishMutation.isPending ? "Đang xuất bản..." : publishConfirming ? "Đang xác nhận..." : "Xuất bản"}</button>
-        {(story.status === "published" || hasLocalOnlyChanges) && <details className="story-editor-more"><summary aria-label="Thao tác khác" title="Thao tác khác"><DotsThree size={23} aria-hidden="true" /></summary><div>{story.status === "published" && <><button className="workspace-button workspace-button-danger" type="button" onClick={hide} disabled={busy || editorDirty || hasLocalOnlyChanges || mutationOutcomeBlocked}><EyeSlash size={17} aria-hidden="true" /> Ẩn truyện</button></>}{hasLocalOnlyChanges && <><button className="workspace-button workspace-button-quiet" type="button" onClick={downloadLocalBackup}>Tải bản sao JSON</button><button className="workspace-button workspace-button-danger" type="button" onClick={discardLocalChanges}>Bỏ thay đổi local</button></>}</div></details>}
+        {hasLocalOnlyChanges && <details className="story-editor-more"><summary aria-label="Thao tác khác" title="Thao tác khác"><DotsThree size={23} aria-hidden="true" /></summary><div><button className="workspace-button workspace-button-quiet" type="button" onClick={downloadLocalBackup}>Tải bản sao JSON</button><button className="workspace-button workspace-button-danger" type="button" onClick={discardLocalChanges}>Bỏ thay đổi local</button></div></details>}
       </div>
     </header>
     {story.status === "unknown" && <p className="editor-help" role="status">Truyện chưa thể xuất bản lúc này. Vui lòng thử lại sau.</p>}

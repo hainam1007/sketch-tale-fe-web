@@ -241,7 +241,6 @@ export default function AdminCatalogPage({ kind }) {
     <div className={`workspace-dashboard admin-page admin-catalog-page admin-catalog-${kind}`}>
       <header className="workspace-page-heading admin-page-heading">
         <div>
-          <p className="workspace-eyebrow">{page.eyebrow}</p>
           <h1>{page.title}</h1>
         </div>
         <div className="admin-page-heading-actions">
@@ -273,7 +272,6 @@ export default function AdminCatalogPage({ kind }) {
 
       {editError && <p className="admin-mutation-error" role="alert">{editError}</p>}
       {notice && <p className="workspace-inline-success" role="status"><Check size={16} aria-hidden="true" /> {notice}</p>}
-      {query.isFetching && <p className="admin-refresh-note" role="status">Đang đồng bộ danh sách…</p>}
 
       {filtered.length === 0 ? (
         <div className="workspace-state workspace-state-empty">
@@ -359,7 +357,6 @@ export default function AdminCatalogPage({ kind }) {
           <section className="admin-editor-panel" role="dialog" aria-modal="true" aria-labelledby="admin-catalog-editor-title">
             <div className="admin-dialog-heading">
               <div>
-                <p className="workspace-eyebrow">{editor.id ? "CHỈNH SỬA DANH MỤC" : "TẠO DANH MỤC"}</p>
                 <h2 id="admin-catalog-editor-title">{editor.id ? "Cập nhật" : "Thêm mới"} {page.title.toLocaleLowerCase("vi")}</h2>
               </div>
               <button className="icon-button" type="button" aria-label="Đóng biểu mẫu" disabled={saveMutation.isPending} onClick={requestCloseEditor}>
@@ -397,7 +394,6 @@ export default function AdminCatalogPage({ kind }) {
       {pendingSave && (
         <div className="admin-overlay" role="presentation">
           <section className="admin-editor-panel admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-save-confirm-title">
-            <p className="workspace-eyebrow">XÁC NHẬN THAY ĐỔI</p>
             <h2 id="admin-save-confirm-title">{pendingSave.id ? "Lưu cập nhật?" : "Tạo mục mới?"}</h2>
             <p>{page.title}: <strong>{pendingSave.values.nameVi || pendingSave.values.name || pendingSave.values.featureNameVi || pendingSave.values.code || pendingSave.values.featureKey || "Mục mới"}</strong></p>
             <div className="admin-catalog-diff">
@@ -429,7 +425,6 @@ export default function AdminCatalogPage({ kind }) {
       {confirmDiscard && (
         <div className="admin-overlay" role="presentation">
           <section className="admin-editor-panel admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-discard-title">
-            <p className="workspace-eyebrow">THAY ĐỔI CHƯA LƯU</p>
             <h2 id="admin-discard-title">Bỏ thay đổi?</h2>
             <p>Nội dung đang nhập sẽ bị xóa.</p>
             <div className="admin-dialog-actions">
@@ -443,7 +438,6 @@ export default function AdminCatalogPage({ kind }) {
       {blocker.state === "blocked" && (
         <div className="admin-overlay" role="presentation">
           <section className="admin-editor-panel admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-leave-title">
-            <p className="workspace-eyebrow">THAY ĐỔI CHƯA LƯU</p>
             <h2 id="admin-leave-title">Rời trang này?</h2>
             <p>Các thay đổi đang nhập sẽ bị mất.</p>
             <div className="admin-dialog-actions">

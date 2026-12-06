@@ -1,5 +1,5 @@
 import ParentReaderStage from "../components/ParentReaderStage";
-import ParentReaderActivities from "../components/ParentReaderActivities";
+import ParentReaderActivities, { ReaderQuizActivities } from "../components/ParentReaderActivities";
 import StoryReaderTextPanel from "../../content/components/StoryReaderTextPanel";
 import { getReaderVocabulary } from "../services/parentReaderActivities";
 import { useCallback, useState } from "react";
@@ -10,6 +10,8 @@ import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import { moduleApiModes } from "../../../lib/api/featureApi";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { useAuth } from "../../auth/useAuth";
+import { ROLES } from "../../../lib/permissions/roles";
+import { contentService } from "../../content/services/contentService";
 import { childrenService } from "../services/childrenService";
 import ParentContentReportAction from "../components/ParentContentReportAction";
 import { parentProfileService } from "../services/parentProfileService";
@@ -33,7 +35,10 @@ function Reader() {
   const [pageIndex, setPageIndex] = useState(0);
   const [completedPageId, setCompletedPageId] = useState(null);
   const [recommendationOpen, setRecommendationOpen] = useState(false);
-  const isLive = moduleApiModes.parentCatalog === "real";
+  const isAdmin = user?.role === ROLES.ADMIN;
+  const useAdminPreview = isAdmin && moduleApiModes.parentCatalog !== "real";
+  const returnTo = location.state?.returnTo || (isAdmin ? "/content/stories" : "/parent/library");
+  const isLive = isAdmin || moduleApiModes.parentCatalog === "real";
   const isFamilyLive = moduleApiModes.parentProfile === "real";
   const [recommendations, updateRecommendations] = useParentDemo(user?.id || "guest", "recommendations");
   const savedChildIds = (recommendations.items || [])
@@ -42,15 +47,22 @@ function Reader() {
   const [selectedChildIds, setSelectedChildIds] = useState(isFamilyLive ? null : savedChildIds);
   const [recommendationSaved, setRecommendationSaved] = useState(false);
   const storyQuery = useQuery({
-    queryKey: queryKeys.parentCatalogStory(user?.id, storyId, moduleApiModes.parentCatalog),
-    queryFn: ({ signal }) => childrenService.catalogStory({ storyId, signal }),
+    queryKey: isAdmin ? ["admin-reader-story", user?.id, storyId] : queryKeys.parentCatalogStory(user?.id, storyId, moduleApiModes.parentCatalog),
+    queryFn: async ({ signal }) => {
+      if (!useAdminPreview) return childrenService.catalogStory({ storyId, signal });
+      const [saved, assets] = await Promise.all([
+        contentService.previewStory({ storyId, signal }),
+        contentService.listAssets({ signal }),
+      ]);
+      return { ...saved, pages: (saved.pages || []).map((page, index) => ({ ...page, pageNumber: index + 1, assets: assets.items || [] })) };
+    },
     enabled: isLive && Boolean(storyId),
     staleTime: 60_000,
   });
   const familyQuery = useQuery({
     queryKey: ["parent-live-profiles-v2", user?.id],
     queryFn: ({ signal }) => parentProfileService.list({ user, signal }),
-    enabled: isFamilyLive && Boolean(user?.id),
+    enabled: !isAdmin && isFamilyLive && Boolean(user?.id),
     staleTime: 60_000,
   });
   const children = isFamilyLive
@@ -61,7 +73,7 @@ function Reader() {
   const recommendationsQuery = useQuery({
     queryKey: ["parent-story-recommendations", user?.id, storyId, children.map((child) => child.id).join("|")],
     queryFn: async ({ signal }) => Promise.all(children.map(async (child) => ({ childId: child.id, stories: await childPreferencesService.getRecommendedStories({ childId: child.id, signal }) }))),
-    enabled: isFamilyLive && recommendationOpen && familyQuery.isSuccess && children.length > 0,
+    enabled: !isAdmin && isFamilyLive && recommendationOpen && familyQuery.isSuccess && children.length > 0,
     refetchOnWindowFocus: false,
   });
   const currentSelectedChildIds = selectedChildIds ?? (recommendationsQuery.data || [])
@@ -97,7 +109,7 @@ function Reader() {
   const vocabularyQuery = useQuery({
     queryKey: ["reader-vocabulary", user?.id, story?.id, page?.id],
     queryFn: ({ signal }) => getReaderVocabulary({ pageId: page.id, signal }),
-    enabled: Boolean(page?.id),
+    enabled: !useAdminPreview && Boolean(page?.id),
   });
   const finishPagePlayback = useCallback(() => setCompletedPageId(page?.id), [page?.id]);
   function toggleChild(childId) {
@@ -137,7 +149,7 @@ function Reader() {
     <div className="parent-page parent-catalog family-catalog library-redesign parent-reader-page">
       <header className="family-library-heading">
         <div>
-          <p className="workspace-eyebrow">PHỤ HUYNH / ĐỌC TRUYỆN</p>
+          {!isAdmin && <p className="workspace-eyebrow">PHỤ HUYNH / ĐỌC TRUYỆN</p>}
           <h1>{story?.title || "Đọc truyện"}</h1>
           <p>{story?.description || "Cùng bé khám phá từng trang sách."}</p>
         </div>
@@ -148,11 +160,11 @@ function Reader() {
       </header>
 
       <div className="parent-reader-toolbar">
-        <Link className="parent-text-link parent-reader-back library-back-button" to={location.state?.returnTo || "/parent/library"}>
+        <Link className="parent-text-link parent-reader-back library-back-button" to={returnTo}>
           <ArrowLeft size={18} aria-hidden="true" /> Về thư viện truyện
         </Link>
-        {story && <ParentContentReportAction story={story} />}
-        <div className="parent-reader-recommend">
+        {!isAdmin && story && <ParentContentReportAction story={story} />}
+        {!isAdmin && <div className="parent-reader-recommend">
           <button
             className="workspace-button workspace-button-quiet parent-reader-recommend-trigger"
             type="button"
@@ -197,7 +209,7 @@ function Reader() {
               )}
             </form>
           )}
-        </div>
+        </div>}
       </div>
 
       {!isLive && !location.state?.story ? (
@@ -205,7 +217,7 @@ function Reader() {
           <BookOpen size={32} aria-hidden="true" />
           <h2>Chưa bật API thư viện truyện</h2>
           <p>Màn đọc cần chế độ API thật để tải nội dung truyện.</p>
-          <Link className="workspace-button" to="/parent/library">Quay lại thư viện</Link>
+          <Link className="workspace-button" to={returnTo}>Quay lại thư viện</Link>
         </section>
       ) : isLive && storyQuery.isPending ? (
         <LoadingState label="Đang tải truyện" />
@@ -214,9 +226,9 @@ function Reader() {
       ) : !pages.length ? (
         <section className="family-panel parent-reader-message">
           <BookOpen size={32} aria-hidden="true" />
-          <h2>Truyện chưa có trang được phát hành</h2>
-          <p>Hiện chưa có trang Active để hiển thị.</p>
-          <Link className="workspace-button" to="/parent/library">Về thư viện truyện</Link>
+          <h2>{isAdmin ? "Truyện chưa có trang để đọc" : "Truyện chưa có trang được phát hành"}</h2>
+          <p>{isAdmin ? "Truyện chưa có nội dung trang đã lưu." : "Hiện chưa có trang Active để hiển thị."}</p>
+          <Link className="workspace-button" to={returnTo}>Về thư viện truyện</Link>
         </section>
       ) : (
         <main className="parent-reader-shell">
@@ -232,15 +244,15 @@ function Reader() {
             renderNarration={({ isPlaying, playheadMs }) => <StoryReaderTextPanel
               key={`${story.id}:${page.id}`}
               page={page}
-              vocabulary={vocabularyQuery.data || []}
-              vocabularyLoading={vocabularyQuery.isPending}
+              vocabulary={useAdminPreview ? story.vocabulary || [] : vocabularyQuery.data || []}
+              vocabularyLoading={!useAdminPreview && vocabularyQuery.isPending}
               vocabularyError={vocabularyQuery.isError ? vocabularyQuery.error.message : ""}
               onRetryVocabulary={() => vocabularyQuery.refetch()}
               isPlaying={isPlaying}
               playheadMs={playheadMs}
             />}
           />
-          <ParentReaderActivities key={`${story.id}:${page.id}`} story={story} page={page} isLastPage={safePageIndex === pages.length - 1} isPageComplete={completedPageId === page.id} />
+          {useAdminPreview ? <ReaderQuizActivities key={`${story.id}:${page.id}`} quizzes={story.quizzes || []} page={page} isLastPage={safePageIndex === pages.length - 1} isPageComplete={completedPageId === page.id} /> : <ParentReaderActivities key={`${story.id}:${page.id}`} story={story} page={page} isLastPage={safePageIndex === pages.length - 1} isPageComplete={completedPageId === page.id} />}
           <nav className="catalog-pagination parent-reader-pagination" aria-label="Điều hướng trang truyện">
             <button
               className="workspace-button workspace-button-quiet"

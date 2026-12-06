@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowSquareOut, CheckCircle, CreditCard, Crown, Package, X } from "@phosphor-icons/react";
+import { ArrowRight, ArrowSquareOut, CheckCircle, CreditCard, Package, X } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
@@ -102,11 +102,11 @@ export default function ParentPlanPage() {
   }
 
   return (
-    <div className="parent-plan-page">
+    <div className="parent-page parent-plan-page">
       <header className="plan-page-heading">
         <div>
           <p className="workspace-eyebrow">
-            <Package size={15} aria-hidden="true" /> PHỤ HUYNH / GÓI VÀ HẠN MỨC
+            PHỤ HUYNH / GÓI VÀ HẠN MỨC
           </p>
           <h1>Gói sử dụng</h1>
         </div>
@@ -122,11 +122,6 @@ export default function ParentPlanPage() {
         <div className="plan-current-main">
           <div className="plan-current-kicker">LỰA CHỌN CHO GIA ĐÌNH</div>
           <h2 id="plan-options-title">Chọn gói phù hợp với nhịp đọc</h2>
-          <p>
-            {currentPlanName
-              ? `Gia đình hiện đang dùng gói ${currentPlanName}. So sánh quyền lợi và hạn mức của các gói khác.`
-              : "So sánh quyền lợi và hạn mức của từng gói dành cho gia đình."}
-          </p>
         </div>
         <dl className="plan-current-meta">
           <div>
@@ -268,7 +263,6 @@ function PlanOptionCard({ plan, currentPlanId, currentPlan, canCheckout, onSelec
       || (currentPlan?.name && String(plan.name).trim().toLowerCase() === String(currentPlan.name).trim().toLowerCase()),
   );
   const isDowngrade = !isCurrent && isPlanDowngrade(plan, currentPlan);
-  const isFeatured = String(plan.name || "").trim().toLowerCase() === "plus";
   const configuredHighlights = plan.highlights?.length
     ? plan.highlights
     : plan.limits || [];
@@ -283,14 +277,9 @@ function PlanOptionCard({ plan, currentPlanId, currentPlan, canCheckout, onSelec
   );
   return (
     <article
-      className={`plan-option-card plan-option-card-${plan.styleKey || plan.id} ${isFeatured ? "plan-option-card-plus" : ""} ${isCurrent ? "is-current" : ""}`}
+      className={`plan-option-card plan-option-card-${plan.styleKey || plan.id} ${isCurrent ? "is-current" : ""}`}
     >
       <div className="plan-option-topline">
-        {isFeatured && (
-          <span className="plan-option-highlight-badge" title="Gói Plus">
-            <Crown size={16} weight="fill" aria-hidden="true" />
-          </span>
-        )}
         {isCurrent && <span className="plan-current-label">ĐANG SỬ DỤNG</span>}
       </div>
       <div className="plan-option-name">

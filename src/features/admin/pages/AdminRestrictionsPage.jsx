@@ -151,7 +151,6 @@ export default function AdminRestrictionsPage({ embedded = false }) {
       {!embedded && (
       <div className="workspace-page-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / TỪ KHÓA HẠN CHẾ</p>
           <h1>Từ khóa hạn chế</h1>
         </div>
         <div className="admin-page-heading-actions">
@@ -262,7 +261,6 @@ export default function AdminRestrictionsPage({ embedded = false }) {
           <section className="admin-editor-panel" role="dialog" aria-modal="true" aria-labelledby="keyword-editor-title">
             <div className="admin-dialog-heading">
               <div>
-                <p className="workspace-eyebrow">TỪ KHÓA HẠN CHẾ</p>
                 <h2 id="keyword-editor-title">{editor.id ? "Sửa từ khóa" : "Thêm từ khóa"}</h2>
               </div>
               <button className="icon-button" type="button" aria-label="Đóng biểu mẫu từ khóa" onClick={() => setEditor(null)} disabled={saveMutation.isPending}>

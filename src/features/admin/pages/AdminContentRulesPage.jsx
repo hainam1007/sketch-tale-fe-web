@@ -48,7 +48,6 @@ export default function AdminContentRulesPage() {
     <div className="workspace-dashboard admin-content-rules">
       <header className="workspace-page-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / KIỂM DUYỆT</p>
           <h1>Nội dung cấm</h1>
         </div>
         <div className="admin-page-heading-actions">

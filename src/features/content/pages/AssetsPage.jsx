@@ -79,7 +79,7 @@ export default function AssetsPage() {
 
   return <div className="workspace-dashboard assets-page">
     <header className="workspace-page-heading asset-library-page-heading">
-      <div><p className="workspace-eyebrow">CONTENT / THƯ VIỆN ẢNH</p><h1>Kho tài sản</h1></div>
+      <div><h1>Kho tài sản</h1></div>
       <input ref={inputRef} id="asset-file" className="asset-file-input" aria-hidden="true" tabIndex={-1} type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={selectFile} disabled={uploadMutation.isPending} />
       <button className="workspace-button asset-upload-trigger" type="button" onClick={() => inputRef.current?.click()} disabled={uploadMutation.isPending}><Plus size={18} aria-hidden="true" />{uploadMutation.isPending ? "Đang lưu ảnh…" : "Tải ảnh lên"}</button>
     </header>

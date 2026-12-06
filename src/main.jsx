@@ -6,6 +6,9 @@ import "./styles/global.css";
 import App from "./app/App.jsx";
 import "./styles/dropdowns.css";
 import "./styles/button-interactions.css";
+import { installChunkRecovery } from "./app/router/chunkRecovery";
+
+installChunkRecovery();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

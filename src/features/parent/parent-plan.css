@@ -164,10 +164,6 @@
 .plan-option-card-pro { border-color: #465d78; color: #f7f9fc; background: linear-gradient(155deg, #202938 0%, #26384e 55%, #304a67 100%); box-shadow: 0 16px 34px rgb(31 48 70 / 17%); }
 .plan-option-card-pro:hover { border-color: #7899bd; box-shadow: 0 20px 38px rgb(31 48 70 / 23%); }
 .plan-option-card-pro.is-current { border-color: #e9c55e; background: linear-gradient(155deg, #202938 0%, #26384e 55%, #304a67 100%); box-shadow: 0 16px 34px rgb(31 48 70 / 18%); }
-.plan-option-card-plus { z-index: 1; overflow: visible; border: 2px solid #d9bd68; background: linear-gradient(150deg, #fff9e8 0%, #fffefa 62%); box-shadow: 0 13px 30px rgb(141 100 8 / 10%), inset 0 0 0 1px rgb(255 255 255 / 82%); transform: translateY(-4px); }
-.plan-option-card-plus:hover { border-color: #c9a846; box-shadow: 0 17px 34px rgb(141 100 8 / 14%), inset 0 0 0 1px rgb(255 255 255 / 82%); transform: translateY(-6px); }
-.plan-option-card-plus.is-current { border-color: #d9bd68; background: linear-gradient(150deg, #fff9e8 0%, #fffefa 62%); box-shadow: 0 13px 30px rgb(141 100 8 / 10%); }
-.plan-option-highlight-badge { position: absolute; top: -17px; right: 50%; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 1px solid #ddc16c; border-radius: 10px; color: #775d1c; background: #fff4d2; box-shadow: 0 3px 8px rgb(106 75 10 / 12%); transform: translateX(50%) rotate(8deg); }
 .plan-option-card-family { background: #f5f7f1; border-color: #dce4d5; }
 .plan-option-topline { position: absolute; top: 24px; right: 23px; left: 23px; display: flex; justify-content: flex-end; gap: 8px; min-height: 0; color: #8c7d54; font-size: 10px; letter-spacing: 1.15px; }
 .plan-option-card-pro .plan-option-topline { color: #b7c5d5; }
@@ -299,6 +295,4 @@
 @media (prefers-reduced-motion: reduce) {
   .parent-plan-page .workspace-button,
   .plan-option-card { transition: none; }
-  .plan-option-card-plus { transform: none; }
-  .plan-option-highlight-badge { transform: rotate(8deg); }
 }

@@ -166,9 +166,22 @@ export default function NewChildPage() {
                   <select
                     id="child-account-gender"
                     value={credentials.gender}
+                    onPointerDown={(event) => {
+                      if (credentials.gender !== '') {
+                        event.preventDefault();
+                        event.currentTarget.focus();
+                        setCredentials((current) => ({ ...current, gender: '' }));
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Backspace' || event.key === 'Delete') {
+                        event.preventDefault();
+                        setCredentials((current) => ({ ...current, gender: '' }));
+                      }
+                    }}
                     onChange={(event) => setCredentials((current) => ({ ...current, gender: event.target.value }))}
                   >
-                    <option value="">Chưa muốn cung cấp</option>
+                    <option value="" hidden disabled />
                     <option value="true">Nam</option>
                     <option value="false">Nữ</option>
                   </select>

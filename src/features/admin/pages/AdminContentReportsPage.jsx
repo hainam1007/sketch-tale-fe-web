@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { adminService } from "../services/adminService";
+import ReportedStoryReader from "../components/ReportedStoryReader";
 import AdminRefreshButton from "../components/AdminRefreshButton";
 import {
   LoadingState,
@@ -13,6 +14,7 @@ import {
 } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import "../admin.css";
+import "../admin-report-review.css";
 
 const reportStatusLabels = {
   0: "Chờ xử lý",
@@ -135,7 +137,6 @@ export default function AdminContentReportsPage() {
     <div className="workspace-dashboard admin-reports-page">
       <div className="workspace-page-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / KIỂM DUYỆT</p>
           <h1>Báo cáo vi phạm nội dung</h1>
         </div>
         <div className="admin-page-heading-actions">
@@ -461,7 +462,6 @@ export function AdminContentReportDetailPage() {
 
       <div className="workspace-page-heading admin-report-detail-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / CHI TIẾT BÁO CÁO</p>
           <h1>Báo cáo vi phạm: {item.reason || formatTargetType(item.targetType)}</h1>
           <p className="admin-report-heading-meta">{formatTargetType(item.targetType)} · Gửi lúc {formatDateTime(item.createdAt)}</p>
         </div>
@@ -485,14 +485,13 @@ export function AdminContentReportDetailPage() {
         <div className="admin-report-summary-heading">
           <span className="admin-report-summary-icon"><Flag size={19} weight="fill" aria-hidden="true" /></span>
           <div>
-            <p className="workspace-eyebrow">TỔNG QUAN</p>
             <h2>Thông tin báo cáo</h2>
           </div>
         </div>
         <dl className="admin-user-meta admin-report-meta">
           <div>
             <dt>Loại nội dung bị báo cáo</dt>
-            <dd><strong>{formatTargetType(item.targetType)}</strong>{item.targetTitle && <span> · {item.targetTitle}</span>}</dd>
+            <dd><strong>{formatTargetType(item.targetType)}</strong>{item.targetTitle && <span> · {item.targetTitle}</span>}{Number(item.targetType) === 2 && item.targetStoryTitle && <span> · Truyện {item.targetStoryTitle}</span>}</dd>
           </div>
           <div className="admin-report-reason-field">
             <dt>Lý do khiếu nại</dt>
@@ -519,27 +518,21 @@ export function AdminContentReportDetailPage() {
           </div>
         </dl>
 
-        {item.targetTitle && (
-          <section className="admin-report-target-preview" aria-label="Xem trước nội dung bị báo cáo">
+        {item.targetPreviewError && <p className="admin-mutation-error" role="alert">{item.targetPreviewError}</p>}
+        {item.targetTitle && Number(item.targetType) === 0 && (
+          <section className={`admin-report-target-preview admin-report-image-preview admin-report-image-preview-${Number(item.targetType)}`} aria-label="Xem trước nội dung bị báo cáo">
             {item.targetCoverImageUrl && <img src={item.targetCoverImageUrl} alt={`Hình minh họa ${item.targetTitle}`} />}
-            <div><p className="workspace-eyebrow">NỘI DUNG BỊ BÁO CÁO · CHỈ ĐỌC</p><h2>{item.targetTitle}</h2><p>{item.targetDescription || "Không có mô tả nội dung."}</p>{item.targetOwnerId && <small>Tình trạng tài khoản Story Manager: {item.targetOwnerLockedOut ? "đang bị khóa" : "đang hoạt động"}{item.suspensionEndsAt ? ` · khóa đến ${formatDateTime(item.suspensionEndsAt)}` : ""}</small>}</div>
+            <div><h2>{item.targetTitle}</h2>{item.targetStoryTitle && <p>Truyện: {item.targetStoryTitle}</p>}{item.targetDescription && <p>{item.targetDescription}</p>}</div>
           </section>
         )}
 
-        {Number(item.targetType) === 1 && (
+        {[1, 2].includes(Number(item.targetType)) && (
           <section className="admin-report-story-pages" aria-label="Các trang truyện bị báo cáo">
-            <h2>Nội dung truyện</h2>
+            {!item.targetReader && <h2>Nội dung truyện</h2>}
             {enrichmentQuery.isFetching && <p className="admin-refresh-note" role="status">Đang tải nội dung truyện để xem xét…</p>}
             {item.targetPagesError && <p className="admin-refresh-note" role="status">Chưa tải được phần nội dung truyện: {item.targetPagesError}</p>}
-            {!item.targetPagesError && item.targetPages?.length === 0 && <p>Truyện không có trang nào để xem xét.</p>}
-            {item.targetPages?.map((page) => (
-              <article className="admin-report-story-page" key={page.id || page.pageNumber}>
-                <h3>Trang {page.pageNumber ?? "?"}</h3>
-                {page.backgroundUrl && <img src={page.backgroundUrl} alt={`Hình nền trang ${page.pageNumber ?? ""}`} loading="lazy" />}
-                <p>{page.rawText || "Trang này không có nội dung văn bản."}</p>
-                {page.audioNarrationUrl && <audio controls preload="none" src={page.audioNarrationUrl}>Trình duyệt không hỗ trợ phát âm thanh.</audio>}
-              </article>
-            ))}
+            {!enrichmentQuery.isFetching && !item.targetPagesError && item.targetPages?.length === 0 && <p>Truyện không có trang nào để xem xét.</p>}
+            {item.targetReader && <ReportedStoryReader key={item.targetId} story={item.targetReader} singlePage={Number(item.targetType) === 2} />}
           </section>
         )}
 
@@ -554,7 +547,6 @@ export function AdminContentReportDetailPage() {
 
         <div className="admin-report-actions-box">
           <div className="admin-report-actions-info">
-            <p className="workspace-eyebrow">QUYẾT ĐỊNH</p>
             <h3>Xử lý khiếu nại nội dung</h3>
             {Number(item.status) === 0 && <p>Nhận xử lý chỉ xác nhận đã nhận báo cáo; nội dung vẫn được giữ nguyên.</p>}
           </div>

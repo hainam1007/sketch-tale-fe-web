@@ -9,7 +9,6 @@ import {
   LockKey,
   Sparkle,
   Star,
-  UserCircle,
 } from "@phosphor-icons/react";
 import "./auth.css";
 import { useAuth } from "../useAuth";
@@ -53,8 +52,6 @@ export default function AuthPage({ mode }) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
     const next = {};
-    if (isRealApi && mode === "register" && !values.username?.trim())
-      next.username = "Vui lòng nhập tên tài khoản.";
     if (mode === "login") {
       if (!values.identifier?.trim()) next.identifier = "Nhập email hoặc tên tài khoản.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
@@ -90,7 +87,7 @@ export default function AuthPage({ mode }) {
       setSubmitting(true);
       try {
         await authService.registerParent({
-          username: values.username.trim(),
+          username: values.email.trim().split("@")[0],
           email: values.email.trim(),
           password: values.password,
         });
@@ -195,7 +192,6 @@ export default function AuthPage({ mode }) {
           }}
         >
           {[
-            ...(mode === "register" ? [["username", "Tên tài khoản", "text"]] : []),
             ...(mode === "login"
               ? [["identifier", "Email hoặc tên tài khoản", "text"]]
               : [["email", "Email", "email"]]),
@@ -207,9 +203,7 @@ export default function AuthPage({ mode }) {
             <div className="field" key={name}>
               <label htmlFor={`auth-${name === "identifier" ? "email" : name}`}>{label}</label>
               <div className="auth-input-wrap">
-                {name === "username" ? (
-                  <UserCircle size={20} aria-hidden="true" />
-                ) : name === "email" || name === "identifier" ? (
+                {name === "email" || name === "identifier" ? (
                   <EnvelopeSimple size={20} aria-hidden="true" />
                 ) : (
                   <LockKey size={20} aria-hidden="true" />
@@ -232,7 +226,7 @@ export default function AuthPage({ mode }) {
                   autoComplete={
                     name === "email"
                       ? "email"
-                      : name === "identifier" || name === "username"
+                      : name === "identifier"
                         ? "username"
                         : mode === "login"
                         ? "current-password"

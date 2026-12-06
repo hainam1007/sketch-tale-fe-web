@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowClockwise, Check, Clock, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, Clock, Prohibit, WarningCircle } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
@@ -82,13 +82,13 @@ export default function AdminModerationQueuePage({ embedded = false }) {
     }
   }
 
-  if (!wf05ApiEnabled) return <section className="workspace-dashboard wf05-page">{!embedded && (<header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>)}<section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend chưa xác nhận authorization, owner scope và bộ lọc Active cho keyword consumer. Đề xuất cấm sẽ mở sau khi các điều kiện này được xác minh trên môi trường thử nghiệm.</p><div className="wf05-rule-actions"><Link className="workspace-button workspace-button-quiet" to="/admin/moderation?section=keywords">Danh mục từ khóa</Link><Link className="workspace-button workspace-button-quiet" to="/admin/moderation?section=themes">Danh mục chủ đề cấm</Link></div></section></section>;
+  if (!wf05ApiEnabled) return <section className="workspace-dashboard wf05-page">{!embedded && (<header className="workspace-page-heading"><div><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>)}<section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend chưa xác nhận authorization, owner scope và bộ lọc Active cho keyword consumer. Đề xuất cấm sẽ mở sau khi các điều kiện này được xác minh trên môi trường thử nghiệm.</p><div className="wf05-rule-actions"><Link className="workspace-button workspace-button-quiet" to="/admin/moderation?section=keywords">Danh mục từ khóa</Link><Link className="workspace-button workspace-button-quiet" to="/admin/moderation?section=themes">Danh mục chủ đề cấm</Link></div></section></section>;
   if (isLoading) return <LoadingState label="Đang tải đề xuất cấm" />;
   if (errors.length && queries.every((query) => query.isError)) return <ErrorState title="Không thể tải đề xuất cấm" message={errors.join(" · ")} onRetry={() => Promise.all(queries.map((query) => query.refetch()))} />;
 
   return (
     <section className="workspace-dashboard wf05-page">
-      {!embedded && (<header className="workspace-page-heading"><div><p className="workspace-eyebrow">ADMIN / ĐỀ XUẤT CẤM</p><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>)}
+      {!embedded && (<header className="workspace-page-heading"><div><h1>Đề xuất cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header>)}
       {errors.length > 0 && <div className="wf05-reconcile" role="alert"><strong>Một số danh mục chưa tải được</strong><p>{errors.join(" · ")}</p><button className="workspace-button workspace-button-quiet" type="button" onClick={() => Promise.all(queries.map((query) => query.refetch()))}>Thử tải lại</button></div>}
       {ruleKinds.map(({ kind, label, field, path }, index) => {
         const kindQuery = queries[index];
@@ -98,7 +98,6 @@ export default function AdminModerationQueuePage({ embedded = false }) {
           <section className="wf05-list-panel" aria-label={`Đề xuất ${label.toLocaleLowerCase("vi")} chờ duyệt`} key={kind}>
             <div className="wf05-section-heading">
               <div>
-                <p className="workspace-eyebrow">ĐỀ XUẤT {label.toLocaleUpperCase("vi")}</p>
                 <h2>{pending.length} đề xuất chờ xử lý</h2>
               </div>
               <button className="workspace-button workspace-button-quiet" type="button" onClick={() => kindQuery.refetch()} disabled={kindQuery.isFetching}>
@@ -118,7 +117,6 @@ export default function AdminModerationQueuePage({ embedded = false }) {
                 </div>
                 <div className="wf05-rule-actions">
                   <Link className="workspace-button workspace-button-quiet" to={path}>Mở danh mục</Link>
-                  <button className="workspace-button workspace-button-quiet" type="button" disabled={decision.isPending || lockedId === item.id} onClick={() => { setNotice(""); decision.mutate({ kind, id: item.id, targetStatus: 0 }); }}><X size={16} aria-hidden="true" /> Trả về nháp</button>
                   <button className="workspace-button" type="button" disabled={decision.isPending || lockedId === item.id} onClick={() => { setNotice(""); decision.mutate({ kind, id: item.id, targetStatus: 2 }); }}><Check size={16} aria-hidden="true" /> Duyệt</button>
                 </div>
               </article>)}</div>

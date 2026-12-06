@@ -162,7 +162,6 @@ function AdminUserDetail() {
 
       <div className="workspace-page-heading">
         <div>
-          <p className="workspace-eyebrow">ADMIN / QUẢN LÝ TÀI KHOẢN</p>
           <h1>Chi tiết tài khoản</h1>
         </div>
         <div className="admin-page-heading-actions">
@@ -183,8 +182,7 @@ function AdminUserDetail() {
             <UserCircle size={49} weight="duotone" aria-hidden="true" />
           </span>
           <div>
-          <span className="workspace-eyebrow">Tài khoản</span>
-            {editDraft
+          {editDraft
               ? <input className="admin-detail-name-input" aria-label="Tên tài khoản" form="admin-user-edit-form" required value={editDraft.displayName} disabled={updateUserMutation.isPending} onChange={(event) => updateDisplayName(event.target.value)} />
               : <h2>{target.name || "Phụ huynh"}</h2>}
             <p>{target.email || "Tài khoản phụ huynh"}</p>

@@ -116,7 +116,6 @@ export default function ProfilePage() {
   return (
     <div className="workspace-profile-page">
       <header className="profile-page-heading">
-        <p className="profile-eyebrow">Tài khoản SketchTale</p>
         <h1>Hồ sơ của bạn</h1>
         <p>Thông tin cá nhân và không gian dành riêng cho bạn.</p>
       </header>

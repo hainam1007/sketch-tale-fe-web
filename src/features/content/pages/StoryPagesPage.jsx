@@ -11,6 +11,7 @@ import AssetPicker from "../components/AssetPicker";
 import StoryPageRenderer from "../components/StoryPageRenderer";
 import StoryAnimationEditor from "../components/StoryAnimationEditor";
 import StoryPackageImport from "../components/StoryPackageImport";
+import { importManifestStory } from "../services/storyPackageManifest";
 import StoryVocabularyPage from "./StoryVocabularyPage";
 import StoryQuizPage from "./StoryQuizPage";
 import { useContentAssets, useStoryEditorData, useStoryEditorMutation } from "../hooks/useStoryEditor";
@@ -520,7 +521,7 @@ export default function StoryPagesPage() {
       return original && (values?.__deleted || JSON.stringify(values) !== JSON.stringify(slotValues(original)));
     }), [pageDrafts, slotDrafts, story.pages, story.roles]);
   const dirty = pendingAssetUploads > 0 || mutation.isPending || isAutoSaving || quickCharacterBusy || quickCharacterOpen || uploadAudioMutation.isPending || draftsDirty;
-  useEditorSaveState({ dirty: dirty || (featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges)), isSaving: mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
+  useEditorSaveState({ dirty: importBusy || dirty || (featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges)), isSaving: importBusy || mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
 
   useEffect(() => {
     // A conflicting snapshot needs explicit reconciliation; never overwrite it.
@@ -1384,7 +1385,12 @@ export default function StoryPagesPage() {
       <div className="story-studio-topbar-actions"><button type="button" className="workspace-button workspace-button-quiet" onClick={() => void saveAllDrafts()} disabled={!dirty || isSaving || mutationOutcomeBlocked}>Lưu ngay</button>
         <button className="workspace-button workspace-button-quiet story-studio-undo" type="button" title="Hoàn tác thay đổi gần nhất (Ctrl+Z / ⌘Z)" aria-label="Hoàn tác thay đổi gần nhất" disabled={!undoCount || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={undoDraftChange}><ArrowCounterClockwise size={16} aria-hidden="true" /> Hoàn tác</button>
         <button className="workspace-button workspace-button-quiet" type="button" title="Làm lại (Ctrl+Shift+Z / Ctrl+Y)" disabled={!redoCount || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={redoDraftChange}>Làm lại</button>
-        <StoryPackageImport disabled={dirty || mutationOutcomeBlocked || featureApiModes.content !== "real"} onBusy={setImportBusy} onImport={async (pages, progress) => {
+        <StoryPackageImport disabled={dirty || mutationOutcomeBlocked || featureApiModes.content !== "real"} onBusy={setImportBusy} onImport={async (pages, progress, roles) => {
+          if (roles) {
+            await importManifestStory({ bundle: { pages, roles }, story, mutate: (variables) => mutation.mutateAsync(variables), progress });
+            await refetchStory?.();
+            return;
+          }
           let currentStory = story;
           for (let index = 0; index < pages.length; index += 1) {
             const { name, subtitles, ...payload } = pages[index];
