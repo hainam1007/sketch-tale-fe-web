@@ -4,7 +4,7 @@ import { SESSION_KEY } from "../../../lib/api/mockAdapter";
 import { deleteAsset, listAssets, uploadAsset, uploadContentAudio } from "./assetService";
 import { mergeContentMockOverlay, mergeMockStoryDraft, readContentMockOverlay, reconcileContentMockOverlay, removeMockSlot, removeMockQuizDraft, removeMockStoryDraftFields, saveMockPageOrder, saveMockSlotDraft, saveMockStoryDraft, summarizeLocalOnlyChanges } from "./contentMockOverlay";
 import { normalizeStory } from "../models";
-import { API_STRING_PLACEHOLDER, DEFAULT_STORY_PAGE_BACKGROUND_URL, EMPTY_STORY_COMPOSITION_JSON, hydratePageFromComposition, isApiStringPlaceholder, normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText, parseStoryComposition, serializeCompositionString } from "./storyComposition";
+import { API_STRING_PLACEHOLDER, EMPTY_STORY_COMPOSITION_JSON, hydratePageFromComposition, isApiStringPlaceholder, normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText, parseStoryComposition, serializeCompositionString } from "./storyComposition";
 import { mapVocabularyDto } from "./vocabularyContract";
 import { samePageText } from "./pageReadback";
 
@@ -184,7 +184,7 @@ function backendPageFormData(payload, { creating = false } = {}) {
   };
   // New pages start empty; the API still receives string fields in multipart form.
   if (creating) {
-    fields.BackgroundUrl = String(normalizeApiPageBackground(payload.backgroundUrl ?? DEFAULT_STORY_PAGE_BACKGROUND_URL));
+    fields.BackgroundUrl = String(normalizeApiPageBackground(payload.backgroundUrl));
     const compositionJson = normalizeApiPageComposition(payload.compositionJson);
     fields.CompositionJson = typeof compositionJson === "string" && compositionJson.trim()
       ? compositionJson
@@ -1083,9 +1083,18 @@ export const contentService = {
     const response = await contentRequest({ path: `/story-template/${storyId}/roles`, signal });
     return { items: responseRows(response).map(normalizeBackendRole) };
   },
-  addRole: async ({ storyId, revision, ...payload }) => {
+  addRole: async ({ storyId, revision, currentStory, ...payload }) => {
     if (featureApiModes.content !== "real") return contentRequest({ path: `/content/stories/${storyId}/roles`, method: "POST", body: revisionBody(payload, revision) });
-    return mutateBackendStoryAndRefresh(storyId, () => contentRequest({ path: `/story-template/${storyId}/role`, method: "POST", body: backendRoleFormData(payload, { creating: true }) }));
+    return mutateBackendStoryAndRefresh(storyId, () => contentRequest({ path: `/story-template/${storyId}/role`, method: "POST", body: backendRoleFormData(payload, { creating: true }) }), {
+      verifiedEditor: async () => {
+        if (currentStory?.id !== storyId) return null;
+        const response = await contentRequest({ path: `/story-template/${storyId}/roles` });
+        const roles = responseRows(response).map(normalizeBackendRole).map(role => ({
+          ...role, slots: currentStory.roles.find(previous => previous.id === role.id)?.slots || [],
+        }));
+        return normalizeStory({ ...currentStory, roles });
+      },
+    });
   },
   updateRole: async ({ storyId, roleId, revision, ...payload }) => {
     if (featureApiModes.content !== "real") return contentRequest({ path: `/content/stories/${storyId}/roles/${roleId}`, method: "PATCH", body: revisionBody(payload, revision) });
@@ -1094,8 +1103,24 @@ export const contentService = {
   deleteRole: ({ storyId, roleId, revision }) => featureApiModes.content === "real"
     ? mutateBackendStoryAndRefresh(storyId, () => contentRequest({ path: `/story-role/${roleId}`, method: "DELETE" }))
     : contentRequest({ path: `/content/stories/${storyId}/roles/${roleId}`, method: "DELETE", body: revisionBody({}, revision) }),
-  addSlot: async ({ storyId, roleId, revision, ...payload }) => {
+  addSlot: async ({ storyId, roleId, revision, currentStory, deferComposition = false, ...payload }) => {
     if (featureApiModes.content !== "real") return contentRequest({ path: `/content/stories/${storyId}/roles/${roleId}/slots`, method: "POST", body: revisionBody(payload, revision) });
+    // Package import writes all slot extensions and animation IDs together once per page.
+    if (deferComposition && currentStory?.id === storyId) {
+      return mutateBackendStoryAndRefresh(storyId, () => contentRequest({
+        path: `/story-pages/${payload.pageId}/slot`, method: "POST", body: backendSlotCreateBody(roleId, payload),
+      }), { verifiedEditor: async result => {
+        const response = await contentRequest({ path: `/story-pages/${payload.pageId}/slots` });
+        const slots = responseRows(response).map(slot => normalizeBackendSlot(slot, payload.pageId));
+        const saved = slots.find(slot => slot.id === result?.id && slot.roleId === roleId);
+        if (!saved || ['x', 'y', 'scale'].some(key => Math.abs(saved[key] - Number(payload[key])) > 0.0001) || saved.flip !== Boolean(payload.flip)) {
+          throw new Error("Cannot verify imported character position");
+        }
+        return normalizeStory({ ...currentStory, roles: currentStory.roles.map(role => ({
+          ...role, slots: [...(role.slots || []).filter(slot => slot.pageId !== payload.pageId), ...slots.filter(slot => slot.roleId === role.id)],
+        })) });
+      } });
+    }
     let createdSlotId = "";
     const story = await mutateBackendStoryAndRefresh(storyId, () => contentRequest({
       path: `/story-pages/${payload.pageId}/slot`,

@@ -74,7 +74,7 @@ export async function importManifestStory({ bundle, story, mutate, progress, res
       continue;
     }
     const before = new Set(current.roles.map(role => role.id));
-    current = await mutate({ action: 'add-role', payload });
+    current = await mutate({ action: 'add-role', payload: { ...payload, currentStory: current } });
     const created = current.roles.filter(role => !before.has(role.id));
     if (created.length !== 1 || !created[0].defaultAssetUrl) throw new Error(`Chưa xác nhận nhân vật ${payload.name}`);
     roleMap.set(id, created[0].id);
@@ -105,7 +105,7 @@ export async function importManifestStory({ bundle, story, mutate, progress, res
       if (existing.length && current.roles.find(role => role.id === roleId)?.slots.some(item => item.pageId === pageId && ![...slotMap.values()].includes(item.id))) throw new Error(`Vị trí ${slot.id} đã thay đổi; chưa tự ghi đè`);
       const previousIds = new Set(current.roles.flatMap(role => role.slots || []).map(item => item.id));
       const extension = entry.packageComposition.slotExtensions?.[slot.id] || {};
-      current = await mutate({ action: 'add-slot', roleId, payload: { pageId, x: slot.x, y: slot.y, scale: slot.scale, flip: Boolean(slot.flip), ...extension } });
+      current = await mutate({ action: 'add-slot', roleId, payload: { pageId, x: slot.x, y: slot.y, scale: slot.scale, flip: Boolean(slot.flip), ...extension, currentStory: current, deferComposition: true } });
       const added = current.roles.find(role => role.id === roleId)?.slots.filter(item => item.pageId === pageId && !previousIds.has(item.id)) || [];
       if (added.length !== 1) throw new Error(`Chưa xác nhận slot ${slot.id}`);
       slotMap.set(slot.id, added[0].id);

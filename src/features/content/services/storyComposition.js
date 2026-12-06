@@ -8,12 +8,12 @@ export const STORY_COMPOSITION_MAX_AUDIO_TRACKS = 32;
 export const STORY_COMPOSITION_MAX_ANIMATIONS = 200;
 export const STORY_COMPOSITION_MAX_SUBTITLES = 500;
 export const API_STRING_PLACEHOLDER = "string";
-export const DEFAULT_STORY_PAGE_BACKGROUND_URL = "/images/story-page-default-background.jpg";
+
 
 export const EMPTY_STORY_COMPOSITION_JSON = JSON.stringify({
   schemaVersion: STORY_COMPOSITION_VERSION,
   stage: { aspectRatio: "16:9", coordinates: "percent", anchor: "center" },
-  background: { mode: "native", assetId: null, offsetX: 0, offsetY: 0, scale: 1 },
+  background: { mode: "none", assetId: null, offsetX: 0, offsetY: 0, scale: 1 },
   subtitles: null,
   imageObjects: [],
   animationClips: [],
@@ -34,7 +34,7 @@ export function normalizeApiPageText(value) {
 
 export function normalizeApiPageBackground(value) {
   return isApiStringPlaceholder(value) || typeof value !== "string" || !value.trim()
-    ? DEFAULT_STORY_PAGE_BACKGROUND_URL
+    ? ""
     : value;
 }
 
