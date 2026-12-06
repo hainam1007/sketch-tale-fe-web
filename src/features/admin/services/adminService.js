@@ -52,7 +52,7 @@ async function loadUserDirectory(signal) {
 function collectionItems(response, label) {
   if (Array.isArray(response)) return response;
   if (Array.isArray(response?.items) && (response.total == null || response.total === response.items.length) && !(response.totalPages > 1) && !response.hasNextPage) return response.items;
-  throw new Error(`Backend trả danh sách ${label} không đúng định dạng.`);
+  throw new Error(`Chưa thể tải ${label}. Vui lòng thử lại.`);
 }
 
 async function getContentReportRecord({ reportId, signal }) {
@@ -61,7 +61,7 @@ async function getContentReportRecord({ reportId, signal }) {
     signal,
   });
   if (!item || typeof item !== "object" || Array.isArray(item) || item.id !== reportId) {
-    throw new Error("Backend trả chi tiết báo cáo không hợp lệ.");
+    throw new Error("Chưa thể tải chi tiết báo cáo. Vui lòng thử lại.");
   }
   return item;
 }
@@ -137,7 +137,7 @@ async function getContentReportEnrichment({ item, signal }) {
           })),
         }, collectionItems(roles, "vai truyện"), Object.fromEntries(targetPages.map((page, index) => [page.id, collectionItems(slots[index], "vị trí nhân vật")])));
       } catch (error) {
-        targetPagesError = error.message || "Backend trả danh sách trang truyện không hợp lệ.";
+        targetPagesError = error.message || "Chưa thể tải nội dung truyện. Vui lòng thử lại.";
       }
     }
   }
@@ -162,7 +162,7 @@ async function getContentReportEnrichment({ item, signal }) {
 function mapAdminUser(user, profile = null) {
   profile = user?.parentProfile ?? profile;
   if (!user || typeof user !== "object" || Array.isArray(user) || typeof user.id !== "string") {
-    throw new Error("Backend trả tài khoản không có ID hợp lệ.");
+    throw new Error("Chưa thể tải thông tin tài khoản. Vui lòng thử lại.");
   }
   const firstName = typeof user.firstName === "string" ? user.firstName.trim() : "";
   const lastName = typeof user.lastName === "string" ? user.lastName.trim() : "";
@@ -336,7 +336,7 @@ export const adminService = {
     return { ...item, ...await getContentReportEnrichment({ item, signal }) };
   },
 
-  updateContentReportStatus: async ({ reportId, targetType, targetId, reason, status, hideStory, restoreTargetOwner = false, decisionNote, signal }) => {
+  updateContentReportStatus: async ({ reportId, targetType, targetId, reason, status, restoreTargetOwner = false, decisionNote, signal }) => {
     return moduleApiRequest("adminReports", {
       path: `/content-reports/${encodeURIComponent(reportId)}`,
       method: "PATCH",
@@ -345,7 +345,6 @@ export const adminService = {
         targetId,
         reason,
         status: Number(status),
-        ...(hideStory === undefined ? {} : { hideStory: Boolean(hideStory) }),
         ...(restoreTargetOwner ? { restoreTargetOwner: true } : {}),
         ...(decisionNote?.trim() ? { decisionNote: String(decisionNote).trim() } : {}),
       }),
@@ -385,7 +384,7 @@ export const adminService = {
     let rawItems = [];
     if (Array.isArray(response)) rawItems = response;
     else if (Array.isArray(response?.items)) rawItems = response.items;
-    else throw new Error("Backend trả nhật ký thao tác không đúng định dạng.");
+    else throw new Error("Chưa thể tải nhật ký thao tác. Vui lòng thử lại.");
 
     const usersMap = usersResult.status === "fulfilled" ? usersResult.value : {};
     return rawItems.map((item) => {
@@ -495,7 +494,7 @@ export const adminService = {
     const response = await apiRequest({ path: "/restricted-keywords", signal, forceReal: true });
     if (Array.isArray(response)) return response;
     if (Array.isArray(response?.items) && (response.total == null || response.total === response.items.length) && !(response.totalPages > 1) && !response.hasNextPage) return response.items;
-    throw new Error("Backend trả danh sách từ khóa hạn chế không đúng định dạng.");
+    throw new Error("Chưa thể tải danh sách từ khóa. Vui lòng thử lại.");
   },
   getRestrictedKeyword: ({ keywordId, signal }) =>
     apiRequest({ path: `/restricted-keywords/${encodeURIComponent(keywordId)}`, signal, forceReal: true }),
@@ -515,7 +514,7 @@ export const adminService = {
     const response = await apiRequest({ path: "/subscriptions", signal, forceReal: true });
     if (Array.isArray(response)) return response;
     if (Array.isArray(response?.items) && (response.total == null || response.total === response.items.length) && !(response.totalPages > 1) && !response.hasNextPage) return response.items;
-    throw new Error("Backend trả danh sách không đúng định dạng.");
+    throw new Error("Chưa thể tải danh sách. Vui lòng thử lại.");
   },
   getSubscription: ({ subscriptionId, signal }) =>
     apiRequest({ path: `/subscriptions/${encodeURIComponent(subscriptionId)}`, signal, forceReal: true }),
@@ -527,7 +526,7 @@ export const adminService = {
     const response = await apiRequest({ path: "/subscription-plans", signal, forceReal: true });
     if (Array.isArray(response)) return response;
     if (Array.isArray(response?.items) && (response.total == null || response.total === response.items.length) && !(response.totalPages > 1) && !response.hasNextPage) return response.items;
-    throw new Error("Backend trả danh sách không đúng định dạng.");
+    throw new Error("Chưa thể tải danh sách. Vui lòng thử lại.");
   },
 
   // Admin overview counts; revenue and credit aggregates are not in the API yet.

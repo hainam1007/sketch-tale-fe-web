@@ -27,9 +27,9 @@ export default function AssetsPage() {
       setError("");
       const isLocalOnly = uploaded.local || uploaded.source === "mock";
       setSuccess(uploaded.uploadedToBackend
-        ? "Ảnh đã tải lên máy chủ. Kho ảnh sẽ đồng bộ lại sau khi tải trang."
+        ? "Đã tải ảnh lên. Ảnh sẽ xuất hiện trong thư viện sau khi tải lại trang."
         : isLocalOnly
-          ? "Ảnh chỉ được lưu trên thiết bị này; API chưa có thư viện asset dùng chung."
+          ? "Ảnh chỉ được lưu trên thiết bị này và chưa đồng bộ sang thiết bị khác."
           : "Ảnh đã được lưu trong thư viện.");
       uploadControllerRef.current = null;
       if (inputRef.current) inputRef.current.value = "";
@@ -93,7 +93,7 @@ export default function AssetsPage() {
       {assetsQuery.data?.warnings?.map((warning) => <p className="asset-local-message is-error" role="alert" key={warning}>{warning} <button type="button" className="workspace-text-link" onClick={() => assetsQuery.refetch()}>Thử lại</button></p>)}
       {success && <p className="asset-local-message" role="status"><Check size={16} aria-hidden="true" />{success}</p>}
       <section className="asset-local-panel" aria-label="Thư viện ảnh">
-        <div className="asset-local-panel-heading"><div><h2>Ảnh</h2><span>{visibleAssets.length} ảnh</span></div><button type="button" className="workspace-button workspace-button-quiet" onClick={() => inputRef.current?.click()} disabled={uploadMutation.isPending}><UploadSimple size={16} aria-hidden="true" />{uploadMutation.isPending ? "Đang lưu ảnh…" : "Tải ảnh"}</button></div>
+        <div className="asset-local-panel-heading"><div><h2>Ảnh</h2><span>{visibleAssets.length} ảnh</span></div></div>
         {visibleAssets.length ? <div className="asset-local-grid">{visibleAssets.map((asset) => <article className="asset-local-card" key={asset.id}>
           <button type="button" className="asset-local-image" aria-label="Mở ảnh xem trước" onClick={() => setPreviewAssetId(asset.id)}>{asset.url ? <img src={asset.url} alt="" loading="lazy" /> : <span><ImageSquare size={28} />Ảnh chưa khả dụng</span>}</button>
           {!asset.readOnly && <button type="button" className="asset-local-delete" aria-label={`Xóa ${asset.name}`} title="Xóa ảnh" onClick={() => { setPreviewAssetId(asset.id); setError(""); }}><Trash size={16} aria-hidden="true" /></button>}

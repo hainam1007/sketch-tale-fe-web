@@ -1,7 +1,6 @@
 import AdminStatusButton from "../components/AdminStatusButton";
 import { useState } from "react";
 import {
-  Trash,
   PencilSimple,
   Plus,
   WarningCircle,
@@ -30,14 +29,7 @@ const numericValues = {
 const titles = { charTypes: "Loại nhân vật", prohibitedThemes: "Chủ đề cấm" };
 const fields = {
   charTypes: ["nameVi", "nameEn", "category", "canFly", "canSwim", "imageUrl", "status"],
-  prohibitedThemes: [
-    "name",
-    "description",
-    "matchType",
-    "severityLevel",
-    "action",
-    "status",
-  ],
+  prohibitedThemes: ["name", "description"],
 };
 const labels = {
   nameVi: "Tên tiếng Việt", nameEn: "Tên tiếng Anh", category: "Nhóm nhân vật", canFly: "Có thể bay", canSwim: "Có thể bơi", imageUrl: "URL hình ảnh",
@@ -99,7 +91,6 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
   const [editor, setEditor] = useState(null);
   const [draftOverride, setDraftOverride] = useState(() => emptyValues(kind));
   const [hasDraftEdits, setHasDraftEdits] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null);
   const [pendingIds, setPendingIds] = useState(() => new Set());
   const [formError, setFormError] = useState("");
   const detail = useQuery({
@@ -144,16 +135,16 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
   });
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (status) =>
       editor?.id
         ? adminModerationCatalogService.update({
             kind,
             id: editor.id,
-            payload: toPayload(draft),
+            payload: { ...toPayload(draft), ...(kind === "prohibitedThemes" ? { status } : {}) },
           })
         : adminModerationCatalogService.create({
             kind,
-            payload: toPayload(draft),
+            payload: { ...toPayload(draft), ...(kind === "prohibitedThemes" ? { status } : {}) },
           }),
     onSuccess: async () => {
       setEditor(null);
@@ -162,17 +153,6 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
       client.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
     },
   });
-  const remove = useMutation({
-    mutationFn: () =>
-      adminModerationCatalogService.remove({ kind, id: deleteTarget.id }),
-    onSuccess: async () => {
-      setDeleteTarget(null);
-      await client.invalidateQueries({ queryKey });
-      await client.invalidateQueries({ queryKey: ["admin-audit", user.id] });
-      client.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
-    },
-  });
-
   function openEditor(item) {
     setFormError("");
     setDraftOverride(valuesFrom(kind, item));
@@ -208,7 +188,7 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
       return;
     }
     setFormError("");
-    save.mutate();
+    save.mutate(event.nativeEvent.submitter?.value === "draft" ? 0 : 2);
   }
 
   if (query.isLoading)
@@ -312,16 +292,6 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
                       >
                         <PencilSimple size={16} aria-hidden="true" />
                       </button>
-                      <button
-                        className="admin-icon-btn is-danger"
-                        type="button"
-                        title={`Xóa ${item.name || "mục"}`}
-                        aria-label={`Xóa ${item.name || "mục"}`}
-                        onClick={() => setDeleteTarget(item)}
-                        disabled={item.status === 1}
-                      >
-                        <Trash size={16} aria-hidden="true" />
-                      </button>
                       <AdminStatusButton
                         active={item.status === 2}
                         name={item.nameVi || item.name || "mục"}
@@ -349,10 +319,10 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
           }
         />
       )}
-      {(toggleMutation.isError || save.isError || remove.isError) && (
+      {(toggleMutation.isError || save.isError) && (
         <p className="admin-mutation-error" role="alert">
           <WarningCircle size={16} aria-hidden="true" />{" "}
-          {(toggleMutation.error || save.error || remove.error).message}
+          {(toggleMutation.error || save.error).message}
         </p>
       )}
       {toggleMutation.isSuccess && (
@@ -373,43 +343,7 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
           onSubmit={submit}
         />
       )}
-      {deleteTarget && (
-        <div className="admin-overlay" role="presentation">
-          <section
-            className="admin-editor-panel admin-delete-dialog"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="moderation-delete-title"
-          >
-            <h2 id="moderation-delete-title">Xóa {titles[kind]?.toLowerCase() || "mục"}?</h2>
-            <p>Xóa hoặc vô hiệu hóa “{deleteTarget.name || "mục chưa đặt tên"}” khỏi hệ thống.</p>
-            {remove.isError && (
-              <p className="admin-mutation-error" role="alert">
-                {remove.error.message}
-              </p>
-            )}
-            <div className="admin-dialog-actions">
-              <button
-                className="workspace-button workspace-button-quiet"
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                disabled={remove.isPending}
-              >
-                Hủy
-              </button>
-              <button
-                className="workspace-button workspace-button-danger"
-                type="button"
-                onClick={() => remove.mutate()}
-                disabled={remove.isPending}
-              >
-                <Trash size={16} aria-hidden="true" />
-                {remove.isPending ? "Đang xử lý…" : "Xác nhận xóa"}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+
     </div>
   );
 }
@@ -531,20 +465,21 @@ function ModerationCatalogEditor({
             </p>
           )}
           <div className="admin-dialog-actions">
-            <button
+            {kind !== "prohibitedThemes" && <button
               className="workspace-button workspace-button-quiet"
               type="button"
               onClick={onClose}
               disabled={save.isPending}
             >
               Hủy
-            </button>
+            </button>}
+            {kind === "prohibitedThemes" && <button className="workspace-button workspace-button-quiet" type="submit" value="draft" disabled={save.isPending || detailUnavailable}>Lưu nháp</button>}
             <button
               className="workspace-button"
               type="submit"
               disabled={save.isPending || detailUnavailable}
             >
-              {save.isPending ? "Đang lưu…" : "Lưu"}
+              {save.isPending ? "Đang lưu…" : kind === "prohibitedThemes" ? "Áp dụng" : "Lưu"}
             </button>
           </div>
         </form>

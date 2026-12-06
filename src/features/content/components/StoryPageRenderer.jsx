@@ -60,6 +60,8 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
       .map((slot) => ({ role, slot })))
     .concat((page.imageObjects || []).map((slot) => ({ role: { id: slot.id, name: slot.name || "Ảnh phụ" }, slot })))
     .sort((left, right) => Number(left.slot.layer || 0) - Number(right.slot.layer || 0)), [story.roles, page]);
+  // Keep subtitles above every character and image, including authored layers.
+  const subtitleLayer = placements.reduce((highest, { slot }) => Math.max(highest, (Number(slot.layer) || 0) + 2), 2);
   const clips = useMemo(() => pageAnimationClips(page), [page]);
   if (!page) return null;
 
@@ -120,7 +122,7 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
       </div>}
       {backgroundFailed && <div className="story-preview-background-error" role="status">Không tải được ảnh nền đã lưu</div>}
 
-      {!isThumbnail && (showBranding || showPageText || stageSubtitle) && <div className={`story-preview-stage-copy${stageSubtitle ? " story-preview-stage-subtitle" : ""}`}>
+      {!isThumbnail && (showBranding || showPageText || stageSubtitle) && <div className={`story-preview-stage-copy${stageSubtitle ? " story-preview-stage-subtitle" : ""}`} style={{ zIndex: subtitleLayer, pointerEvents: "none" }}>
         {showBranding && <span>SKETCHTALE{story.category ? ` · ${story.category}` : ""}</span>}
         {stageSubtitle !== undefined ? stageSubtitle && <p>{stageSubtitle}</p> : showPageText && subtitleAt(page, playheadMs || 0) && <p>{subtitleAt(page, playheadMs || 0)}</p>}
       </div>}

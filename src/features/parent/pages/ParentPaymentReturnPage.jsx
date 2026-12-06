@@ -61,7 +61,7 @@ export default function ParentPaymentReturnPage() {
             </p>
             {profileRefresh.isSuccess && <p role="status">{paymentReportedSuccessful
               ? "Hồ sơ đã được tải lại. Đang chuyển đến trang Gói sử dụng…"
-              : "Hồ sơ đã được tải lại từ Backend. Vui lòng kiểm tra trạng thái gói hiện tại."}</p>}
+              : "Đã cập nhật hồ sơ. Vui lòng kiểm tra trạng thái gói hiện tại."}</p>}
             {isParent && (
               <button className="workspace-button workspace-button-quiet" type="button" onClick={() => refreshProfile()} disabled={profileRefresh.isPending}>Kiểm tra lại quyền lợi</button>
             )}

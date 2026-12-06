@@ -2,10 +2,10 @@ import { apiRequest } from "../../../lib/api/httpClient";
 import { ApiError } from "../../../lib/api/errors";
 import { parentCatalogService } from "./parentCatalogService";
 
-function rows(value, label) {
+function rows(value) {
   const result = Array.isArray(value) ? value : value?.items;
   if (!Array.isArray(result) || result.some((item) => !item || typeof item.id !== "string")) {
-    throw new ApiError({ status: 502, code: "CHILD_LIBRARY_RESPONSE_INVALID", message: `Backend trả ${label} không đúng định dạng.` });
+    throw new ApiError({ status: 502, code: "CHILD_LIBRARY_RESPONSE_INVALID", message: "Chưa thể tải tủ truyện của bé. Vui lòng thử lại." });
   }
   return result;
 }
@@ -14,8 +14,8 @@ export const childStoryLibraryService = {
   async get({ childId, signal }) {
     const encodedId = encodeURIComponent(childId);
     const [generatedResult, completedResult, catalogResult] = await Promise.allSettled([
-      apiRequest({ path: `/generated-stories/child-profiles/${encodedId}`, signal, forceReal: true }).then((value) => rows(value, "truyện của bé")),
-      apiRequest({ path: `/reading-logs/child-profiles/${encodedId}/completed`, signal, forceReal: true }).then((value) => rows(value, "lịch sử đọc")),
+      apiRequest({ path: `/generated-stories/child-profiles/${encodedId}`, signal, forceReal: true }).then(rows),
+      apiRequest({ path: `/reading-logs/child-profiles/${encodedId}/completed`, signal, forceReal: true }).then(rows),
       parentCatalogService.list({ signal }),
     ]);
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");

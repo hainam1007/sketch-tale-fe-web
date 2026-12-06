@@ -233,11 +233,11 @@ function UserTable({ data, actorId, returnTo, onPageChange, onToggleStatus, isTo
                   <span className="admin-user-email">{item.email || "—"}</span>
                 </td>
                 <td>
-                  <StatusBadge
-                    value={item.plan || "unavailable"}
-                    label={item.plan || "Không áp dụng"}
+                  {item.plan ? <StatusBadge
+                    value={item.plan}
+                    label={item.plan}
                     tone={item.plan?.toLowerCase().includes("pro") ? "success" : item.plan?.toLowerCase().includes("plus") ? "accent" : "neutral"}
-                  />
+                  /> : <span className="admin-user-email">—</span>}
                 </td>
                 <td>
                   <span className="admin-credit-display">

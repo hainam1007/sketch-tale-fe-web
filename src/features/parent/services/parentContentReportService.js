@@ -16,7 +16,7 @@ export const parentContentReportService = {
       path: `/content-reports/users/${encodeURIComponent(userId)}`,
       signal,
     });
-    if (!Array.isArray(reports)) throw new Error("Backend trả danh sách báo cáo không hợp lệ.");
+    if (!Array.isArray(reports)) throw new Error("Chưa thể tải danh sách báo cáo. Vui lòng thử lại.");
     return reports;
   },
 

@@ -21,7 +21,7 @@ function checkoutUrlFrom(response) {
     throw new ApiError({
       status: 502,
       code: "PAYMENT_CHECKOUT_URL_MISSING",
-      message: "Backend chưa trả liên kết thanh toán PayOS.",
+      message: "Chưa thể mở trang thanh toán. Vui lòng thử lại.",
     });
   }
 
@@ -32,7 +32,7 @@ function checkoutUrlFrom(response) {
     throw new ApiError({
       status: 502,
       code: "PAYMENT_CHECKOUT_URL_INVALID",
-      message: "Backend trả liên kết thanh toán không hợp lệ.",
+      message: "Chưa thể mở trang thanh toán. Vui lòng thử lại.",
     });
   }
 

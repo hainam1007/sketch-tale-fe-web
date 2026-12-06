@@ -1,3 +1,4 @@
+import { normalizeCharacterCategory } from "../utils/characterCategory";
 import { featureApiModes, featureApiRequest } from "../../../lib/api/featureApi";
 import { ApiError } from "../../../lib/api/errors";
 import { SESSION_KEY } from "../../../lib/api/mockAdapter";
@@ -54,7 +55,7 @@ function publicationLifecycleIssues(story) {
       const status = backendStatusCode(row.status);
       if ([0, 2, 3].includes(status)) continue;
       const stateLabel = status === 1 ? "Pending" : status === 4 ? "Archived" : "chưa xác định";
-      issues.push(`${label} ${row.id || "không rõ ID"} đang ở trạng thái ${stateLabel}; Backend chỉ chuyển Draft sang Active khi xuất bản.`);
+      issues.push(`${label} ${row.id || "không rõ mã"} đang ở trạng thái ${stateLabel}. Hãy hoàn tất mục này trước khi xuất bản.`);
     }
   }
   return issues;
@@ -201,19 +202,15 @@ function backendPageFormData(payload, { creating = false } = {}) {
 }
 
 function backendRoleFormData(payload, { creating = false } = {}) {
-  if (payload.storyRoleType == null) {
-    throw new ApiError({
-      status: 501,
-      code: "CONTENT_ROLE_ENUM_UNAVAILABLE",
-      message: "Chọn loại nhân vật trước khi lưu.",
-    });
-  }
   const fields = {
-    StoryRoleType: payload.storyRoleType,
+    StoryRoleType: 0,
     RoleName: payload.name ?? payload.roleName,
     Description: payload.description,
+    Category: normalizeCharacterCategory(payload.category),
+    CanFly: Boolean(payload.canFly),
+    CanSwim: Boolean(payload.canSwim),
     AllowCustomCharacter: Boolean(payload.custom ?? payload.allowCustomCharacter),
-    RequiresParentApproval: Boolean(payload.sensitive ?? payload.requiresParentApproval),
+    RequiresParentApproval: false,
   };
   if (!creating && payload.status != null) fields.Status = payload.status;
   if (payload.defaultAssetUrl) fields.DefaultAssetUrl = payload.defaultAssetUrl;
@@ -340,8 +337,11 @@ function normalizeBackendRole(role) {
   return {
     ...role,
     name: role.roleName || "",
+    category: normalizeCharacterCategory(role.category),
+    canFly: Boolean(role.canFly),
+    canSwim: Boolean(role.canSwim),
     custom: Boolean(role.allowCustomCharacter),
-    sensitive: Boolean(role.requiresParentApproval),
+    sensitive: false,
     defaultAssetId: role.defaultAssetUrl ? `role-default:${role.id}` : "",
     slots: [],
   };
@@ -994,7 +994,7 @@ export const contentService = {
       const pageStoryId = page.storyTemplateId ?? page.StoryTemplateId;
       const rawText = Object.hasOwn(page, "rawText") ? page.rawText : page.RawText;
       if (pageStoryId !== storyId || typeof rawText !== "string") {
-        throw new ApiError({ status: 502, code: "CONTENT_PAGE_RAW_TEXT_UNAVAILABLE", message: "Không thể xác nhận RawText đã lưu của trang. Tải lại trang trước khi thêm hoặc đổi từ vựng." });
+        throw new ApiError({ status: 502, code: "CONTENT_PAGE_RAW_TEXT_UNAVAILABLE", message: "Không thể xác nhận nội dung trang đã lưu. Tải lại trang trước khi thêm hoặc đổi từ vựng." });
       }
       return rawText;
     }
@@ -1249,7 +1249,7 @@ export const contentService = {
       decorate: (nextStory, result) => { createdId = result?.id || ""; return nextStory; },
     });
     if (!createdId) {
-      if (payload.pageId || payload.feedback) throw acceptedQuizCompositionError(new Error("Backend không trả về ID câu hỏi."), storyId);
+      if (payload.pageId || payload.feedback) throw acceptedQuizCompositionError(new Error("Chưa thể xác nhận câu hỏi đã lưu. Hãy tải lại truyện để kiểm tra."), storyId);
       return story;
     }
     try {
@@ -1307,7 +1307,7 @@ export const contentService = {
           const unconfirmed = new ApiError({
             status: 503,
             code: "CONTENT_PUBLISH_READBACK_INCOMPLETE",
-            message: `Backend đã nhận lệnh xuất bản nhưng dữ liệu đọc lại chưa đầy đủ: ${readbackIssues.join(" ")} Hãy tải lại truyện để kiểm tra trước khi tiếp tục.`,
+            message: "Yêu cầu xuất bản có thể đã được thực hiện, nhưng chưa thể xác nhận toàn bộ nội dung. Hãy tải lại truyện để kiểm tra trước khi tiếp tục.",
           });
           unconfirmed.mutationAccepted = true;
           unconfirmed.storyId = storyId;

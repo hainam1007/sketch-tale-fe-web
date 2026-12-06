@@ -193,7 +193,7 @@ export function assertDocumentedBackendRoute(method, path) {
     throw new ApiError({
       status: 501,
       code: "API_ROUTE_NOT_DOCUMENTED",
-      message: `Backend chưa khai báo API ${normalizedMethod} ${normalizedPath}; request đã được chặn trước khi gửi.`,
+      message: "Tính năng này hiện chưa khả dụng. Vui lòng thử lại sau.",
       requestId: "frontend-route-guard",
     });
   }

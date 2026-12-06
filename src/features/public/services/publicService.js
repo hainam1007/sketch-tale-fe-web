@@ -55,7 +55,7 @@ async function getPlanAvailability({ signal } = {}) {
     throw new ApiError({
       status: 502,
       code: "PUBLIC_PLAN_RESPONSE_INVALID",
-      message: "Chưa thể hiển thị danh sách gói do dữ liệu backend không đúng định dạng.",
+      message: "Chưa thể hiển thị các gói lúc này. Vui lòng thử lại sau.",
     });
   }
   const plans = rows.filter((plan) => plan.isActive === true).map(normalizeBackendPlan).sort((left, right) => {
@@ -72,8 +72,8 @@ async function getPlanAvailability({ signal } = {}) {
     checkoutEnabled,
     plans,
     message: checkoutEnabled
-      ? "Quyền lợi, giá và thời hạn được đọc từ Backend; thanh toán qua PayOS đã được bật."
-      : "Quyền lợi, giá và thời hạn được đọc từ Backend; thanh toán qua PayOS chưa được bật trong cấu hình này.",
+      ? "Chọn gói phù hợp để xem quyền lợi và tiếp tục thanh toán."
+      : "Bạn có thể xem các gói hiện có. Thanh toán trực tuyến hiện chưa khả dụng.",
   };
 }
 

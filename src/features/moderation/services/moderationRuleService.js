@@ -24,7 +24,7 @@ function definition(kind) {
 function rows(response) {
   const values = Array.isArray(response) ? response : response?.items;
   if (!Array.isArray(values) || values.some((item) => !item || typeof item !== "object" || typeof item.id !== "string")) {
-    throw new Error("Backend trả danh sách quy tắc kiểm duyệt không đúng định dạng.");
+    throw new Error("Chưa thể tải các quy tắc kiểm duyệt. Vui lòng thử lại.");
   }
   return values;
 }
@@ -37,7 +37,7 @@ function cleanPayload(kind, payload) {
 
 function request(path, options = {}) {
   if (!wf05ApiEnabled) {
-    const error = new Error("WF-05 đang khóa cho tới khi Backend xác nhận quyền truy cập và chỉ áp dụng keyword ở trạng thái Active.");
+    const error = new Error("Tính năng đề xuất nội dung cấm hiện chưa khả dụng.");
     error.status = 503;
     error.code = "WF05_API_DISABLED";
     throw error;

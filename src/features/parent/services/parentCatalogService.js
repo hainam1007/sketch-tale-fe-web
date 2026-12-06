@@ -3,10 +3,10 @@ import { ApiError } from "../../../lib/api/errors";
 import { buildParentReader } from "./parentReaderModel";
 import { normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText } from "../../content/services/storyComposition";
 
-function asRows(response, label) {
+function asRows(response) {
   const rows = Array.isArray(response) ? response : response?.items;
   if (!Array.isArray(rows) || rows.some((item) => !item || typeof item !== "object" || Array.isArray(item) || typeof (item.id ?? item.Id) !== "string")) {
-    throw new ApiError({ status: 502, code: "PARENT_CATALOG_RESPONSE_INVALID", message: "Backend returned an invalid " + label + " response." });
+    throw new ApiError({ status: 502, code: "PARENT_CATALOG_RESPONSE_INVALID", message: "Chưa thể tải nội dung lúc này. Vui lòng thử lại." });
   }
   return rows;
 }
@@ -31,7 +31,7 @@ function isPublishedStory(story) {
   throw new ApiError({
     status: 502,
     code: "PARENT_STORY_STATUS_INVALID",
-    message: "Backend chưa trả trạng thái xuất bản hợp lệ cho truyện.",
+    message: "Chưa thể xác định truyện này đã sẵn sàng để đọc. Vui lòng thử lại sau.",
   });
 }
 
@@ -67,14 +67,14 @@ function mapStory(story, pages = []) {
 
 async function listStories({ signal } = {}) {
   const response = await moduleApiRequest("parentCatalog", { path: "/story-template/stories", signal });
-  return asRows(response, "story catalog")
+  return asRows(response)
     .filter(isPublishedStory)
     .map((story) => mapStory(story));
 }
 
 async function listThemes({ signal } = {}) {
   const response = await moduleApiRequest("parentCatalog", { path: "/education-themes", signal });
-  return asRows(response, "education themes");
+  return asRows(response);
 }
 
 async function listActivePages({ storyId, signal }) {
@@ -88,7 +88,7 @@ async function listActivePages({ storyId, signal }) {
     path: `/storypage-template/${pagesRoute}/${encodeURIComponent(storyId)}`,
     signal,
   });
-  return asRows(response, "story pages")
+  return asRows(response)
     .filter((page) => {
       const pageStoryId = page.storyTemplateId ?? page.StoryTemplateId;
       const pageNumber = page.pageNumber ?? page.PageNumber;
@@ -96,7 +96,7 @@ async function listActivePages({ storyId, signal }) {
         throw new ApiError({
           status: 502,
           code: "PARENT_STORY_PAGE_RESPONSE_INVALID",
-          message: "Backend trả về trang truyện thiếu số trang hoặc không thuộc truyện này.",
+          message: "Nội dung truyện chưa đầy đủ. Vui lòng thử lại sau.",
         });
       }
       const status = page.status ?? page.Status;
@@ -105,7 +105,7 @@ async function listActivePages({ storyId, signal }) {
       throw new ApiError({
         status: 502,
         code: "PARENT_STORY_PAGE_STATUS_INVALID",
-        message: "Backend chưa trả trạng thái phát hành hợp lệ cho trang truyện.",
+        message: "Chưa thể mở trang truyện này. Vui lòng thử lại sau.",
       });
     })
     .map(mapPage)
@@ -117,10 +117,10 @@ async function getStory({ storyId, signal }) {
     path: "/story-template/stories/" + encodeURIComponent(storyId), signal,
   });
   if (!response || typeof (response.id ?? response.Id) !== "string") {
-    throw new ApiError({ status: 502, code: "PARENT_STORY_RESPONSE_INVALID", message: "Backend returned an invalid story detail." });
+    throw new ApiError({ status: 502, code: "PARENT_STORY_RESPONSE_INVALID", message: "Chưa thể tải truyện này. Vui lòng thử lại sau." });
   }
   if ((response.id ?? response.Id).toLowerCase() !== storyId.toLowerCase()) {
-    throw new ApiError({ status: 502, code: "PARENT_STORY_ID_MISMATCH", message: "Backend trả về truyện không đúng yêu cầu." });
+    throw new ApiError({ status: 502, code: "PARENT_STORY_ID_MISMATCH", message: "Chưa thể mở đúng truyện bạn chọn. Vui lòng thử lại." });
   }
   if (!isPublishedStory(response)) {
     throw new ApiError({

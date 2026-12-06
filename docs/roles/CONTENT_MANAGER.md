@@ -222,3 +222,21 @@ Người dùng chỉ định tài khoản trong PROJECT_SUMMARY và truyện **T
 6. **Learning:** Parent GET vocab/quizzes của truyện này 200; scoring/reading-log ownership và Child runtime chưa xác minh. Reader đã nối từ vựng và quiz practice: theo trang, feedback sau chọn, quiz không gắn trang ở cuối. Không gửi learning log/scoring; DTO chứa đáp án nên ẩn UI không phải bảo mật. Không bật capability scoring bị 403 theo audit Parent.
 
 Runtime browser 15/11: CM mở được studio 3 trang; Parent context sạch đăng nhập và thấy “Truyện chưa có trang được phát hành”. [Bằng chứng browser](../../artifacts/content-browser-runtime-2026-11-15.json). Snapshot CM chụp khi thư viện media còn tải; chưa nghiệm thu load toàn bộ media. Lần đóng session CM cuối có lỗi session-changed ở logout; không tính là ca logout thành công. Không có mutation nội dung.
+
+
+## Nhân vật trong truyện — cập nhật FE 07/12/2026
+
+- Form nhân vật và hộp thêm nhanh trong editor có dropdown Category: Animal=0, Vehicle=1, Human=2, Fantasy=3, NatureAndObject=4. Người dùng phải chọn nhóm khi tạo/sửa qua hai form này.
+- Checkbox “Cho phép trẻ thay bằng nhân vật của mình” gửi AllowCustomCharacter, hỗ trợ cả true và false. Danh sách nhân vật hiển thị nhóm và trạng thái cho phép thay thế/cố định.
+- POST `/api/story-template/{storyId}/role` và PUT `/api/story-role/{id}` dùng multipart: Category, AllowCustomCharacter, CanFly, CanSwim cùng các field cũ. Khi sửa, giữ CanFly/CanSwim và Description đọc từ role; khi tạo mới, bay/bơi mặc định false.
+- GET role được chuẩn hóa category ở cả dạng enum số và tên. Sau ghi dùng cơ chế đọc lại truyện hiện có. Chưa xác minh mutation runtime; việc Mobile/BE thực thi giới hạn thay nhân vật và tương thích category vẫn cần xác minh riêng.
+
+
+## Character mapping — Backend 535099c / FE 07/12/2026
+
+- Đã pull main 535099c, giữ các chỉnh sửa cục bộ có sẵn. FE form nhân vật và thêm nhanh hỗ trợ Category, AllowCustomCharacter, CanFly, CanSwim, RequiresParentApproval. Hai field bay/bơi không còn cố định false ở thêm nhanh; tạo/sửa gửi đúng boolean qua multipart role API.
+- Mapping AddAsync mới yêu cầu character Approved, category bằng role.Category, và cả CanFly/CanSwim bằng chính xác (false cũng phải bằng false). RequiresParentApproval quyết định Pending/NotRequired.
+- Web hiện là cấu hình role cho CM; chưa có luồng tạo GeneratedStory và gán CharacterId cho trẻ. POST /api/user-story-character-mappings cần GeneratedStoryId + StoryRoleTemplateId + CharacterId; không được dùng StoryTemplateId thay GeneratedStoryId.
+- Cần BE sửa: UserStoryCharacterMappingService.AddAsync gọi CharacterRepository.GetByIdAsync (GenericRepository.FindAsync, không Include), rồi dereference character.AICharacterGenerate.CharTypeId: nguy cơ null. Method GetByIdIncludeCharType mới được thêm nhưng chưa được caller dùng.
+- Cần BE sửa: thông báo CanFly đang nói không thể bơi và CanSwim đang nói không thể bay. AddAsync chưa kiểm tra AllowCustomCharacter; Update chỉ map DTO, không chạy lại các điều kiện tương thích của AddAsync.
+- Build FE và lint hai page không có lỗi. Chưa gọi mutation runtime, chưa xác minh consumer Mobile.

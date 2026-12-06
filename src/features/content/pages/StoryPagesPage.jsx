@@ -1,3 +1,4 @@
+import { CHARACTER_CATEGORIES, normalizeCharacterCategory } from "../utils/characterCategory";
 import CharacterContextMenu from "../components/CharacterContextMenu";
 import { subtitlesOverlap, updateSubtitleTiming, nextSubtitleStart } from "../utils/storySubtitles";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -39,7 +40,6 @@ const StoryThumbnail = memo(function StoryThumbnail({ story, page, assets }) {
   const stillPage = useMemo(() => ({ ...page, animationClips: EMPTY_ANIMATION, sequence: EMPTY_ANIMATION }), [page]);
   return <StoryPageRenderer story={story} page={stillPage} assets={assets} playheadMs={0} isThumbnail />;
 });
-const STORY_ROLE_TYPES = [[0, "Nhân vật chính"], [1, "Bạn đồng hành"], [2, "Nhân vật hỗ trợ"], [3, "Khác"]];
 const storyTools = [["images", "Hình ảnh", ImageIcon], ["layers", "Nhân vật", UserPlus], ["audio", "Âm thanh", SpeakerHigh], ["subtitles", "Phụ đề", TextT], ["motion", "Chuyển động", MagicWand], ["quiz", "Quiz", Question]];
 
 function compactAssetName(name = "") {
@@ -289,9 +289,13 @@ export default function StoryPagesPage() {
   const [undoCount, setUndoCount] = useState(0);
   const [redoCount, setRedoCount] = useState(0);
   const [roleToAdd, setRoleToAdd] = useState("");
+  const [editingCharacter, setEditingCharacter] = useState(null);
   const [quickCharacterOpen, setQuickCharacterOpen] = useState(false);
   const [quickCharacterName, setQuickCharacterName] = useState("");
-  const [quickCharacterType, setQuickCharacterType] = useState("0");
+  const [quickCharacterCategory, setQuickCharacterCategory] = useState("");
+  const [quickCharacterCanFly, setQuickCharacterCanFly] = useState(false);
+  const [quickCharacterCanSwim, setQuickCharacterCanSwim] = useState(false);
+  const [quickCharacterCustom, setQuickCharacterCustom] = useState(true);
   const [quickCharacterAssetId, setQuickCharacterAssetId] = useState("");
   const [quickCharacterFile, setQuickCharacterFile] = useState(null);
   const [quickCharacterPreviewUrl, setQuickCharacterPreviewUrl] = useState("");
@@ -421,6 +425,7 @@ export default function StoryPagesPage() {
     if (action === "add") return contentService.addPage({ storyId, revision, ...payload });
     if (action === "update") return contentService.updatePage({ storyId, pageId, revision, currentStory: queryClient.getQueryData(queryKeys.story(user.id, storyId)), onProgress: setSaveStep, ...payload });
     if (action === "delete-page") return contentService.deletePage({ storyId, pageId, revision });
+    if (action === "update-role") return contentService.updateRole({ storyId, roleId, revision, ...payload });
     if (action === "add-role") return contentService.addRole({ storyId, revision, ...payload });
     if (action === "add-slot") return contentService.addSlot({ storyId, roleId, revision, ...payload });
     if (action === "update-slot") return contentService.updateSlot({ storyId, roleId, slotId, revision, currentStory: queryClient.getQueryData(queryKeys.story(user.id, storyId)), ...payload });
@@ -531,14 +536,22 @@ export default function StoryPagesPage() {
       return original && (values?.__deleted || JSON.stringify(values) !== JSON.stringify(slotValues(original)));
     }), [pageDrafts, slotDrafts, story.pages, story.roles]);
   const dirty = uploadBackgroundMutation.isPending || pendingAssetUploads > 0 || mutation.isPending || isAutoSaving || quickCharacterBusy || quickCharacterOpen || uploadAudioMutation.isPending || draftsDirty;
-  useEditorSaveState({ onSave: () => saveAllDraftsRef.current?.(), dirty: importBusy || dirty || (featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges)), isSaving: importBusy || pendingAssetUploads > 0 || uploadBackgroundMutation.isPending || mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadBackgroundMutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
+  useEditorSaveState({ onSave: () => saveAllDraftsRef.current?.(), dirty: importBusy || dirty, isSaving: importBusy || pendingAssetUploads > 0 || uploadBackgroundMutation.isPending || mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadBackgroundMutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
 
+  const recoveryWriteRef = useRef(null);
   useEffect(() => {
-    // A conflicting snapshot needs explicit reconciliation; never overwrite it.
-    if (recovery?.conflict) return;
-    try { writeEditorRecovery(recoveryKey, story, { pageDrafts, slotDrafts }); }
-    catch { setLocalError("Không thể lưu bản khôi phục trên thiết bị. Giữ trang mở và lưu lên máy chủ trước khi rời trang."); }
-  }, [recoveryKey, recovery?.conflict, story, pageDrafts, slotDrafts]);
+    recoveryWriteRef.current = () => {
+      try { writeEditorRecovery(recoveryKey, story, { pageDrafts, slotDrafts }); }
+      catch { setLocalError("Kh\u00f4ng th\u1ec3 l\u01b0u b\u1ea3n nh\u00e1p tr\u00ean thi\u1ebft b\u1ecb. H\u00e3y l\u01b0u l\u00ean m\u00e1y ch\u1ee7 tr\u01b0\u1edbc khi r\u1eddi trang."); }
+    };
+    const timer = window.setTimeout(() => recoveryWriteRef.current?.(), 500);
+    return () => window.clearTimeout(timer);
+  }, [recoveryKey, story, pageDrafts, slotDrafts]);
+  useEffect(() => {
+    const flush = () => recoveryWriteRef.current?.();
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, []);
 
   useEffect(() => {
     if (!legacyRecovery.shouldClear) return;
@@ -1131,13 +1144,28 @@ export default function StoryPagesPage() {
 
   function openQuickCharacterDialog() {
     if (!selectedPage || slotsUnavailable || mutation.isPending || importBusy || mutationOutcomeBlocked) return;
+    setEditingCharacter(null);
     setQuickCharacterName("");
-    setQuickCharacterType("0");
+    setQuickCharacterCategory("");
+    setQuickCharacterCustom(true);
+    setQuickCharacterCanFly(false);
+    setQuickCharacterCanSwim(false);
     setQuickCharacterAssetId("");
     setQuickCharacterFile(null);
     setQuickCharacterError("");
     setPendingRoleToPlace(null);
     setQuickCharacterOpen(true);
+  }
+
+  function editCharacter(role) {
+    openQuickCharacterDialog();
+    setEditingCharacter(role);
+    setQuickCharacterName(role.name || "");
+    setQuickCharacterCategory(normalizeCharacterCategory(role.category) ?? "");
+    setQuickCharacterCustom(role.custom !== false);
+    setQuickCharacterCanFly(Boolean(role.canFly));
+    setQuickCharacterCanSwim(Boolean(role.canSwim));
+    setQuickCharacterAssetId(role.defaultAssetId || "");
   }
 
   function closeQuickCharacterDialog() {
@@ -1175,6 +1203,10 @@ export default function StoryPagesPage() {
       return;
     }
 
+    if (!pendingRoleToPlace && normalizeCharacterCategory(quickCharacterCategory) == null) {
+      setQuickCharacterError("Chọn nhóm nhân vật.");
+      return;
+    }
     setQuickCharacterBusy(true);
     setQuickCharacterError("");
     try {
@@ -1182,17 +1214,29 @@ export default function StoryPagesPage() {
       if (!role) {
         const previousRoleIds = new Set(story.roles.map((item) => item.id));
         const nextStory = await mutation.mutateAsync({
-          action: "add-role",
+          action: editingCharacter ? "update-role" : "add-role",
+          roleId: editingCharacter?.id,
           payload: {
+            status: editingCharacter?.status,
+            description: editingCharacter?.description,
             name: quickCharacterName.trim(),
-            custom: true,
+            custom: quickCharacterCustom,
+            category: normalizeCharacterCategory(quickCharacterCategory),
+            canFly: quickCharacterCanFly,
+            canSwim: quickCharacterCanSwim,
             sensitive: false,
-            storyRoleType: Number(quickCharacterType),
+            storyRoleType: 0,
             defaultAssetId: featureApiModes.content === "real" ? "" : quickCharacterAssetId,
             defaultAssetFile: featureApiModes.content === "real" ? quickCharacterFile || undefined : undefined,
-            defaultAssetUrl: !quickCharacterFile ? assets.find((asset) => asset.id === quickCharacterAssetId)?.url : undefined,
+            defaultAssetUrl: !quickCharacterFile ? assets.find((asset) => asset.id === quickCharacterAssetId)?.url || editingCharacter?.defaultAssetUrl : undefined,
           },
         });
+        if (editingCharacter) {
+          setQuickCharacterOpen(false);
+          setEditingCharacter(null);
+          setQuickCharacterFile(null);
+          return;
+        }
         role = nextStory.roles.find((item) => !previousRoleIds.has(item.id));
         if (!role) {
           setQuickCharacterNeedsReload(true);
@@ -1451,7 +1495,11 @@ export default function StoryPagesPage() {
 
 
   return <section className="story-editor-panel story-studio-page">
-    {recovery?.conflict && <p role="alert" className="editor-field-error">Có bản khôi phục khác dữ liệu máy chủ. Bản gốc được giữ trên thiết bị, chưa tự áp dụng hoặc ghi đè. Hãy đối chiếu dữ liệu trước khi tiếp tục.</p>}
+    {recovery?.conflict && <details className="editor-help"><summary>{"C\u00f3 b\u1ea3n nh\u00e1p c\u0169 tr\u00ean thi\u1ebft b\u1ecb"}</summary><p>{"B\u1ea3n nh\u00e1p c\u0169 \u0111\u01b0\u1ee3c gi\u1eef ri\u00eang. B\u1ea1n c\u00f3 th\u1ec3 ti\u1ebfp t\u1ee5c ch\u1ec9nh s\u1eeda ho\u1eb7c quay l\u1ea1i kho truy\u1ec7n."}</p>{recovery.raw && <button type="button" className="workspace-button workspace-button-quiet" onClick={() => {
+      const url = URL.createObjectURL(new Blob([recovery.raw], { type: "application/json" }));
+      const link = document.createElement("a"); link.href = url; link.download = `story-${storyId}-recovery.json`; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }}>{"T\u1ea3i b\u1ea3n nh\u00e1p c\u0169"}</button>}</details>}
     <header className="story-studio-topbar">
       <Link className="story-studio-back" to="/content/stories" aria-label="Quay lại kho truyện"><ArrowLeft size={17} aria-hidden="true" /><span>Truyện</span></Link>
       <div className="story-studio-identity"><small>STORY EDITOR</small><strong title={story.title}>{story.title}</strong><span className={dirty || isSaving || hasSaveError || hasLocalOnlyChanges ? "is-dirty" : ""} role="status" aria-live="polite">{saveStatus}</span></div>
@@ -1545,7 +1593,17 @@ export default function StoryPagesPage() {
         </div>
 
         {activeTool === "layers" && <>
-          {pageDraft.imageObjects?.length > 0 && <div className="story-inspector-image-objects" aria-label="Ảnh phụ trên trang">{pageDraft.imageObjects.map((item) => <button className="workspace-button workspace-button-quiet story-inspector-asset-name" type="button" key={item.id} title={item.name} onClick={() => selectSlot(item.id)}>{compactAssetName(item.name)}</button>)}</div>}{pageSlots.length ? <ul className="story-studio-layer-list">{pageSlots.map(({ role, slot }) => <li key={slot.id}><button type="button" className={selectedSlotId === slot.id ? "active" : ""} onClick={() => selectSlot(slot.id)}><span>{role.name}</span><small>Lớp {slot.layer}</small></button></li>)}</ul> : <p className="editor-help">{selectedPage.slotsUnavailable ? "Không tải được vị trí nhân vật của trang này." : "Trang chưa có nhân vật."}</p>}<label className="story-studio-add-character"><select aria-label="Thêm nhân vật" disabled={slotsUnavailable} value={roleToAdd} onChange={(event) => setRoleToAdd(event.target.value)}><option value="">Thêm nhân vật</option>{story.roles.map((role) => <option value={role.id} key={role.id}>{role.name}</option>)}</select><button className="workspace-button" type="button" disabled={!roleToAdd || mutation.isPending || importBusy || mutationOutcomeBlocked || slotsUnavailable} onClick={addCharacter}><Plus size={16} aria-hidden="true" /> Thêm</button></label></>}
+          {pageDraft.imageObjects?.length > 0 && <div className="story-inspector-image-objects" aria-label="Ảnh phụ trên trang">{pageDraft.imageObjects.map((item) => <button className="workspace-button workspace-button-quiet story-inspector-asset-name" type="button" key={item.id} title={item.name} onClick={() => selectSlot(item.id)}>{compactAssetName(item.name)}</button>)}</div>}{pageSlots.length ? <ul className="story-character-list">{pageSlots.map(({ role, slot }) => {
+            const portrait = assets.find((asset) => asset.id === (slot.assetId || role.defaultAssetId))?.url || role.defaultAssetUrl;
+            const selected = selectedSlotId === slot.id;
+            return <li key={slot.id} className={selected ? "is-selected" : ""}>
+              <button type="button" className="story-character-select" aria-pressed={selected} onClick={() => selectSlot(slot.id)}>
+                <span className="story-character-portrait">{portrait ? <img src={portrait} alt="" /> : <UserPlus size={24} />}</span>
+                <span className="story-character-summary"><strong>{role.name}</strong><small>{selected ? "Đang chọn trên trang" : "Chọn để di chuyển"}</small></span>
+              </button>
+              <button type="button" className="story-character-edit" aria-label={`Chỉnh sửa nhân vật ${role.name}`} onClick={() => editCharacter(role)} disabled={mutation.isPending || importBusy || mutationOutcomeBlocked || slotsUnavailable}>Sửa</button>
+            </li>;
+          })}</ul> : <p className="editor-help">{selectedPage.slotsUnavailable ? "Không tải được vị trí nhân vật của trang này." : "Trang chưa có nhân vật."}</p>}<label className="story-studio-add-character"><select aria-label="Thêm nhân vật" disabled={slotsUnavailable} value={roleToAdd} onChange={(event) => setRoleToAdd(event.target.value)}><option value="">Thêm nhân vật</option>{story.roles.map((role) => <option value={role.id} key={role.id}>{role.name}</option>)}</select><button className="workspace-button" type="button" disabled={!roleToAdd || mutation.isPending || importBusy || mutationOutcomeBlocked || slotsUnavailable} onClick={addCharacter}><Plus size={16} aria-hidden="true" /> Thêm</button></label></>}
         {activeTool === "layers" && <button className="workspace-button workspace-button-quiet story-quick-character-trigger" type="button" onClick={openQuickCharacterDialog} disabled={!selectedPage || slotsUnavailable || mutation.isPending || importBusy || mutationOutcomeBlocked}><UserPlus size={16} aria-hidden="true" /> Tạo nhân vật mới</button>}
         {activeTool === "motion" && <StoryAnimationEditor {...animationEditorProps} showPanel showTimeline={false} />}
       </aside>
@@ -1571,17 +1629,26 @@ export default function StoryPagesPage() {
     {characterMenu && <CharacterContextMenu {...characterMenu} onAction={characterMenuAction} onClose={() => { setCharacterMenu(null); workspaceRef.current?.querySelector(`[data-slot-id="${characterMenu.slotId}"]`)?.focus(); }} />}
     {quickCharacterOpen && <div className="asset-picker-dialog-backdrop story-character-create-backdrop" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") closeQuickCharacterDialog(); }} onMouseDown={(event) => { if (event.target === event.currentTarget) closeQuickCharacterDialog(); }}>
       <section className="asset-picker-dialog story-character-create-dialog" role="dialog" aria-modal="true" aria-labelledby="story-quick-character-title">
-        <div className="asset-picker-dialog-heading story-character-create-heading"><div className="story-character-create-heading-main"><span className="story-character-create-mark" aria-hidden="true"><UserPlus size={23} /></span><div><p className="workspace-eyebrow">NHÂN VẬT TRONG TRUYỆN</p><h2 id="story-quick-character-title">Tạo nhân vật</h2><p className="story-character-create-description">Thêm nhân vật vào câu chuyện của bạn.</p></div></div><button className="icon-button" type="button" onClick={closeQuickCharacterDialog} aria-label="Đóng hộp tạo nhân vật" disabled={quickCharacterBusy}><X size={18} aria-hidden="true" /></button></div>
+        <div className="asset-picker-dialog-heading story-character-create-heading"><div className="story-character-create-heading-main"><span className="story-character-create-mark" aria-hidden="true"><UserPlus size={23} /></span><div><p className="workspace-eyebrow">NHÂN VẬT TRONG TRUYỆN</p><h2 id="story-quick-character-title">{editingCharacter ? "Chỉnh sửa nhân vật" : "Tạo nhân vật"}</h2><p className="story-character-create-description">{editingCharacter ? "Thay đổi áp dụng cho nhân vật trên toàn bộ truyện." : "Thêm nhân vật vào câu chuyện của bạn."}</p></div></div><button className="icon-button" type="button" onClick={closeQuickCharacterDialog} aria-label="Đóng hộp tạo nhân vật" disabled={quickCharacterBusy}><X size={18} aria-hidden="true" /></button></div>
         <form className="story-character-quick-form" onSubmit={submitQuickCharacter}>
-          {pendingRoleToPlace ? <div className="story-character-quick-created" role="status"><strong>{pendingRoleToPlace.name}</strong> đã được tạo. Thử đặt nhân vật này lên trang hiện tại.</div> : <>
+          {pendingRoleToPlace ? <div className="story-character-quick-created" role="status"><strong>{pendingRoleToPlace.name}</strong> đã được tạo. Thử đặt nhân vật này lên trang hiện tại.</div> : <div className="story-character-create-columns">
+          <div className="story-character-details-column">
+            <h3>Thông tin nhân vật</h3>
             <label><span>Tên nhân vật <strong className="editor-required-mark" aria-hidden="true">*</strong></span><input autoFocus required maxLength={60} value={quickCharacterName} onChange={(event) => setQuickCharacterName(event.target.value)} placeholder="Ví dụ: Mèo Mướp" disabled={quickCharacterBusy} /></label>
-            <label><span>Loại nhân vật <strong className="editor-required-mark" aria-hidden="true">*</strong></span><select required value={quickCharacterType} onChange={(event) => setQuickCharacterType(event.target.value)} disabled={quickCharacterBusy}>{STORY_ROLE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label><span>Nhóm nhân vật <strong className="editor-required-mark">*</strong></span><select required value={quickCharacterCategory} onChange={(event) => setQuickCharacterCategory(event.target.value)} disabled={quickCharacterBusy || Boolean(pendingRoleToPlace)}><option value="">Chọn nhóm nhân vật</option>{CHARACTER_CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="editor-checkbox"><input type="checkbox" checked={quickCharacterCustom} onChange={(event) => setQuickCharacterCustom(event.target.checked)} disabled={quickCharacterBusy || Boolean(pendingRoleToPlace)} /> Cho phép trẻ thay bằng nhân vật của mình</label>
+            <label className="editor-checkbox"><input type="checkbox" checked={quickCharacterCanFly} onChange={(event) => setQuickCharacterCanFly(event.target.checked)} disabled={quickCharacterBusy || Boolean(pendingRoleToPlace)} /> Có thể bay</label>
+            <label className="editor-checkbox"><input type="checkbox" checked={quickCharacterCanSwim} onChange={(event) => setQuickCharacterCanSwim(event.target.checked)} disabled={quickCharacterBusy || Boolean(pendingRoleToPlace)} /> Có thể bơi</label>
+          </div>
+          <div className="story-character-image-column">
+            <h3>Hình ảnh nhân vật</h3>
             <div className="story-character-quick-asset"><AssetPicker assets={assets} id="story-quick-character-asset" label="Ảnh nhân vật từ kho tư liệu" category="" value={quickCharacterAssetId} allowUpload={false} allowEmpty={false} disabled={quickCharacterBusy} showUploadHint={false} onChange={(assetId) => { setQuickCharacterAssetId(assetId); setQuickCharacterFile(null); setQuickCharacterError(""); }} /></div>
             {featureApiModes.content === "real" && <><div className="story-character-file-field"><span>Hoặc tải ảnh từ máy</span><div className={`story-character-file-control${quickCharacterBusy ? " is-disabled" : ""}`}><input id="story-quick-character-file" className="story-character-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={selectQuickCharacterFile} disabled={quickCharacterBusy} /><label className="story-character-file-trigger" htmlFor="story-quick-character-file"><UploadSimple size={15} aria-hidden="true" />{quickCharacterFile ? "Đổi ảnh" : "Chọn ảnh"}</label><span className="story-character-file-name" aria-live="polite">{quickCharacterFile?.name || "Chưa chọn tệp ảnh"}</span></div></div>{quickCharacterPreviewUrl && <div className="story-character-quick-preview"><img src={quickCharacterPreviewUrl} alt={`Nhân vật ${quickCharacterName.trim() || "mới"}`} /></div>}</>}
-          </>}
+          </div>
+          </div>}
           {quickCharacterError && <p className="editor-field-error" role="alert">{quickCharacterError}</p>}
           {quickCharacterNeedsReload && <p className="editor-help" role="status">Tải lại truyện để đồng bộ danh sách nhân vật trước khi tiếp tục.</p>}
-          <div className="asset-picker-dialog-actions"><button className="workspace-button workspace-button-quiet" type="button" onClick={closeQuickCharacterDialog} disabled={quickCharacterBusy}>Hủy</button><button className="workspace-button" type="submit" disabled={quickCharacterBusy || mutation.isPending || importBusy || mutationOutcomeBlocked || slotsUnavailable || quickCharacterNeedsReload}>{quickCharacterBusy ? "Đang lưu…" : pendingRoleToPlace ? "Thử đặt lên trang" : "Tạo và đặt lên trang"}</button></div>
+          <div className="asset-picker-dialog-actions"><button className="workspace-button workspace-button-quiet" type="button" onClick={closeQuickCharacterDialog} disabled={quickCharacterBusy}>Hủy</button><button className="workspace-button" type="submit" disabled={quickCharacterBusy || mutation.isPending || importBusy || mutationOutcomeBlocked || slotsUnavailable || quickCharacterNeedsReload}>{quickCharacterBusy ? "Đang lưu…" : editingCharacter ? "Lưu thay đổi" : pendingRoleToPlace ? "Thử đặt lên trang" : "Tạo và đặt lên trang"}</button></div>
         </form>
       </section>
     </div>}

@@ -95,7 +95,7 @@ export const authService = {
         throw new ApiError({
           status: 502,
           code: "AUTH_TOKEN_PAIR_MISSING",
-          message: "Backend chưa trả đủ access token và refresh token.",
+          message: "Chưa thể hoàn tất đăng nhập. Vui lòng thử lại.",
         });
       }
       setTokenPair({ accessToken, refreshToken }, rememberSession);
@@ -118,7 +118,7 @@ export const authService = {
       }
       throw error;
     }
-    if (!user) throw new Error("Backend chưa trả thông tin tài khoản sau khi đăng nhập.");
+    if (!user) throw new Error("Chưa thể tải thông tin tài khoản. Vui lòng thử lại.");
     storeSessionUser(user, rememberSession);
     return user;
   },
@@ -127,7 +127,7 @@ export const authService = {
       throw new ApiError({
         status: 501,
         code: "CHILD_LOGIN_UNAVAILABLE_IN_MOCK_MODE",
-        message: "Đăng nhập tài khoản trẻ em chỉ khả dụng khi kết nối Backend.",
+        message: "Hiện chưa thể đăng nhập tài khoản của bé tại đây.",
       });
     }
     return this.login({ ...credentials, loginType: "child" });

@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
-import { ArrowClockwise, Check, Clock, MagnifyingGlass, Plus, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, Clock, Hash, MagnifyingGlass, Plus, Prohibit, ShieldCheck, Stack, WarningCircle, X } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { moderationRuleService, isModerationOwner, moderationRuleStatuses, moderationStatus, wf05ApiEnabled } from "../services/moderationRuleService";
+import { findModerationDuplicate, normalizeModerationValue } from "../services/moderationDuplicates";
 import "../../admin/admin.css";
+import "../moderation.css";
 
 const kinds = {
   restrictedKeywords: { label: "Từ khóa hạn chế", valueLabel: "Từ khóa", placeholder: "Nhập từ hoặc cụm từ cần hạn chế" },
@@ -18,11 +20,10 @@ const enumOptions = {
   status: { label: "Trạng thái", options: [[0, "Bản nháp"], [1, "Chờ duyệt"]] },
 };
 const blankForm = { value: "", description: "" };
-const activeStatuses = new Set([0, 1, 2]);
 const emptyItems = [];
 
 function normalizeValue(value) {
-  return String(value || "").normalize("NFC").trim().toLocaleLowerCase("vi");
+  return normalizeModerationValue(value);
 }
 
 function valueOf(kind, item) {
@@ -97,6 +98,9 @@ function matchesPayload(kind, item, payload) {
 async function saveAndVerify({ kind, id, payload, userId }) {
   let accepted = false;
   try {
+    const items = await moderationRuleService.list({ kind });
+    const duplicate = findModerationDuplicate(items, kind, valueOf(kind, payload), id);
+    if (duplicate) throw new Error(`“${valueOf(kind, duplicate)}” đã tồn tại. Không thể gửi nội dung trùng.`);
     if (id) {
       const latest = await moderationRuleService.get({ kind, id });
       if (!isModerationOwner(latest, userId)) throw new Error("Không xác minh được người tạo bản ghi. Thao tác đã bị khóa.");
@@ -171,9 +175,7 @@ export default function ContentModerationPage() {
   );
   const activeCount = query.isError ? "—" : query.data ? activeItems.length : "…";
   const duplicate = useMemo(() => {
-    const target = normalizeValue(form.value);
-    if (!target) return null;
-    return allItems.find((item) => item.id !== editor?.id && activeStatuses.has(moderationStatus(item)) && normalizeValue(valueOf(kind, item)) === target) || null;
+    return findModerationDuplicate(allItems, kind, form.value, editor?.id);
   }, [allItems, editor?.id, form.value, kind]);
 
   function openEditor(item = null) {
@@ -207,9 +209,7 @@ export default function ContentModerationPage() {
 
   function sendDraft(item) {
     const itemForm = formFromItem(kind, item);
-    const duplicateItem = allItems.find((candidate) => candidate.id !== item.id
-      && activeStatuses.has(moderationStatus(candidate))
-      && normalizeValue(valueOf(kind, candidate)) === normalizeValue(itemForm.value));
+    const duplicateItem = findModerationDuplicate(allItems, kind, itemForm.value, item.id);
     if (duplicateItem) {
       setNotice(`Chưa gửi: nội dung này đã tồn tại với trạng thái “${moderationRuleStatuses[moderationStatus(duplicateItem)]}”.`);
       return;
@@ -226,26 +226,26 @@ export default function ContentModerationPage() {
     }
   }
 
-  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><h1>Nội dung cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>WF-05 đang khóa</strong><p>Backend hiện chưa xác nhận owner scope và áp dụng keyword theo trạng thái Active. Bật API chỉ sau khi các điều kiện này được kiểm tra trên môi trường thử nghiệm.</p></section></main>;
+  if (!wf05ApiEnabled) return <main className="workspace-dashboard wf05-page"><header className="workspace-page-heading"><div><h1>Nội dung cấm</h1></div><Prohibit size={42} className="admin-heading-icon" aria-hidden="true" /></header><section className="wf05-reconcile"><strong>Chưa thể dùng tính năng này</strong><p>Việc quản lý nội dung cấm đang tạm dừng. Vui lòng quay lại sau.</p></section></main>;
   return (
     <main className="workspace-dashboard wf05-page">
       <header className="workspace-page-heading">
-        <div><h1>Nội dung cấm</h1></div>
-        <Prohibit size={42} className="admin-heading-icon" aria-hidden="true" />
+        <div><p className="workspace-eyebrow">KIỂM DUYỆT NỘI DUNG</p><h1>Nội dung cấm</h1><p>Quản lý từ khóa và chủ đề để xây dựng kho truyện an toàn cho trẻ.</p></div>
+        <span className="wf05-heading-mark"><ShieldCheck size={32} weight="duotone" aria-hidden="true" /></span>
       </header>
 
       <nav className="wf05-tabs" aria-label="Loại đề xuất">
-        {Object.entries(kinds).map(([key, value]) => <button key={key} type="button" aria-pressed={kind === key} disabled={unresolved || saveMutation.isPending} onClick={() => { setKind(key); setActiveSearch(""); setEditor(null); setNotice(""); saveMutation.reset(); }}>{value.label}</button>)}
+        {Object.entries(kinds).map(([key, value]) => <button key={key} type="button" aria-pressed={kind === key} disabled={unresolved || saveMutation.isPending} onClick={() => { setKind(key); setActiveSearch(""); setEditor(null); setNotice(""); saveMutation.reset(); }}>{key === "restrictedKeywords" ? <Hash size={19} aria-hidden="true" /> : <Stack size={19} aria-hidden="true" />}{value.label}</button>)}
       </nav>
 
       <section className="wf05-list-panel" aria-labelledby="wf05-list-title">
-        <div className="wf05-section-heading"><div><p className="workspace-eyebrow">CÁ NHÂN</p><h2 id="wf05-list-title">Đề xuất của tôi</h2></div><button className="workspace-button" type="button" onClick={() => openEditor()} disabled={unresolved || saveMutation.isPending}><Plus size={17} aria-hidden="true" /> Tạo đề xuất</button></div>
+        <div className="wf05-section-heading"><div><p className="workspace-eyebrow">CÁ NHÂN</p><h2 id="wf05-list-title">Đề xuất của tôi</h2><p className="wf05-section-description">Theo dõi bản nháp và kết quả duyệt đề xuất của bạn.</p></div><button className="workspace-button" type="button" onClick={() => openEditor()} disabled={unresolved || saveMutation.isPending}><Plus size={17} aria-hidden="true" /> Tạo đề xuất</button></div>
         {query.isPending ? <p className="wf05-muted" role="status">Đang tải đề xuất của bạn…</p> : query.isError ? <p className="wf05-muted" role="status">Chưa tải được đề xuất. Hãy thử lại ở phần danh mục đang áp dụng bên dưới.</p> : ownItems.length ? <div className="wf05-rule-list">{ownItems.map((item) => {
           const status = moderationStatus(item);
           const editable = status === 0 && !unresolved;
-          return <article className="wf05-rule-row" key={item.id}>
+          return <article className={`wf05-rule-row wf05-status-${status ?? "unknown"}`} key={item.id}>
             <div className="wf05-rule-copy"><div className="wf05-rule-meta"><StatusBadge value={String(status ?? "unknown")} label={status == null ? "Chưa xác định" : moderationRuleStatuses[status]} tone={status === 2 ? "success" : status === 1 ? "gold" : "neutral"} /><span>{createdAt(item)}</span></div><h3>{valueOf(kind, item) || "Chưa có nội dung"}</h3><p>{item.description || "Không có mô tả."}</p>{status === 3 && <small>Quy tắc đã ngưng áp dụng.</small>}</div>
-            <div className="wf05-rule-actions">{editable ? <><button className="workspace-button workspace-button-quiet" type="button" onClick={() => openEditor(item)} disabled={saveMutation.isPending}>Sửa nháp</button><button className="workspace-button" type="button" onClick={() => sendDraft(item)} disabled={saveMutation.isPending || unresolved}>Gửi duyệt</button></> : status === 1 ? <span className="wf05-muted"><Clock size={15} aria-hidden="true" /> Đang chờ Admin</span> : null}</div>
+            {(editable || status === 1) && <div className="wf05-rule-actions">{editable ? <><button className="workspace-button workspace-button-quiet" type="button" onClick={() => openEditor(item)} disabled={saveMutation.isPending}>Sửa nháp</button><button className="workspace-button" type="button" onClick={() => sendDraft(item)} disabled={saveMutation.isPending || unresolved}>Gửi duyệt</button></> : <span className="wf05-muted"><Clock size={15} aria-hidden="true" /> Đang chờ Admin</span>}</div>}
           </article>;
         })}</div> : <div className="wf05-empty"><Prohibit size={25} aria-hidden="true" /><h3>Chưa có đề xuất của bạn</h3></div>}
       </section>
@@ -255,6 +255,7 @@ export default function ContentModerationPage() {
           <div>
             <p className="workspace-eyebrow">DÙNG CHUNG</p>
             <h2 id="wf05-active-title">Danh mục đang áp dụng <span className="wf05-active-count">{activeCount}</span></h2>
+            <p className="wf05-section-description">Các quy tắc đã được duyệt và dùng chung trong kho truyện.</p>
           </div>
         </div>
         <label className="wf05-active-search">

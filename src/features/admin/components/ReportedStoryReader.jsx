@@ -18,7 +18,7 @@ export default function ReportedStoryReader({ story, singlePage = false }) {
     </div>
     {Number(story.expectedPageCount) > pages.length && <p className="admin-report-reader-warning" role="alert">Đã tải {pages.length} / {story.expectedPageCount} trang theo thông tin truyện. Dữ liệu hiện chưa đủ để xem xét toàn bộ truyện.</p>}
     <ParentReaderStage key={page.id} story={story} page={page}
-      renderNarration={({ isPlaying, playheadMs }) => <StoryReaderTextPanel page={page} vocabulary={[]} isPlaying={isPlaying} playheadMs={playheadMs} />} />
+      renderNarration={({ isPlaying, playheadMs }) => <StoryReaderTextPanel page={page} vocabulary={story.vocabulary || []} isPlaying={isPlaying} playheadMs={playheadMs} />} />
     {!singlePage && <nav className="admin-report-reader-navigation" aria-label="Điều hướng trang truyện">
       <button className="workspace-button workspace-button-quiet" type="button" disabled={current === 0} onClick={() => setIndex(current - 1)}><ArrowLeft size={18} /> Trang trước</button>
       <label><span>Chọn trang</span><select aria-label="Chọn trang truyện" value={current} onChange={event => setIndex(Number(event.target.value))}>{pages.map((item, position) => <option key={item.id} value={position}>Trang {position + 1}</option>)}</select></label>

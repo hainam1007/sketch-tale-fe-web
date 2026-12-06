@@ -329,7 +329,6 @@ export function AdminContentReportDetailPage() {
 
   const [feedback, setFeedback] = useState("");
   const [errorFeedback, setErrorFeedback] = useState("");
-  const [hideReportedStory, setHideReportedStory] = useState(false);
   const [decisionNote, setDecisionNote] = useState("");
 
   const query = useQuery({
@@ -346,14 +345,13 @@ export function AdminContentReportDetailPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ nextStatus, hideStory, restoreOwner = false }) =>
+    mutationFn: ({ nextStatus, restoreOwner = false }) =>
       adminService.updateContentReportStatus({
         reportId,
         targetType: query.data?.targetType,
         targetId: query.data?.targetId,
         reason: query.data?.reason,
         status: nextStatus,
-        hideStory,
         restoreTargetOwner: restoreOwner,
         decisionNote,
       }),
@@ -389,7 +387,7 @@ export function AdminContentReportDetailPage() {
       setFeedback(variables.restoreOwner
         ? "Đã mở khóa tài khoản chủ truyện. Người dùng có thể đăng nhập lại."
         : variables.nextStatus === 2
-        ? `${variables.hideStory ? "Đã ẩn truyện và giải quyết báo cáo" : "Đã giải quyết báo cáo"}.`
+        ? "Đã giải quyết báo cáo."
         : variables.nextStatus === 3
           ? "Đã bác bỏ báo cáo; nội dung được giữ nguyên."
           : "Đã nhận báo cáo để xem xét.");
@@ -555,11 +553,7 @@ export function AdminContentReportDetailPage() {
             {Number(item.status) === 2 && item.canRestoreTargetOwner && item.targetOwnerLockedOut && <button className="workspace-button workspace-button-quiet" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending} onClick={() => updateMutation.mutate({ nextStatus: 2, restoreOwner: true })}>Mở khóa tài khoản chủ truyện</button>}
             {item.status === 1 && <>
               <label className="admin-report-decision-field" htmlFor="report-decision-note">Ghi chú (bắt buộc)<textarea id="report-decision-note" rows={2} maxLength={1000} value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} /></label>
-              {Number(item.targetType) === 1 && <label className="admin-report-hide-story-option">
-                <input type="checkbox" checked={hideReportedStory} disabled={unknownOutcome || updateMutation.isPending} onChange={(event) => setHideReportedStory(event.target.checked)} />
-                <span><strong>Ẩn truyện khi xác nhận</strong><small>Truyện sẽ không còn hiển thị cho người dùng.</small></span>
-              </label>}
-              <button className="workspace-button" type="button" disabled={unknownOutcome || reviewContextPending || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2, hideStory: Number(item.targetType) === 1 ? hideReportedStory : undefined })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : hideReportedStory && Number(item.targetType) === 1 ? "Xác nhận & ẩn truyện" : "Xác nhận xử lý"}</button>
+              <button className="workspace-button" type="button" disabled={unknownOutcome || reviewContextPending || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2 })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : "Xác nhận xử lý"}</button>
               <button className="workspace-button workspace-button-danger" type="button" disabled={unknownOutcome || reviewContextPending || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 3 })}><X size={16} aria-hidden="true" /> Từ chối</button>
             </>}
             {[2, 3].includes(Number(item.status)) && <p className="admin-report-closed-note">Báo cáo đã kết thúc. Hồ sơ được giữ trong lịch sử kiểm duyệt và không còn nằm trong hàng chờ xử lý.</p>}

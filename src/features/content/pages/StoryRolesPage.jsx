@@ -1,3 +1,4 @@
+import { CHARACTER_CATEGORIES, normalizeCharacterCategory, characterCategoryLabel } from "../utils/characterCategory";
 import { useEffect, useState } from "react";
 import { ArrowRight, FloppyDisk, PencilSimple, Plus, Trash, UserCircle, X } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
@@ -10,8 +11,7 @@ import { contentService } from "../services/contentService";
 import { validateAssetFile } from "../services/assetService";
 import { featureApiModes } from "../../../lib/api/featureApi";
 
-const emptyRole = { name: "", custom: true, sensitive: false, defaultAssetId: "", defaultAssetUrl: "", defaultAssetFileName: "", storyRoleType: undefined, status: undefined };
-const roleTypes = [[0, "Nhân vật chính"], [1, "Bạn đồng hành"], [2, "Nhân vật hỗ trợ"], [3, "Khác"]];
+const emptyRole = { name: "", category: undefined, canFly: false, canSwim: false, custom: true, sensitive: false, defaultAssetId: "", defaultAssetUrl: "", defaultAssetFileName: "", storyRoleType: 0, status: undefined };
 const emptySlot = { pageId: "", x: 50, y: 50, scale: 1, flip: false, layer: 1 };
 
 function pageLabel(pages, pageId) {
@@ -20,6 +20,7 @@ function pageLabel(pages, pageId) {
 }
 
 function validateRole(values) {
+  if (normalizeCharacterCategory(values.category) == null) return "Chọn nhóm nhân vật.";
   if (!values.name.trim()) return "Nhập tên nhân vật.";
   if (values.name.trim().length > 60) return "Tên nhân vật tối đa 60 ký tự.";
   return "";
@@ -73,7 +74,7 @@ export default function StoryRolesPage() {
   });
   const assets = assetsQuery.data?.items || [];
   const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown);
-  const roleEnumBlocked = featureApiModes.content === "real" && (roleDraft.storyRoleType == null || (editingRoleId && roleDraft.status == null));
+  const roleEnumBlocked = featureApiModes.content === "real" && Boolean(editingRoleId && roleDraft.status == null);
   function slotBaseline() {
     return { ...emptySlot, pageId: story.pages[0]?.id || "" };
   }
@@ -125,7 +126,7 @@ export default function StoryRolesPage() {
     if (editingRoleId === role.id) return;
     if (dirty && editingRoleId !== role.id && !await confirmToast({ title: "Mở nhân vật khác?", message: "Các thay đổi chưa lưu trong biểu mẫu hiện tại sẽ bị bỏ.", confirmLabel: "Mở nhân vật", tone: "danger" })) return;
     setEditingRoleId(role.id);
-    const next = { name: role.name, custom: role.custom !== false, sensitive: Boolean(role.sensitive), defaultAssetId: role.defaultAssetId || "", defaultAssetUrl: role.defaultAssetUrl || "", defaultAssetFileName: "", storyRoleType: role.storyRoleType, status: role.status };
+    const next = { category: normalizeCharacterCategory(role.category), canFly: Boolean(role.canFly), canSwim: Boolean(role.canSwim), description: role.description, name: role.name, custom: role.custom !== false, sensitive: false, defaultAssetId: role.defaultAssetId || "", defaultAssetUrl: role.defaultAssetUrl || "", defaultAssetFileName: "", storyRoleType: 0, status: role.status };
     setRoleFile(null);
     setRoleDraft(next);
     setRoleInitial(next);
@@ -169,11 +170,15 @@ export default function StoryRolesPage() {
         <h3>{editingRoleId ? "Sửa nhân vật" : "Thêm nhân vật"}</h3>
         <div className="editor-form-grid">
           <EditorField label="Tên nhân vật" name="role-name" required value={roleDraft.name} onChange={(value) => updateRole("name", value)} placeholder="Ví dụ: Bobby" />
-          {featureApiModes.content === "real" && <label className="editor-field"><span>Loại nhân vật <b className="editor-required-mark" aria-hidden="true">*</b></span><select required value={roleDraft.storyRoleType ?? ""} onChange={(event) => updateRole("storyRoleType", event.target.value === "" ? undefined : Number(event.target.value))}><option value="">Chọn loại</option>{roleTypes.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>}
+          <label className="editor-field"><span>Nhóm nhân vật <b className="editor-required-mark">*</b></span><select required value={roleDraft.category ?? ""} onChange={(event) => updateRole("category", normalizeCharacterCategory(event.target.value))}><option value="">Chọn nhóm nhân vật</option>{CHARACTER_CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <div className="editor-field"><AssetPicker assets={assets} id="story-editor-role-asset" label="Tư thế mặc định" category="character" value={roleDraft.defaultAssetId} allowLocalAssets={featureApiModes.content !== "real"} allowUpload={featureApiModes.content !== "real"} onChange={(value) => updateRole("defaultAssetId", value)} /></div>
           {featureApiModes.content === "real" && <label className="editor-field"><span>Tải ảnh nhân vật lên</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { const file = event.target.files?.[0] || null; const errors = file ? validateAssetFile(file, "image") : {}; if (Object.keys(errors).length) { setLocalError(Object.values(errors)[0]); event.target.value = ""; return; } setRoleFile(file); updateRole("defaultAssetFileName", file?.name || ""); }} /></label>}
         </div>
-        <div className="editor-checkboxes"><label className="editor-checkbox"><input type="checkbox" checked={roleDraft.custom} onChange={(event) => updateRole("custom", event.target.checked)} /> Nhân vật riêng của truyện</label><label className="editor-checkbox"><input type="checkbox" checked={roleDraft.sensitive} onChange={(event) => updateRole("sensitive", event.target.checked)} /> Nội dung nhạy cảm</label></div>
+        <div className="editor-checkboxes"><label className="editor-checkbox"><input type="checkbox" checked={roleDraft.custom} onChange={(event) => updateRole("custom", event.target.checked)} /> Cho phép trẻ thay bằng nhân vật của mình</label></div>
+        <div className="editor-checkboxes">
+          <label className="editor-checkbox"><input type="checkbox" checked={roleDraft.canFly} onChange={(event) => updateRole("canFly", event.target.checked)} /> Có thể bay</label>
+          <label className="editor-checkbox"><input type="checkbox" checked={roleDraft.canSwim} onChange={(event) => updateRole("canSwim", event.target.checked)} /> Có thể bơi</label>
+        </div>
         {roleEnumBlocked && <p className="editor-help" role="status">{editingRoleId && roleDraft.status == null ? "Không thể lưu thay đổi nhân vật lúc này." : "Chọn loại nhân vật trước khi lưu."}</p>}
         <div className="editor-form-actions"><button className="workspace-button" type="button" onClick={saveRole} disabled={mutation.isPending || mutationOutcomeBlocked || roleEnumBlocked}><FloppyDisk size={16} aria-hidden="true" /> {editingRoleId ? "Lưu nhân vật" : "Thêm nhân vật"}</button>
         {editingRoleId && <button className="workspace-button workspace-button-quiet" type="button" onClick={async () => { if (JSON.stringify(roleDraft) !== JSON.stringify(roleInitial) && !await confirmToast({ title: "Hủy sửa nhân vật?", message: "Các thay đổi chưa lưu của nhân vật sẽ bị bỏ.", confirmLabel: "Hủy sửa", tone: "danger" })) return; setEditingRoleId(null); setRoleDraft(emptyRole); setRoleInitial(emptyRole); setRoleFile(null); }}><X size={16} aria-hidden="true" /> Hủy sửa</button>}</div>
@@ -182,7 +187,7 @@ export default function StoryRolesPage() {
       {localError && <div className="editor-mutation-message editor-mutation-error" role="alert"><span>{localError}</span></div>}
       {story.roles.length ? <div className="role-list">{story.roles.map((role) => (
         <article className="role-card" key={role.id}>
-          <div className="role-card-heading"><div><span className="editor-item-index">NHÂN VẬT</span><h3>{role.name}</h3><p>{role.custom ? "Nhân vật riêng của truyện" : "Nhân vật có sẵn"}{role.sensitive ? " · nhạy cảm" : ""}</p></div><div className="editor-item-actions"><button className="icon-button" type="button" aria-label={`Sửa nhân vật ${role.name}`} onClick={() => beginRoleEdit(role)} disabled={mutation.isPending || mutationOutcomeBlocked}><PencilSimple size={17} aria-hidden="true" /></button><button className="icon-button icon-button-danger" type="button" aria-label={`Xóa nhân vật ${role.name}`} title={role.slots?.length ? "Gỡ các vị trí khỏi trang trước khi xóa" : "Xóa nhân vật"} onClick={() => deleteRole(role)} disabled={mutation.isPending || mutationOutcomeBlocked || Boolean(role.slots?.length)}><Trash size={17} aria-hidden="true" /></button></div></div>
+          <div className="role-card-heading"><div><span className="editor-item-index">NHÂN VẬT</span><h3>{role.name}</h3><p>{characterCategoryLabel(role.category)} · {role.custom ? "Cho phép thay thế" : "Nhân vật cố định"}{role.canFly ? " · có thể bay" : " · không bay"}{role.canSwim ? " · có thể bơi" : " · không bơi"}{role.sensitive ? " · cần phụ huynh duyệt" : ""}</p></div><div className="editor-item-actions"><button className="icon-button" type="button" aria-label={`Sửa nhân vật ${role.name}`} onClick={() => beginRoleEdit(role)} disabled={mutation.isPending || mutationOutcomeBlocked}><PencilSimple size={17} aria-hidden="true" /></button><button className="icon-button icon-button-danger" type="button" aria-label={`Xóa nhân vật ${role.name}`} title={role.slots?.length ? "Gỡ các vị trí khỏi trang trước khi xóa" : "Xóa nhân vật"} onClick={() => deleteRole(role)} disabled={mutation.isPending || mutationOutcomeBlocked || Boolean(role.slots?.length)}><Trash size={17} aria-hidden="true" /></button></div></div>
           <div className="slot-list">{role.slots?.length ? role.slots.map((slot) => <div className="slot-row" key={slot.id}><span><strong>{pageLabel(story.pages, slot.pageId)}</strong><small>Ngang {slot.x}% · dọc {slot.y}% · kích thước {slot.scale} · lớp {slot.layer}{slot.flip ? " · lật ngang" : ""}</small></span><div className="slot-row-actions"><Link className="workspace-text-link" to={`/content/stories/${storyId}/pages?pageId=${encodeURIComponent(slot.pageId)}&slotId=${encodeURIComponent(slot.id)}`}><ArrowRight size={14} aria-hidden="true" /> Mở vị trí trên trang</Link><button className="icon-button icon-button-danger" type="button" aria-label={`Xóa vị trí ${role.name} khỏi ${pageLabel(story.pages, slot.pageId)}`} disabled={mutation.isPending || mutationOutcomeBlocked} onClick={() => deleteSlot(role, slot)}><Trash size={16} aria-hidden="true" /></button></div></div>) : <p className="editor-help">Nhân vật này chưa được đặt lên trang nào.</p>}</div>
           {availablePages().length ? <SlotForm roleId={role.id} values={slotFor(role.id)} pages={availablePages()} onChange={(name, value) => updateSlot(role.id, name, value)} onSubmit={() => addSlot(role.id)} isSaving={mutation.isPending || mutationOutcomeBlocked} /> : null}
         </article>

@@ -101,7 +101,7 @@ export default function ResetPasswordPage() {
           </div>
         ) : !isRealApi ? (
           <div className="auth-reset-unavailable" role="status">
-            <p>Chức năng này chỉ hoạt động khi kết nối API thật. Bản demo không lưu mật khẩu.</p>
+            <p>Hiện chưa thể đặt lại mật khẩu tại đây. Vui lòng thử lại sau.</p>
             <Link className="button auth-submit auth-verify-link" to="/auth/login">Quay lại đăng nhập <ArrowRight size={20} aria-hidden="true" /></Link>
           </div>
         ) : (

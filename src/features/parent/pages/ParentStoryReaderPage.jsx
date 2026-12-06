@@ -216,7 +216,7 @@ function Reader() {
         <section className="family-panel parent-reader-message" role="status">
           <BookOpen size={32} aria-hidden="true" />
           <h2>Chưa bật API thư viện truyện</h2>
-          <p>Màn đọc cần chế độ API thật để tải nội dung truyện.</p>
+          <p>Hiện chưa thể mở truyện này. Vui lòng thử lại sau.</p>
           <Link className="workspace-button" to={returnTo}>Quay lại thư viện</Link>
         </section>
       ) : isLive && storyQuery.isPending ? (

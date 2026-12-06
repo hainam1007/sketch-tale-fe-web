@@ -172,7 +172,7 @@ export function uploadAsset({ file, signal, category = ASSET_CATEGORIES.BACKGROU
     return contentRequest({ path: uploadPath, method: "POST", body: backendBody, signal }).then(async (response) => {
       const url = response?.imageUrl ?? response?.ImageUrl;
       if (typeof url !== "string" || !url.trim()) {
-        throw new ApiError({ status: 502, code: "CONTENT_ASSET_UPLOAD_RESPONSE_INVALID", message: "Backend không trả về đường dẫn ảnh đã tải lên." });
+        throw new ApiError({ status: 502, code: "CONTENT_ASSET_UPLOAD_RESPONSE_INVALID", message: "Chưa thể xác nhận ảnh đã tải lên. Vui lòng kiểm tra thư viện trước khi thử lại." });
       }
       const id = `cloudinary-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
       const asset = {
@@ -230,7 +230,7 @@ export function uploadContentAudio({ file, signal }) {
   }).then((response) => {
     const url = response?.audioUrl ?? response?.AudioUrl;
     if (typeof url !== "string" || !url.trim()) {
-      throw new ApiError({ status: 502, code: "CONTENT_AUDIO_UPLOAD_RESPONSE_INVALID", message: "Backend không trả về đường dẫn âm thanh đã tải lên." });
+      throw new ApiError({ status: 502, code: "CONTENT_AUDIO_UPLOAD_RESPONSE_INVALID", message: "Chưa thể xác nhận âm thanh đã tải lên. Vui lòng kiểm tra trước khi thử lại." });
     }
     return {
       id: `audio-upload-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`,
@@ -349,7 +349,7 @@ export async function listAssets({ signal, lightweight = false } = {}) {
 export async function deleteAsset(asset) {
   if (!asset?.id) throw new Error("Không tìm thấy ảnh cần xóa.");
   if (featureApiModes.content === "real" && asset.source === "cloudinary") {
-    throw new ApiError({ status: 501, code: "CONTENT_ASSET_REGISTRY_UNAVAILABLE", message: "Tư liệu đã tải lên máy chủ đang được dùng ở chế độ chỉ đọc. Backend chưa có API thư viện để xóa an toàn." });
+    throw new ApiError({ status: 501, code: "CONTENT_ASSET_REGISTRY_UNAVAILABLE", message: "Chưa thể xóa ảnh đã tải lên lúc này. Ảnh vẫn được giữ trong thư viện." });
   }
   const request = asset.local || asset.source === "mock" ? mockRequest : contentRequest;
   const removed = await request({ path: `/content/assets/${asset.id}`, method: "DELETE" });

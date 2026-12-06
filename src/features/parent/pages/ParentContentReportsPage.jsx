@@ -72,7 +72,7 @@ export default function ParentContentReportsPage() {
       {moduleApiModes.parentContentReports !== "real" ? (
         <section className="parent-content-reports-state">
           <h2>Trang báo cáo chưa khả dụng</h2>
-          <p>API báo cáo nội dung chưa được bật cho môi trường này.</p>
+          <p>Hiện chưa thể gửi báo cáo nội dung. Vui lòng thử lại sau.</p>
         </section>
       ) : query.isPending ? <LoadingState label="Đang tải báo cáo" /> : query.isError ? (
         <ErrorState title="Không thể tải báo cáo" message={query.error.message} onRetry={() => query.refetch()} />

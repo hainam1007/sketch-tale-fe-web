@@ -183,7 +183,7 @@ export default function ProfilePage() {
             {passwordField("confirm", "Nhập lại mật khẩu mới", "new-password")}
             <div className="profile-password-feedback" role={passwordMessageType} aria-live="polite">{passwordMessage && <p>{passwordMessage}</p>}</div>
             <button className="workspace-button" type="submit" disabled={isChangingPassword}>{isChangingPassword ? "Đang cập nhật..." : "Đổi mật khẩu"}</button>
-          </form> : <p className="profile-password-unavailable" role="status">Đổi mật khẩu sẽ khả dụng khi kết nối API thật. Bản demo không lưu thông tin mật khẩu.</p>)}
+          </form> : <p className="profile-password-unavailable" role="status">Hiện chưa thể đổi mật khẩu tại đây. Vui lòng thử lại sau.</p>)}
         </div>
       </section>
     </div>

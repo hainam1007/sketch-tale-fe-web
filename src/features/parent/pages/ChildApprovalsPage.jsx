@@ -26,9 +26,9 @@ function LiveApprovalsRoute() {
     return (
       <div className="parent-approval-page">
         <header className="parent-feature-heading">
-          <div><p className="workspace-eyebrow">PHỤ HUYNH / PHÊ DUYỆT</p><h2>Inbox thật cần hồ sơ bé từ Backend</h2><p>Đang hiển thị hồ sơ mẫu. Bật Parent profile API cùng với approval API để dùng đúng ChildProfile ID.</p></div>
+          <div><p className="workspace-eyebrow">PHỤ HUYNH / PHÊ DUYỆT</p><h2>Yêu cầu cần xem xét</h2><p>Đây là dữ liệu minh họa. Yêu cầu thực tế của bé sẽ xuất hiện trong khu vực phê duyệt của gia đình.</p></div>
         </header>
-        <section className="approval-detail-card" role="status">Chưa gửi yêu cầu nào tới Backend.</section>
+        <section className="approval-detail-card" role="status">Chưa có yêu cầu nào cần xem xét.</section>
       </div>
     );
   }

@@ -42,11 +42,11 @@ function mapSubscription(value, expectedParentProfileId) {
   if (!isUsableId(id) || !sameId(parentProfileId, expectedParentProfileId)) {
     throw apiError(
       "PARENT_SUBSCRIPTION_OWNER_MISMATCH",
-      "Backend trả về đăng ký không thuộc hồ sơ phụ huynh hiện tại.",
+      "Không thể hiển thị gói của hồ sơ này. Hãy tải lại trang hoặc liên hệ hỗ trợ.",
     );
   }
   if (!status) {
-    throw apiError("PARENT_SUBSCRIPTION_RESPONSE_INVALID", "Backend trả về trạng thái đăng ký không hợp lệ.");
+    throw apiError("PARENT_SUBSCRIPTION_RESPONSE_INVALID", "Chưa thể xác định trạng thái gói. Hãy tải lại trang.");
   }
 
   return {
@@ -107,7 +107,7 @@ export const parentSubscriptionService = {
     });
     assertSameSession(initialPair);
     if (!Array.isArray(rows)) {
-      throw apiError("PARENT_SUBSCRIPTION_LIST_INVALID", "Backend trả về danh sách đăng ký không đúng định dạng.");
+      throw apiError("PARENT_SUBSCRIPTION_LIST_INVALID", "Chưa thể hiển thị các gói đã đăng ký. Hãy tải lại trang.");
     }
     return rows.map((row) => mapSubscription(row, parentProfileId));
   },

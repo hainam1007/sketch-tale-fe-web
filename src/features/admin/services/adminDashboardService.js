@@ -1,5 +1,49 @@
 import { apiRequest } from "../../../lib/api/httpClient";
 
+// The overview mounts nine independent queries. Bound their network fan-out so
+// the first metrics are not competing with every chart for the same connection.
+const maxDashboardRequests = 3;
+const dashboardQueue = [];
+let activeDashboardRequests = 0;
+
+function cancelledRequest() {
+  return Object.assign(new Error("Request cancelled."), { name: "AbortError" });
+}
+
+function drainDashboardQueue() {
+  while (activeDashboardRequests < maxDashboardRequests && dashboardQueue.length) {
+    dashboardQueue.shift().start();
+  }
+}
+
+function dashboardRequest(options) {
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(cancelledRequest());
+      return;
+    }
+    const onAbort = () => {
+      const index = dashboardQueue.indexOf(task);
+      if (index < 0) return;
+      dashboardQueue.splice(index, 1);
+      reject(cancelledRequest());
+    };
+    const task = {
+      start() {
+        options.signal?.removeEventListener("abort", onAbort);
+        activeDashboardRequests += 1;
+        Promise.resolve().then(() => apiRequest(options)).then(resolve, reject).finally(() => {
+          activeDashboardRequests -= 1;
+          drainDashboardQueue();
+        });
+      },
+    };
+    options.signal?.addEventListener("abort", onAbort, { once: true });
+    dashboardQueue.push(task);
+    drainDashboardQueue();
+  });
+}
+
 const paths = {
   overview: "overview",
   revenue: "revenue",
@@ -45,7 +89,7 @@ function isPublished(status) {
 
 async function getStoriesDashboard(signal, topLimit = 10) {
   const query = new URLSearchParams({ topLimit: String(topLimit) });
-  const value = await apiRequest({
+  const value = await dashboardRequest({
     path: `/admin/dashboard/stories?${query}`,
     signal,
     forceReal: true,
@@ -56,7 +100,7 @@ async function getStoriesDashboard(signal, topLimit = 10) {
 }
 
 async function getStoryCatalog(signal) {
-  const value = await apiRequest({
+  const value = await dashboardRequest({
     path: "/story-template/all-stories",
     signal,
     forceReal: true,
@@ -123,7 +167,7 @@ export const adminDashboardService = {
     }
     if (grouped.has(section) && groupBy) query.set("groupBy", groupBy);
     if (section === "stories") query.set("topLimit", "10");
-    const value = await apiRequest({
+    const value = await dashboardRequest({
       path: `/admin/dashboard/${paths[section]}${query.size ? `?${query}` : ""}`,
       signal,
       forceReal: true,
@@ -153,7 +197,7 @@ export const adminDashboardService = {
     return buildStoryAnalytics(dashboard, catalog);
   },
   async getReports({ signal } = {}) {
-    const value = await apiRequest({
+    const value = await dashboardRequest({
       path: "/content-reports",
       signal,
       forceReal: true,
