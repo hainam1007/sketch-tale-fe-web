@@ -7,7 +7,7 @@ import { contentService } from "../services/contentService";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { ErrorState } from "../../../components/feedback/States";
 import DismissButton from "../../../components/feedback/DismissButton";
-import { consumeApprovedContentEditorNavigation, isContentEditorDirty } from "../hooks/useEditorSaveState";
+import { consumeApprovedContentEditorNavigation, isContentEditorDirty, saveContentEditorChanges } from "../hooks/useEditorSaveState";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import PublishIssues from "../components/PublishIssues";
 import { useConfirmToast } from "../../../components/feedback/useConfirmToast";
@@ -62,43 +62,38 @@ export default function StoryEditorLayout() {
     const currentBlocker = blockerRef.current;
     if (currentBlocker?.state !== "blocked") return;
     if (consumeApprovedContentEditorNavigation()) { currentBlocker.proceed(); return; }
-    if (isStudio) {
-      let active = true;
-      let timerId;
-      const startedAt = Date.now();
-      const waitForAutosave = async () => {
-        if (!active) return;
-        const latestBlocker = blockerRef.current;
-        if (latestBlocker?.state !== "blocked") return;
-        if (!isContentEditorDirty()) { latestBlocker.proceed(); return; }
-        if (Date.now() - startedAt >= 10_000) {
-          const approved = await confirmToast({ title: "Tự động lưu chưa hoàn tất", message: "Một số thay đổi chưa được lưu. Nếu rời trang lúc này, các thay đổi đó sẽ bị bỏ.", confirmLabel: "Rời trang", cancelLabel: "Ở lại", tone: "danger" });
-          if (!active) return;
-          const current = blockerRef.current;
-          if (current?.state !== "blocked") return;
-          if (approved) current.proceed();
-          else current.reset();
-          return;
-        }
-        timerId = window.setTimeout(waitForAutosave, 100);
-      };
-      timerId = window.setTimeout(waitForAutosave, 50);
-      return () => { active = false; window.clearTimeout(timerId); };
-    }
     let active = true;
-    confirmToast({ title: "Rời trang này?", message: "Bạn có thay đổi chưa lưu. Nếu rời trang, các thay đổi này sẽ bị bỏ.", confirmLabel: "Rời trang", cancelLabel: "Ở lại", tone: "danger" }).then((approved) => {
+    const destination = currentBlocker.location?.pathname || "";
+    if (destination === `/content/stories/${storyId}` || destination.startsWith(`/content/stories/${storyId}/`)) {
+      saveContentEditorChanges().then(() => {
+        if (active && blockerRef.current?.state === "blocked") blockerRef.current.proceed();
+      }).catch((error) => {
+        setValidation({ type: "error", message: error.message });
+        if (blockerRef.current?.state === "blocked") blockerRef.current.reset();
+      });
+      return () => { active = false; };
+    }
+    confirmToast({ title: "Lưu thay đổi trước khi rời trang?", message: "Bạn có chỉnh sửa chưa lưu trong truyện này.", confirmLabel: "Lưu và rời trang", cancelLabel: "Ở lại", discardLabel: "Không lưu" }).then(async (answer) => {
       if (!active) return;
-      const latestBlocker = blockerRef.current;
-      if (latestBlocker?.state !== "blocked") return;
-      if (approved) latestBlocker.proceed();
-      else latestBlocker.reset();
+      const current = blockerRef.current;
+      if (current?.state !== "blocked") return;
+      if (!answer) { current.reset(); return; }
+      if (answer === "discard") { current.proceed(); return; }
+      try {
+        await saveContentEditorChanges();
+        if (active && blockerRef.current?.state === "blocked") blockerRef.current.proceed();
+      } catch (error) {
+        setValidation({ type: "error", message: error.message });
+        if (blockerRef.current?.state === "blocked") blockerRef.current.reset();
+      }
     });
     return () => { active = false; };
-  }, [blocker.state, blocker.location?.key, confirmToast, isStudio]);
+  }, [blocker.state, blocker.location?.key, confirmToast, storyId]);
+
   const publishMutation = useMutation({
     mutationFn: () => {
       if (isContentEditorDirty() || hasPendingStoryWork()) throw new Error("Còn thay đổi, thao tác lưu hoặc tải tư liệu chưa hoàn tất. Hãy chờ xong rồi kiểm tra lại trước khi xuất bản.");
-      return contentService.publishStory({ storyId, revision: storyQuery.data?.revision });
+      return contentService.publishStory({ storyId, revision: queryClient.getQueryData(queryKeys.story(user.id, storyId))?.revision });
     },
     scope: { id: storyMutationScope },
     meta: { contentOperation: "publish" },
@@ -131,20 +126,18 @@ export default function StoryEditorLayout() {
     if (publishAttemptRef.current || publishMutation.isPending || mutationOutcomeBlocked) return;
     if (hasLocalOnlyChanges) return setValidation({ type: "error", message: "Một số thay đổi mới chỉ được lưu trên thiết bị, chưa đồng bộ lên máy chủ. Cần đồng bộ đầy đủ trước khi xuất bản." });
     if (hasUnverifiedComposition) return setValidation({ type: "error", message: "Có trang chứa bố cục lỗi, tham chiếu không hợp lệ hoặc chưa tải đủ vị trí nhân vật. Hãy xử lý các trang đó trước khi xuất bản." });
-    if (editorDirty || isContentEditorDirty() || hasPendingStoryWork()) return setValidation({ type: "error", message: "Hãy chờ thao tác lưu/tải lên hoàn tất và lưu mọi thay đổi trước khi xuất bản." });
     if (publishStatusBlocked) return setValidation({ type: "error", message: "Trạng thái truyện hiện tại không được xuất bản. Chỉ Draft, Pending, Active hoặc Archived được chuyển qua luồng publish." });
     publishAttemptRef.current = true;
     setPublishConfirming(true);
     let keepAttemptBlocked = false;
     try {
+      await saveContentEditorChanges();
       const approved = await confirmToast({ title: "Xuất bản truyện?", message: "Truyện sẽ hiển thị với người đọc sau khi xuất bản.", confirmLabel: "Xuất bản" });
       if (!approved) return;
-      if (isContentEditorDirty() || hasPendingStoryWork()) {
-        setValidation({ type: "error", message: "Có thay đổi, thao tác lưu hoặc tải tư liệu phát sinh trong lúc xác nhận. Chưa gửi lệnh xuất bản; hãy lưu xong rồi thử lại." });
-        return;
-      }
+      await saveContentEditorChanges();
       await publishMutation.mutateAsync();
     } catch (error) {
+      setValidation({ type: "error", message: error.message });
       keepAttemptBlocked = Boolean(error?.mutationAccepted || error?.mutationOutcomeUnknown);
     } finally {
       setPublishConfirming(false);
@@ -199,7 +192,7 @@ export default function StoryEditorLayout() {
         </div>
       </div>
       <div className="story-editor-actions">
-        <button className="workspace-button" type="button" onClick={publish} disabled={busy || mutationOutcomeBlocked || editorDirty || hasPendingContentWork || hasLocalOnlyChanges || hasUnverifiedComposition || publishStatusBlocked} title={hasLocalOnlyChanges ? "Có thay đổi chỉ lưu trên thiết bị." : hasUnverifiedComposition ? "Có bố cục hoặc tham chiếu cần xử lý." : mutationOutcomeBlocked ? "Tải lại truyện để kiểm tra trạng thái thao tác trước khi tiếp tục." : publishStatusBlocked ? "Trạng thái hiện tại không được xuất bản." : hasPendingContentWork ? "Chờ lưu và tải tư liệu hoàn tất." : undefined}><Rocket size={17} aria-hidden="true" /> {publishMutation.isPending ? "Đang xuất bản..." : publishConfirming ? "Đang xác nhận..." : "Xuất bản"}</button>
+        <button className="workspace-button" type="button" onClick={publish} disabled={busy || mutationOutcomeBlocked || hasLocalOnlyChanges || hasUnverifiedComposition || publishStatusBlocked} title={hasLocalOnlyChanges ? "Có thay đổi chỉ lưu trên thiết bị." : hasUnverifiedComposition ? "Có bố cục hoặc tham chiếu cần xử lý." : mutationOutcomeBlocked ? "Tải lại truyện để kiểm tra trạng thái thao tác trước khi tiếp tục." : publishStatusBlocked ? "Trạng thái hiện tại không được xuất bản." : hasPendingContentWork ? "Chờ lưu và tải tư liệu hoàn tất." : undefined}><Rocket size={17} aria-hidden="true" /> {publishMutation.isPending ? "Đang xuất bản..." : publishConfirming ? "Đang xác nhận..." : "Xuất bản"}</button>
         {hasLocalOnlyChanges && <details className="story-editor-more"><summary aria-label="Thao tác khác" title="Thao tác khác"><DotsThree size={23} aria-hidden="true" /></summary><div><button className="workspace-button workspace-button-quiet" type="button" onClick={downloadLocalBackup}>Tải bản sao JSON</button><button className="workspace-button workspace-button-danger" type="button" onClick={discardLocalChanges}>Bỏ thay đổi local</button></div></details>}
       </div>
     </header>

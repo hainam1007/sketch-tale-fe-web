@@ -6,6 +6,7 @@ import { mergeContentMockOverlay, mergeMockStoryDraft, readContentMockOverlay, r
 import { normalizeStory } from "../models";
 import { API_STRING_PLACEHOLDER, DEFAULT_STORY_PAGE_BACKGROUND_URL, EMPTY_STORY_COMPOSITION_JSON, hydratePageFromComposition, isApiStringPlaceholder, normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText, parseStoryComposition, serializeCompositionString } from "./storyComposition";
 import { mapVocabularyDto } from "./vocabularyContract";
+import { samePageText } from "./pageReadback";
 
 const contentRequest = (options) => featureApiRequest("content", options);
 
@@ -536,7 +537,7 @@ function sameCompositionValue(left, right) {
   }
 }
 
-function acceptedPageReadbackError(pageId, cause, mismatch = false) {
+function acceptedPageReadbackError(pageId, cause, mismatch = false, fields = []) {
   const error = new ApiError({
     status: 503,
     code: mismatch ? "CONTENT_PAGE_READBACK_MISMATCH" : "CONTENT_PAGE_READBACK_FAILED",
@@ -547,6 +548,10 @@ function acceptedPageReadbackError(pageId, cause, mismatch = false) {
   });
   error.mutationAccepted = true;
   error.pageId = pageId;
+  if (fields.length) {
+    error.mismatchFields = fields;
+    error.message += ` Phần chưa khớp: ${fields.join(", ")}.`;
+  }
   if (cause) error.cause = cause;
   return error;
 }
@@ -593,12 +598,14 @@ async function writeBackendPageAndVerify({ pageId, payload, currentPage, timings
   }
   const expectedText = String(updatePayload.text ?? updatePayload.rawText ?? "");
   const expectedStatus = updatePayload.status;
-  const textMatches = savedPage.rawText === expectedText;
+  const textMatches = samePageText(savedPage.rawText, expectedText);
   const statusMatches = expectedStatus == null || String(savedPage.status) === String(expectedStatus);
   const backgroundMatches = !(payload.backgroundFile instanceof Blob) || (savedPage.backgroundUrl && savedPage.backgroundUrl !== baseline.backgroundUrl);
   const narrationMatches = !(payload.audioFile instanceof Blob) || (savedPage.audioNarrationUrl && savedPage.audioNarrationUrl !== baseline.audioNarrationUrl);
-  if (!textMatches || !statusMatches || !sameCompositionValue(savedPage.compositionJson, expectedComposition) || !backgroundMatches || !narrationMatches) {
-    throw acceptedPageReadbackError(pageId, undefined, true);
+  const compositionMatches = sameCompositionValue(savedPage.compositionJson, expectedComposition);
+  if (!textMatches || !statusMatches || !compositionMatches || !backgroundMatches || !narrationMatches) {
+    const fields = [[textMatches, "nội dung"], [statusMatches, "trạng thái"], [compositionMatches, "bố cục"], [backgroundMatches, "ảnh nền"], [narrationMatches, "lời kể"]].filter(([matches]) => !matches).map(([, label]) => label);
+    throw acceptedPageReadbackError(pageId, undefined, true, fields);
   }
   return savedPage;
 }

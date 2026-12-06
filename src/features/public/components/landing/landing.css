@@ -1272,7 +1272,53 @@
   display: none;
 }
 .landing-hero-illustration {
-  animation: none;
+  animation: landing-hero-float 5s ease-in-out 900ms infinite;
+}
+.landing-art-orbit {
+  position: absolute;
+  inset: 9% 7% 3%;
+  border: 1px dashed #c6a04f;
+  border-radius: 50%;
+  transform: rotate(-14deg);
+  pointer-events: none;
+}
+.landing-art-star {
+  position: absolute;
+  color: #e9b12b;
+  z-index: 2;
+  pointer-events: none;
+  animation: landing-art-twinkle 3s ease-in-out infinite;
+}
+.landing-art-star-one {
+  left: 5%;
+  top: 22%;
+  transform: rotate(-15deg);
+}
+.landing-art-star-two {
+  right: 6%;
+  top: 9%;
+  animation-delay: 600ms;
+}
+.landing-art-star-three {
+  right: 3%;
+  bottom: 22%;
+  animation-delay: 1.2s;
+}
+@keyframes landing-art-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.78) rotate(15deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-illustration,
+  .landing-art-star {
+    animation: none;
+  }
 }
 .landing-section h2 {
   font-size: clamp(40px, 4.5vw, 62px);

@@ -1,3 +1,4 @@
+import { buildDrawnPath } from "../utils/storyPathDrawing";
 import { subtitleAt } from "../utils/storySubtitles";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { evaluateSlotAnimation, pageAnimationClips } from "../utils/storyAnimation";
@@ -21,7 +22,7 @@ function getBackgroundOverflow(imageWidth, imageHeight, stageWidth, stageHeight,
   };
 }
 
-function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionStart, onSlotPositionEnd, onSlotPositionChange, onSlotTransformChange, onBackgroundTransformChange, onBackgroundTransformStart, onBackgroundTransformEnd, selectedSlotId, isPlaying = false, playToken = 0, playheadMs, isDrawingPath = false, pathStartPoint, onPathCommit, onPathCancel, onPathPointChange, onPathPointStart, onPathPointEnd, onPathPointSelect, selectedPathPointIndex, selectedAnimationClipId, showPageText = true, stageSubtitle, showBranding = true, isThumbnail = false }) {
+function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionStart, onSlotPositionEnd, onSlotPositionChange, onSlotTransformChange, onBackgroundTransformChange, onBackgroundTransformStart, onBackgroundTransformEnd, selectedSlotId, onSlotContextMenu, isPlaying = false, playToken = 0, playheadMs, isDrawingPath = false, pathDrawingMode = "freehand", pathStartPoint, onPathCommit, onPathCancel, onPathPointChange, onPathPointStart, onPathPointEnd, onPathPointSelect, selectedPathPointIndex, selectedAnimationClipId, showPageText = true, stageSubtitle, showBranding = true, isThumbnail = false }) {
   const stageRef = useRef(null);
   const backgroundImageRef = useRef(null);
   const backgroundGestureRef = useRef(null);
@@ -223,6 +224,7 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
             aria-label={`Vị trí của nhân vật ${role.name}`}
             data-role-id={role.id}
             data-slot-id={slot.id}
+            onContextMenu={onSlotContextMenu ? (event) => { event.preventDefault(); event.stopPropagation(); onSlotContextMenu(slot.id, event.clientX, event.clientY); } : undefined}
             role={onSlotSelect ? "group" : undefined}
             tabIndex={onSlotSelect ? 0 : undefined}
             data-motion={isPlaying ? motions.map(({ item }) => item.preset).join(" ") : ""}
@@ -268,7 +270,7 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
             } : undefined}
             onPointerCancel={canTransform ? (event) => { if (canvasGestureRef.current?.pointerId === event.pointerId) canvasGestureRef.current = null; onSlotPositionEnd?.(slot.id); } : undefined}
             onLostPointerCapture={canTransform ? (event) => { if (canvasGestureRef.current?.pointerId === event.pointerId) { canvasGestureRef.current = null; onSlotPositionEnd?.(slot.id); } } : undefined}
-            onKeyDown={onSlotSelect ? (event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSlotSelect(slot.id); } } : undefined}
+            onKeyDown={onSlotSelect ? (event) => { if (onSlotContextMenu && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) { event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect(); onSlotContextMenu(slot.id, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2); return; } if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSlotSelect(slot.id); } } : undefined}
           >
             {(roleAsset?.url || !isThumbnail) && <span className="story-preview-slot-visual" style={{ transform: visualTransform }}>{roleAsset?.url ? <AssetImage src={roleAsset.url} alt={role.name} missingLabel={role.name} hideMissingLabel={isThumbnail} /> : <span>{role.name}<small>Thiếu ảnh</small></span>}</span>}
             {canTransform && selectedSlotId === slot.id && <>
@@ -299,13 +301,19 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
         drawingPointerRef.current = event.pointerId;
         const bounds = stageRef.current.getBoundingClientRect();
         const point = { x: Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100)), y: Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100)) };
+        if (pathDrawingMode === "polyline") {
+          setDrawPoints((current) => current.length >= 160 ? current : current.length ? [...current, point] : pathStartPoint ? [pathStartPoint, point] : [point]);
+          return;
+        }
         const start = pathStartPoint && Math.hypot(point.x - pathStartPoint.x, point.y - pathStartPoint.y) > 1 ? pathStartPoint : point;
-        setDrawPoints([start, point]);
+        setDrawPoints(buildDrawnPath(start, point, pathDrawingMode, bounds));
       }} onPointerMove={(event) => {
         if (drawingPointerRef.current !== event.pointerId || !stageRef.current) return;
         const bounds = stageRef.current.getBoundingClientRect();
         const point = { x: Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100)), y: Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100)) };
+        if (pathDrawingMode === "polyline") return;
         setDrawPoints((current) => {
+          if (pathDrawingMode !== "freehand") return buildDrawnPath(current[0], point, pathDrawingMode, bounds);
           const last = current.at(-1);
           if (current.length >= 160 || (last && Math.hypot((point.x - last.x) * bounds.width / 100, (point.y - last.y) * bounds.height / 100) < 3)) return current;
           return [...current, point];
@@ -314,13 +322,14 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
         if (drawingPointerRef.current !== event.pointerId) return;
         drawingPointerRef.current = null;
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        if (pathDrawingMode === "polyline") return;
         const bounds = stageRef.current?.getBoundingClientRect();
         const lastPoint = bounds ? { x: Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100)), y: Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100)) } : null;
-        const points = lastPoint && drawPoints.length < 160 ? [...drawPoints, lastPoint] : drawPoints;
+        const points = pathDrawingMode !== "freehand" && lastPoint && drawPoints[0] ? buildDrawnPath(drawPoints[0], lastPoint, pathDrawingMode, bounds) : lastPoint && drawPoints.length < 160 ? [...drawPoints, lastPoint] : drawPoints;
         if (points.length > 1) onPathCommit?.(points);
         setDrawPoints([]);
       }} onPointerCancel={() => { drawingPointerRef.current = null; setDrawPoints([]); onPathCancel?.(); }}><polyline points={drawPoints.map((point) => `${point.x},${point.y}`).join(" ")} /></svg>}
-      {isDrawingPath && <PathPointsRef points={drawPoints} />}
+      {isDrawingPath && pathDrawingMode === "polyline" ? <div className="story-path-draw-actions"><span>{drawPoints.length} điểm</span><button type="button" disabled={drawPoints.length < 2} onClick={() => setDrawPoints((current) => current.slice(0, -1))}>Bỏ điểm cuối</button><button type="button" disabled={drawPoints.length < 2} onClick={() => { onPathCommit?.(drawPoints); setDrawPoints([]); }}>Hoàn tất</button></div> : isDrawingPath && <PathPointsRef points={drawPoints} />}
     </div>
   );
 }

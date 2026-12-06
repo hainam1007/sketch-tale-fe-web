@@ -1,23 +1,26 @@
+import { subtitleBounds } from "../utils/storySubtitles";
+import { PATH_DRAWING_TOOLS } from "../utils/storyPathDrawing";
 import { useMemo, useRef, useState } from "react";
 import { BezierCurve, Clock, Minus, Pause, Play, Plus, Trash } from "@phosphor-icons/react";
 import DismissButton from "../../../components/feedback/DismissButton";
-import { clipsConflict, createId } from "../utils/storyAnimation";
+import { clipsConflict, createId, nextAnimationStart } from "../utils/storyAnimation";
 import { ANIMATION_PRESETS } from "../utils/storyAnimationPresets";
 import { compactAudioFilename } from "../utils/storyAudio";
 
 const presetOptions = ANIMATION_PRESETS.map(({ id, label, description, glyph }) => [id, label, description, glyph]);
 function seconds(value) { return (Number(value || 0) / 1000).toFixed(2); }
 
-function TimelineClip({ clip, width, onSelect, onMove, onResize, selected }) {
+function TimelineClip({ clip, width, onSelect, onMove, onResize, selected, minStart = 0, maxEnd = Infinity }) {
   const dragRef = useRef(null);
   const [delta, setDelta] = useState(0);
   const [edge, setEdge] = useState("");
   const baseLeft = Number(clip.startMs || 0) / 1000 * width;
-  const baseWidth = Math.max(24, Number(clip.durationMs || 900) / 1000 * width);
+  const minimumWidth = clip.mediaType === "is-subtitle" ? 1 : 24;
+  const baseWidth = Math.max(minimumWidth, Number(clip.durationMs || 900) / 1000 * width);
   return <button
     className={`story-timeline-clip ${clip.mediaType || ""}${selected ? " is-selected" : ""}${clip.kind === "path" ? " is-path" : ""}`}
     type="button"
-    style={{ left: `${Math.max(0, baseLeft + (edge === "start" ? delta : 0))}px`, width: `${Math.max(24, baseWidth + (edge === "start" ? -delta : edge === "end" ? delta : 0))}px`, transform: edge ? undefined : `translateX(${delta}px)` }}
+    style={{ left: `${Math.max(0, baseLeft + (edge === "start" ? delta : 0))}px`, width: `${Math.max(minimumWidth, baseWidth + (edge === "start" ? -delta : edge === "end" ? delta : 0))}px`, transform: edge ? undefined : `translateX(${delta}px)` }}
     title={`${clip.name || (clip.kind === "path" ? "Đường đi" : clip.kind === "keyframes" ? "Chuyển động" : presetOptions.find(([key]) => key === clip.preset)?.[1] || "Hiệu ứng")} · ${seconds(clip.startMs)}–${seconds(Number(clip.startMs || 0) + Number(clip.durationMs || 900))} giây`}
     onPointerDown={(event) => {
       if (event.button !== 0) return;
@@ -31,7 +34,13 @@ function TimelineClip({ clip, width, onSelect, onMove, onResize, selected }) {
       onSelect(clip.id);
     }}
     onPointerMove={(event) => {
-      if (dragRef.current?.pointerId === event.pointerId) setDelta(event.clientX - dragRef.current.x);
+      if (dragRef.current?.pointerId === event.pointerId) {
+        const drag = dragRef.current;
+        const requested = (event.clientX - drag.x) / width * 1000;
+        const min = drag.edge === "end" ? 100 - drag.duration : minStart - drag.original;
+        const max = drag.edge === "start" ? drag.duration - 100 : maxEnd - drag.original - drag.duration;
+        setDelta(Math.max(min, Math.min(max, requested)) / 1000 * width);
+      }
     }}
     onPointerUp={(event) => {
       if (dragRef.current?.pointerId !== event.pointerId) return;
@@ -42,10 +51,10 @@ function TimelineClip({ clip, width, onSelect, onMove, onResize, selected }) {
       setDelta(0);
       setEdge("");
       if (drag.edge === "start") {
-        const nextStart = Math.max(0, Math.min(drag.original + drag.duration - 100, drag.original + step));
+        const nextStart = Math.max(minStart, Math.min(drag.original + drag.duration - 100, drag.original + step));
         onResize(clip.id, { startMs: nextStart, durationMs: drag.original + drag.duration - nextStart });
-      } else if (drag.edge === "end") onResize(clip.id, { durationMs: Math.max(100, drag.duration + step) });
-      else onMove(clip.id, Math.max(0, drag.original + step));
+      } else if (drag.edge === "end") onResize(clip.id, { durationMs: Math.max(100, Math.min(maxEnd - drag.original, drag.duration + step)) });
+      else onMove(clip.id, Math.max(minStart, Math.min(maxEnd - drag.duration, drag.original + step)));
     }}
     onKeyDown={(event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -58,7 +67,7 @@ function TimelineClip({ clip, width, onSelect, onMove, onResize, selected }) {
   ><span>{clip.name || (clip.kind === "path" ? "Đường đi" : clip.kind === "keyframes" ? "Chuyển động" : presetOptions.find(([key]) => key === clip.preset)?.[1] || "Hiệu ứng")}</span><i className="story-timeline-resize-handle is-start" data-resize-edge="start" aria-hidden="true" /><i className="story-timeline-resize-handle is-end" data-resize-edge="end" aria-hidden="true" /></button>;
 }
 
-export default function StoryAnimationEditor({ page, slots, assets, audioDurations, clips, onChange, onAudioChange, selectedMedia, onMediaSelect, onSubtitleChange, selectedSlotId, onSlotSelect, playheadMs, onPlayheadChange, isPlaying, onTogglePlayback, selectedClipId, onClipSelect, onPathStart, selectedPathPointIndex = -1, onPathPointChange, onPathPointAdd, pageDurationMs, showPanel = true, showTimeline = true, tab = "effects", onTabChange, animationError = "", onAnimationErrorChange }) {
+export default function StoryAnimationEditor({ page, slots, assets, audioDurations, clips, onChange, onAudioChange, selectedMedia, onMediaSelect, onSubtitleChange, selectedSlotId, onSlotSelect, playheadMs, onPlayheadChange, isPlaying, onTogglePlayback, selectedClipId, onClipSelect, onPathStart, pathDrawingMode = "freehand", onPathDrawingModeChange, selectedPathPointIndex = -1, onPathPointChange, pageDurationMs, showPanel = true, showTimeline = true, tab = "effects", onTabChange, animationError = "", onAnimationErrorChange }) {
   const [zoom, setZoom] = useState(100);
   const [effectSearch, setEffectSearch] = useState("");
   const normalizeSearch = (value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
@@ -74,9 +83,8 @@ export default function StoryAnimationEditor({ page, slots, assets, audioDuratio
 
   function addPreset(preset) {
     if (!target) return onAnimationErrorChange("Hãy chọn nhân vật trên canvas hoặc trong track trước.");
-    const candidate = { id: createId("clip"), targetId: target.slot.id, kind: "preset", preset, startMs: playheadMs, durationMs: 900, easing: "ease-in-out", params: { distance: 12 } };
-    if (clipsConflict(clips, candidate)) return onAnimationErrorChange("Hiệu ứng này trùng thuộc tính với một clip khác. Hãy chỉnh lại thời điểm hoặc thông số của hiệu ứng khác.");
-    onAnimationErrorChange(""); onChange([...clips, candidate]); onClipSelect(candidate.id);
+    const candidate = { id: createId("clip"), targetId: target.slot.id, kind: "preset", preset, startMs: nextAnimationStart(clips, target.slot.id, playheadMs), durationMs: 900, easing: "ease-in-out", params: { distance: 12 } };
+    onAnimationErrorChange(""); onChange([...clips, candidate]); onClipSelect(candidate.id); onPlayheadChange(candidate.startMs + candidate.durationMs);
   }
 
   function moveClip(id, startMs) {
@@ -125,8 +133,12 @@ export default function StoryAnimationEditor({ page, slots, assets, audioDuratio
           {selectedClip?.kind === "preset" && <div className="story-animation-fields"><label>Thời điểm (giây)<input type="number" min="0" step="0.1" value={seconds(selectedClip.startMs)} onChange={(event) => moveClip(selectedClip.id, Math.max(0, Number(event.target.value) * 1000 || 0))} /></label><label>Thời lượng (giây)<input type="number" min="0.1" step="0.1" value={seconds(selectedClip.durationMs)} onChange={(event) => updateClip(selectedClip.id, { durationMs: Math.max(100, Number(event.target.value) * 1000 || 100) })} /></label><label>Nhân vật<select value={selectedClip.targetId} onChange={(event) => updateClip(selectedClip.id, { targetId: event.target.value })}>{slots.map(({ role, slot }) => <option value={slot.id} key={slot.id}>{role.name}</option>)}</select></label><label>Chuyển động<select value={selectedClip.easing || "ease-in-out"} onChange={(event) => updateClip(selectedClip.id, { easing: event.target.value })}><option value="linear">Đều</option><option value="ease-in">Nhanh dần</option><option value="ease-out">Chậm dần</option><option value="ease-in-out">Nhanh rồi chậm</option></select></label></div>}
         </>}
         {activeTab === "path" && <>
-          <button type="button" className="workspace-button story-draw-path-button" disabled={!target} onClick={onPathStart}><BezierCurve size={17} aria-hidden="true" /> Vẽ đường trên canvas</button>
-          {selectedClip?.kind === "path" && <div className="story-animation-fields"><label>Thời điểm (giây)<input type="number" min="0" step="0.1" value={seconds(selectedClip.startMs)} onChange={(event) => moveClip(selectedClip.id, Math.max(0, Number(event.target.value) * 1000 || 0))} /></label><label>Thời lượng (giây)<input type="number" min="0.1" step="0.1" value={seconds(selectedClip.durationMs)} onChange={(event) => updateClip(selectedClip.id, { durationMs: Math.max(100, Number(event.target.value) * 1000 || 100) })} /></label><label>Chuyển động<select value={selectedClip.easing || "ease-in-out"} onChange={(event) => updateClip(selectedClip.id, { easing: event.target.value })}><option value="linear">Đều</option><option value="ease-in">Nhanh dần</option><option value="ease-out">Chậm dần</option><option value="ease-in-out">Nhanh rồi chậm</option></select></label>{selectedPathPoint && <div className="story-path-point-fields"><strong>Điểm {selectedPathPointIndex + 1}</strong><label>X (%)<input type="number" min="0" max="100" step="0.1" value={Number(selectedPathPoint.x).toFixed(1)} onChange={(event) => onPathPointChange?.(selectedClip.id, selectedPathPointIndex, { x: event.target.value })} /></label><label>Y (%)<input type="number" min="0" max="100" step="0.1" value={Number(selectedPathPoint.y).toFixed(1)} onChange={(event) => onPathPointChange?.(selectedClip.id, selectedPathPointIndex, { y: event.target.value })} /></label></div>}<button type="button" className="workspace-button workspace-button-quiet" disabled={selectedClip.points.length >= 160} onClick={() => onPathPointAdd?.(selectedClip.id)}><Plus size={15} aria-hidden="true" /> Thêm điểm trên đường</button><button type="button" className="workspace-button workspace-button-quiet" onClick={() => updateClip(selectedClip.id, { points: [...selectedClip.points].reverse() })}>Đảo chiều đường đi</button></div>}
+          <button type="button" className="workspace-button story-draw-path-button" disabled={!target} onClick={onPathStart}><BezierCurve size={17} aria-hidden="true" /> Vẽ</button>
+          <div className="story-path-tool-grid" role="group" aria-label="Kiểu đường đi">
+            {PATH_DRAWING_TOOLS.map(({ id: mode, label, icon: path, hint }) => <button key={mode} type="button" title={hint} aria-pressed={pathDrawingMode === mode} onClick={() => onPathDrawingModeChange?.(mode)}><svg width="32" height="24" viewBox="0 0 32 24" aria-hidden="true"><path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg><span>{label}</span></button>)}
+          </div>
+          <p className="editor-help">{!target ? "Chọn nhân vật trên cảnh để vẽ đường đi." : (PATH_DRAWING_TOOLS.find((tool) => tool.id === pathDrawingMode)?.hint || "Kéo trên cảnh để vẽ tự do. Chọn một kiểu bên dưới hoặc bấm lại kiểu đang chọn để tắt.")}</p>
+          {selectedClip?.kind === "path" && <div className="story-animation-fields"><label>Thời điểm (giây)<input type="number" min="0" step="0.1" value={seconds(selectedClip.startMs)} onChange={(event) => moveClip(selectedClip.id, Math.max(0, Number(event.target.value) * 1000 || 0))} /></label><label>Thời lượng (giây)<input type="number" min="0.1" step="0.1" value={seconds(selectedClip.durationMs)} onChange={(event) => updateClip(selectedClip.id, { durationMs: Math.max(100, Number(event.target.value) * 1000 || 100) })} /></label><label>Chuyển động<select value={selectedClip.easing || "ease-in-out"} onChange={(event) => updateClip(selectedClip.id, { easing: event.target.value })}><option value="linear">Đều</option><option value="ease-in">Nhanh dần</option><option value="ease-out">Chậm dần</option><option value="ease-in-out">Nhanh rồi chậm</option></select></label>{selectedPathPoint && <div className="story-path-point-fields"><strong>Điểm {selectedPathPointIndex + 1}</strong><label>X (%)<input type="number" min="0" max="100" step="0.1" value={Number(selectedPathPoint.x).toFixed(1)} onChange={(event) => onPathPointChange?.(selectedClip.id, selectedPathPointIndex, { x: event.target.value })} /></label><label>Y (%)<input type="number" min="0" max="100" step="0.1" value={Number(selectedPathPoint.y).toFixed(1)} onChange={(event) => onPathPointChange?.(selectedClip.id, selectedPathPointIndex, { y: event.target.value })} /></label></div>}<button type="button" className="workspace-button workspace-button-quiet" onClick={() => updateClip(selectedClip.id, { points: [...selectedClip.points].reverse() })}>Đảo chiều đường đi</button></div>}
         </>}
         {animationError && <p className="story-animation-error" role="alert"><span>{animationError}</span><DismissButton onClick={() => onAnimationErrorChange?.("")} /></p>}
       </div>
@@ -169,7 +181,7 @@ export default function StoryAnimationEditor({ page, slots, assets, audioDuratio
               /></div>
             </div>;
           })}
-          {(page.subtitles || []).map((cue, index) => <div className="story-timeline-track" key={cue.id}><button type="button" className="story-timeline-track-label" onClick={() => onMediaSelect("subtitles", cue.id)}>T · Phụ đề {index + 1}<small>{seconds(cue.startMs)}–{seconds(cue.startMs + cue.durationMs)} s</small></button><div className="story-timeline-lane"><TimelineClip clip={{ ...cue, name: cue.text || "Phụ đề", mediaType: "is-subtitle" }} width={width} selected={selectedMedia?.id === cue.id} onSelect={(id) => onMediaSelect("subtitles", id)} onMove={(id, startMs) => onSubtitleChange(id, { startMs })} onResize={onSubtitleChange} /></div></div>)}
+          {(page.subtitles || []).length > 0 && <div className="story-timeline-track"><button type="button" className="story-timeline-track-label" onClick={() => onMediaSelect("subtitles", page.subtitles[0].id)}>T · Phụ đề<small>{page.subtitles.length} phụ đề</small></button><div className="story-timeline-lane">{page.subtitles.map((cue) => <TimelineClip key={cue.id} clip={{ ...cue, name: cue.text || "Phụ đề", mediaType: "is-subtitle" }} width={width} selected={selectedMedia?.id === cue.id} {...subtitleBounds(page.subtitles, cue.id)} onSelect={(id) => onMediaSelect("subtitles", id)} onMove={(id, startMs) => onSubtitleChange(id, { startMs })} onResize={onSubtitleChange} />)}</div></div>}
           <div className="story-timeline-playhead" style={{ left: `${184 + playheadMs / 1000 * width}px` }} aria-hidden="true" />
         </div>
       </div>

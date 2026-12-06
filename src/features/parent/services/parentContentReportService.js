@@ -1,6 +1,15 @@
 ﻿import { moduleApiRequest } from "../../../lib/api/featureApi";
 
 export const parentContentReportService = {
+  getById: async ({ reportId, signal }) => {
+    const report = await moduleApiRequest("parentContentReports", {
+      path: `/content-reports/${encodeURIComponent(reportId)}`,
+      signal,
+    });
+    if (!report || typeof report !== "object" || report.id !== reportId) throw new Error("Chi tiết báo cáo không hợp lệ.");
+    return report;
+  },
+
   listMine: async ({ userId, signal }) => {
     if (!userId) throw new Error("Không xác định được tài khoản phụ huynh.");
     const reports = await moduleApiRequest("parentContentReports", {

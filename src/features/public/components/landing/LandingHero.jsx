@@ -1,4 +1,4 @@
-import { ArrowRight, Sparkle } from "@phosphor-icons/react";
+import { ArrowRight, Sparkle, Star } from "@phosphor-icons/react";
 import Reveal from "./Reveal";
 
 export default function LandingHero() {
@@ -42,6 +42,25 @@ export default function LandingHero() {
         </div>
         <Reveal className="landing-hero-art" delay={160} direction="right">
           <div className="landing-art-backdrop" aria-hidden="true" />
+          <span className="landing-art-orbit" aria-hidden="true" />
+          <Star
+            className="landing-art-star landing-art-star-one"
+            size={34}
+            weight="fill"
+            aria-hidden="true"
+          />
+          <Sparkle
+            className="landing-art-star landing-art-star-two"
+            size={30}
+            weight="fill"
+            aria-hidden="true"
+          />
+          <Star
+            className="landing-art-star landing-art-star-three"
+            size={18}
+            weight="fill"
+            aria-hidden="true"
+          />
           <img
             className="landing-hero-illustration"
             src="/images/hero.webp"

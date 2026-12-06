@@ -5,7 +5,7 @@ import { readStoryPackageManifest } from "../services/storyPackageManifest";
 
 const types = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", srt: "text/plain", txt: "text/plain" };
 
-export default function StoryPackageImport({ disabled, onImport, onBusy }) {
+export default function StoryPackageImport({ disabled, onImport, onBeforeImport, onBusy }) {
   const zipInput = useRef(null);
   const folderInput = useRef(null);
   const [pages, setPages] = useState([]);
@@ -72,21 +72,27 @@ export default function StoryPackageImport({ disabled, onImport, onBusy }) {
     setBusy(true);
     onBusy(true);
     let completed = 0;
+    let importStarted = false;
     try {
+      setMessage("Đang lưu chỉnh sửa hiện tại…");
+      await onBeforeImport?.();
+      importStarted = true;
       await onImport(pages, (count) => { completed = count; setMessage(`Đang nhập ${count}/${pages.length} trang…`); }, roles);
       setMessage(`Đã thêm ${completed} trang vào truyện. Bạn có thể xem thử và chỉnh sửa.`);
       setPages([]);
     } catch (error) {
+      if (!importStarted) {
+        setMessage(error.message || "Chưa lưu được chỉnh sửa. Gói đã chọn được giữ lại; hãy thử lại.");
+        return;
+      }
       setBlocked(true);
       setMessage(`Đã hoàn tất ${completed} trang. Dừng nhập: ${error.message}. Nhân vật và trang đang gửi có thể đã được tạo; hãy tải lại và đối chiếu trước khi nhập lại.`);
     } finally { setBusy(false); onBusy(false); }
   }
 
   return <details className="story-package-import">
-    <summary className="workspace-button workspace-button-quiet">Nhập gói truyện demo</summary>
+    <summary className="workspace-button workspace-button-quiet">Demo</summary>
     <div className="story-package-import-panel">
-    <p>Chọn ZIP hoặc thư mục. Mỗi trang dùng tên chung: 01.png, 01.srt, 01.mp3, 01.txt. Ảnh bắt buộc; phụ đề, lời kể và nội dung TXT tùy chọn. Thời gian SRT tính từ đầu từng trang.</p>
-    <p>Thêm vào cuối truyện hiện tại, tối đa 50 trang. Gói có story.json hỗ trợ nhân vật, vị trí và CompositionJson kèm animation. Gói đơn giản vẫn dùng ảnh, SRT và audio cùng tên.</p>
     {roles && <p>Nhân vật: {roles.map(role => role.name).join(', ')}. Tạo các vai mới trong truyện này.</p>}
     <input hidden ref={zipInput} type="file" accept=".zip" onChange={(event) => void prepare(event, true)} />
     <input hidden ref={folderInput} type="file" webkitdirectory="" multiple onChange={(event) => void prepare(event, false)} />
@@ -94,7 +100,7 @@ export default function StoryPackageImport({ disabled, onImport, onBusy }) {
       <button type="button" className="workspace-button" disabled={disabled || busy || blocked} onClick={() => zipInput.current.click()}>Chọn ZIP</button>
       <button type="button" className="workspace-button" disabled={disabled || busy || blocked} onClick={() => folderInput.current.click()}>Chọn thư mục</button>
     </div>
-    {disabled && !busy && <p>Lưu các thay đổi hiện tại trước khi nhập gói.</p>}
+    {disabled && !busy && !blocked && <p>Hãy hoàn tất lưu hoặc xử lý lỗi đang hiển thị trước khi nhập gói.</p>}
     {message && <p role="status">{message}</p>}
     {!!pages.length && <><ol>{pages.map((page) => <li key={page.name}>{page.name} · {page.subtitles?.length || 0} phụ đề{page.audioFile ? " · Có lời kể" : ""}</li>)}</ol><button type="button" className="workspace-button" disabled={disabled || busy || blocked} onClick={() => void commit()}>{busy ? "Đang nhập…" : `Thêm ${pages.length} trang vào truyện`}</button></>}
     </div>

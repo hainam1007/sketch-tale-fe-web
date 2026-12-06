@@ -1,3 +1,5 @@
+import CharacterContextMenu from "../components/CharacterContextMenu";
+import { subtitlesOverlap, updateSubtitleTiming, nextSubtitleStart } from "../utils/storySubtitles";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowCounterClockwise, ArrowLeft, CaretDown, CaretLeft, CaretRight, CheckCircle, Eye, Image as ImageIcon, MagicWand, Plus, Question, SpeakerHigh, TextT, Trash, UploadSimple, UserPlus, X } from "@phosphor-icons/react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,14 +17,14 @@ import { importManifestStory } from "../services/storyPackageManifest";
 import StoryVocabularyPage from "./StoryVocabularyPage";
 import StoryQuizPage from "./StoryQuizPage";
 import { useContentAssets, useStoryEditorData, useStoryEditorMutation } from "../hooks/useStoryEditor";
-import { useEditorSaveState } from "../hooks/useEditorSaveState";
+import { useEditorSaveState, saveContentEditorChanges } from "../hooks/useEditorSaveState";
 import { contentService } from "../services/contentService";
 import { validateAssetFile } from "../services/assetService";
 import { mergeContentMockOverlay, readContentMockOverlay, removeMockPage, removeMockPageDraftFields, removeMockSlotDraftFields, saveMockPageDraft, saveMockSlotDraft } from "../services/contentMockOverlay";
 import { featureApiModes } from "../../../lib/api/featureApi";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { ANIMATION_PRESETS } from "../utils/storyAnimationPresets";
-import { animationDuration, clipsConflict, createId, evaluateSlotAnimation, pageAnimationClips } from "../utils/storyAnimation";
+import { animationDuration, clipsConflict, createId, nextAnimationStart, evaluateSlotAnimation, pageAnimationClips } from "../utils/storyAnimation";
 import { compactAudioFilename, normalizeStoryAudioTracks, stopStoryAudio, syncStoryAudio } from "../utils/storyAudio";
 import { parseSrtSubtitles, readSrtFile } from "../utils/parseSrt";
 import { parseStoryComposition, serializeCompositionString, STORY_COMPOSITION_MAX_SUBTITLES } from "../services/storyComposition";
@@ -124,6 +126,7 @@ function uid(prefix) {
 }
 
 function validatePageDraft(values, pageSlots, assets, measuredAudioDurations = {}, skipSlotReferenceValidation = false) {
+  if (subtitlesOverlap(values.subtitles || [])) return "Phụ đề đang trùng thời gian. Hãy chỉnh lại trước khi lưu.";
   if ((values.subtitles || []).some((cue) => !cue.id || !Number.isFinite(cue.startMs) || cue.startMs < 0 || !Number.isFinite(cue.durationMs) || cue.durationMs < 100)) return "Kiểm tra thời gian phụ đề.";
   if ((values.imageObjects || []).some((item) => !item.id || !assets.some((asset) => asset.id === item.assetId && asset.kind === "image") || validateSlotDraft(item))) return "Kiểm tra ảnh phụ và vị trí trên trang.";
   const slots = new Set([...pageSlots.map(({ slot }) => slot.id), ...(values.imageObjects || []).map((item) => item.id)]);
@@ -310,6 +313,8 @@ export default function StoryPagesPage() {
   const playheadRef = useRef(0);
   const lastPaintedPlayheadRef = useRef(0);
   const [isDrawingPath, setIsDrawingPath] = useState(false);
+  const [characterMenu, setCharacterMenu] = useState(null);
+  const [pathDrawingMode, setPathDrawingMode] = useState("freehand");
   const [audioDurations, setAudioDurations] = useState({});
   const [subtitleImportMessage, setSubtitleImportMessage] = useState(null);
   const subtitleFileInputRef = useRef(null);
@@ -521,7 +526,7 @@ export default function StoryPagesPage() {
       return original && (values?.__deleted || JSON.stringify(values) !== JSON.stringify(slotValues(original)));
     }), [pageDrafts, slotDrafts, story.pages, story.roles]);
   const dirty = pendingAssetUploads > 0 || mutation.isPending || isAutoSaving || quickCharacterBusy || quickCharacterOpen || uploadAudioMutation.isPending || draftsDirty;
-  useEditorSaveState({ dirty: importBusy || dirty || (featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges)), isSaving: importBusy || mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
+  useEditorSaveState({ onSave: () => saveAllDraftsRef.current?.(), dirty: importBusy || dirty || (featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges)), isSaving: importBusy || mutation.isPending || uploadAudioMutation.isPending, error: mutation.error || uploadAudioMutation.error, onDirtyChange: setEditorDirty });
 
   useEffect(() => {
     // A conflicting snapshot needs explicit reconciliation; never overwrite it.
@@ -678,6 +683,7 @@ export default function StoryPagesPage() {
     const pageId = selectedPage.id;
     try {
       const parsedCues = parseSrtSubtitles(await readSrtFile(file));
+      if (subtitlesOverlap(parsedCues)) throw new Error("Các phụ đề trong tệp bị trùng thời gian. Hãy chỉnh lại trước khi nhập.");
       if (parsedCues.length > STORY_COMPOSITION_MAX_SUBTITLES) throw new Error(`Mỗi trang hỗ trợ tối đa ${STORY_COMPOSITION_MAX_SUBTITLES} dòng phụ đề.`);
       if (selectedPageKeyRef.current !== pageId) {
         setSubtitleImportMessage({ type: "error", text: "Trang đã thay đổi trong lúc đọc file. Hãy chọn lại trang rồi nhập SRT." });
@@ -791,6 +797,43 @@ export default function StoryPagesPage() {
     if (selectedClipId && !animationClips.some((clip) => clip.id === selectedClipId && clip.targetId === slotId)) setSelectedClipId("");
     if (activeTool !== "motion" && activeTool !== "images" && activeTool !== "layers") setActiveTool("images");
     setLocalError("");
+  }
+
+  function openCharacterMenu(slotId, x, y) {
+    const record = pageSlots.find(({ slot }) => slot.id === slotId);
+    if (!record || mutation.isPending || mutationOutcomeBlocked) return;
+    stopPreview();
+    setIsDrawingPath(false);
+    selectSlot(slotId);
+    setCharacterMenu({ slotId, x, y, name: record.role.name });
+  }
+
+  function characterMenuAction(action) {
+    const record = pageSlots.find(({ slot }) => slot.id === characterMenu?.slotId);
+    setCharacterMenu(null);
+    if (!record || mutation.isPending || mutationOutcomeBlocked) return;
+    const slot = { ...record.slot, ...slotDrafts[record.slot.id] };
+    if (action === "delete") { removeCharacterFromDraft(record); return; }
+    if (action === "flip") changeCanvasTransform(slot.id, { flip: !slot.flip });
+    if (action === "front" || action === "back") {
+      const layers = pageSlots.map(({ slot: item }) => Number(slotDrafts[item.id]?.layer ?? item.layer ?? 1));
+      if (action === "front") changeCanvasTransform(slot.id, { layer: Math.max(...layers) + 1 });
+      else commitDraftChange((current) => {
+        const next = { ...current.slotDrafts };
+        for (const { slot: item } of pageSlots) next[item.id] = { ...slotValues(item), ...next[item.id], layer: item.id === slot.id ? 1 : Number(next[item.id]?.layer ?? item.layer ?? 1) + 1 };
+        return { ...current, slotDrafts: next };
+      }, { key: `slot:${slot.id}:layer` });
+    }
+    if (action === "effects" || action === "path") {
+      setActiveTool("motion");
+      setAnimationTab(action);
+      setSelectedClipId("");
+      setSelectedPathPoint(null);
+      if (action === "path") {
+        updatePlayhead(nextAnimationStart(animationClips, slot.id, playheadMs));
+        setIsDrawingPath(true);
+      }
+    }
   }
 
   function removeCharacterFromDraft(record) {
@@ -1112,6 +1155,7 @@ export default function StoryPagesPage() {
       return;
     }
     setQuickCharacterError("");
+    setQuickCharacterAssetId("");
     setQuickCharacterFile(file);
   }
 
@@ -1142,6 +1186,7 @@ export default function StoryPagesPage() {
             storyRoleType: Number(quickCharacterType),
             defaultAssetId: featureApiModes.content === "real" ? "" : quickCharacterAssetId,
             defaultAssetFile: featureApiModes.content === "real" ? quickCharacterFile || undefined : undefined,
+            defaultAssetUrl: !quickCharacterFile ? assets.find((asset) => asset.id === quickCharacterAssetId)?.url : undefined,
           },
         });
         role = nextStory.roles.find((item) => !previousRoleIds.has(item.id));
@@ -1223,8 +1268,24 @@ export default function StoryPagesPage() {
         return draft && (draft.__deleted || JSON.stringify(draft) !== JSON.stringify(slotValues(slot)));
       });
     const pageLabel = `Trang ${selectedPageIndex + 1}`;
-    const message = `${pageLabel} có ${persistedSlots.length} nhân vật, ${pageAnimationClips(pageDraft).length} chuyển động, ${(pageDraft.audioTracks || []).length} track âm thanh, ${affectedVocabulary.length} từ vựng, ${affectedQuizzes.length} câu hỏi và ${affectedImageIds.size} ảnh tham chiếu. Backend sẽ chuyển trang sang Inactive; Swagger không xác nhận dữ liệu liên quan có bị xóa theo hay không. Tệp trong thư viện dùng chung vẫn được giữ.${pageHasUnsavedChanges ? " Thay đổi chưa lưu của trang này cũng sẽ bị bỏ." : ""}`;
-    if (!await confirmToast({ title: "Xóa trang hiện tại?", message, confirmLabel: "Xóa trang", tone: "danger" })) return;
+    const details = [
+      { label: "Nhân vật", value: persistedSlots.length },
+      { label: "Chuyển động", value: pageAnimationClips(pageDraft).length },
+      { label: "Âm thanh", value: (pageDraft.audioTracks || []).length },
+      { label: "Từ vựng", value: affectedVocabulary.length },
+      { label: "Câu hỏi", value: affectedQuizzes.length },
+      { label: "Hình ảnh", value: affectedImageIds.size },
+    ].filter((item) => item.value > 0);
+    if (!await confirmToast({
+      title: `Xóa ${pageLabel.toLowerCase()}?`,
+      message: "Trang này sẽ được gỡ khỏi câu chuyện. Bạn có muốn tiếp tục?",
+      details,
+      note: "Các tệp trong thư viện dùng chung vẫn được giữ lại.",
+      warning: pageHasUnsavedChanges ? "Thay đổi chưa lưu trên trang này sẽ bị mất." : "",
+      confirmLabel: "Xóa trang",
+      cancelLabel: "Giữ lại trang",
+      tone: "danger",
+    })) return;
 
     focusEmptyPageAfterDeleteRef.current = story.pages.length === 1;
     stopPreview();
@@ -1281,10 +1342,14 @@ export default function StoryPagesPage() {
     }, []);
     const length = cleanPoints.slice(1).reduce((sum, point, index) => sum + Math.hypot(point.x - cleanPoints[index].x, point.y - cleanPoints[index].y), 0);
     if (!slot || cleanPoints.length < 2 || length < 1) { setAnimationError("Hãy chọn nhân vật và kéo một đường đi rõ ràng trên cảnh."); return; }
-    const clip = { id: createId("path"), targetId: slot.id, kind: "path", startMs: playheadMs, durationMs: 2000, easing: "ease-in-out", points: cleanPoints };
-    if (clipsConflict(animationClips, clip)) { setAnimationError("Nhân vật đã có chuyển động vị trí ở thời điểm này. Hãy đổi thời điểm hoặc chọn nhân vật khác."); return; }
+    const clip = { id: createId("path"), targetId: slot.id, kind: "path", startMs: nextAnimationStart(animationClips, slot.id, playheadMs), durationMs: 2000, easing: "ease-in-out", points: cleanPoints };
+    const previousPose = evaluateSlotAnimation(slot, animationClips, clip.startMs);
+    if (Math.hypot(clip.points[0].x - previousPose.x, clip.points[0].y - previousPose.y) > .2) {
+      clip.points = [{ x: previousPose.x, y: previousPose.y }, ...clip.points.slice(1)];
+    }
     commitDraftChange((current) => ({ ...current, pageDrafts: { ...current.pageDrafts, [selectedPage.id]: { ...pageValues(selectedPage), ...current.pageDrafts[selectedPage.id], animationClips: [...pageAnimationClips(current.pageDrafts[selectedPage.id] || selectedPage), clip] } } }), { key: `page:${selectedPage.id}:animationClips` });
     setSelectedClipId(clip.id);
+    updatePlayhead(clip.startMs + clip.durationMs);
     setActiveTool("motion");
     setAnimationError("");
   }
@@ -1344,7 +1409,7 @@ export default function StoryPagesPage() {
     onAudioChange: updateAudioTrack,
     selectedMedia,
     onMediaSelect: (field, id) => { setSelectedMedia({ field, id }); setSelectedClipId(""); setSelectedSlotId(""); setActiveTool(field === "subtitles" ? "subtitles" : "audio"); },
-    onSubtitleChange: (id, patch) => updatePageField("subtitles", (pageDraft.subtitles || []).map((cue) => cue.id === id ? { ...cue, ...patch } : cue)),
+    onSubtitleChange: (id, patch) => updatePageField("subtitles", updateSubtitleTiming(pageDraft.subtitles || [], id, patch)),
     selectedSlotId,
     onSlotSelect: selectSlot,
     playheadMs,
@@ -1356,7 +1421,15 @@ export default function StoryPagesPage() {
     selectedPathPointIndex,
     onPathPointChange: updatePathPoint,
     onPathPointAdd: addPathPoint,
-    onPathStart: () => { if (isPlaying) stopPreview(); setIsDrawingPath(true); },
+    pathDrawingMode,
+    onPathDrawingModeChange: (mode) => {
+      if (isPlaying) stopPreview();
+      setPathDrawingMode((current) => current === mode ? "freehand" : mode);
+      setSelectedPathPoint(null);
+      if (selectedSlotRecord) updatePlayhead(nextAnimationStart(animationClips, selectedSlotRecord.slot.id, playheadMs));
+      setIsDrawingPath(Boolean(selectedSlotRecord));
+    },
+    onPathStart: () => { if (isPlaying) stopPreview(); if (selectedSlotRecord) updatePlayhead(nextAnimationStart(animationClips, selectedSlotRecord.slot.id, playheadMs)); setIsDrawingPath(true); },
 
     pageDurationMs,
     tab: animationTab,
@@ -1370,12 +1443,7 @@ export default function StoryPagesPage() {
   const hasLocalOnlyChanges = featureApiModes.content === "real" && Boolean(story.localOnlyChanges?.hasChanges);
   const saveStatus = isSaving ? saveStep || "Đang lưu…" : hasSaveError ? "Lỗi lưu" : dirty ? "Chờ tự lưu…" : hasLocalOnlyChanges ? "Chỉ lưu trên thiết bị" : "Đã lưu";
   const inspectorTitle = activeTool === "images" ? "Hình ảnh" : activeTool === "audio" ? "Âm thanh" : activeTool === "subtitles" ? "Phụ đề" : activeTool === "quiz" ? "Quiz" : activeTool === "motion" ? "Chuyển động" : "Nhân vật";
-  const addImageAssetToPage = (assetId, asset) => {
-    if (!assetId) return;
-    const item = { ...emptySlot, id: uid("image"), assetId, name: asset?.name || "Ảnh phụ", layer: (pageDraft.imageObjects || []).length + 1 };
-    updatePageField("imageObjects", [...(pageDraft.imageObjects || []), item]);
-    selectSlot(item.id);
-  };
+
 
   return <section className="story-editor-panel story-studio-page">
     {recovery?.conflict && <p role="alert" className="editor-field-error">Có bản khôi phục khác dữ liệu máy chủ. Bản gốc được giữ trên thiết bị, chưa tự áp dụng hoặc ghi đè. Hãy đối chiếu dữ liệu trước khi tiếp tục.</p>}
@@ -1385,13 +1453,17 @@ export default function StoryPagesPage() {
       <div className="story-studio-topbar-actions"><button type="button" className="workspace-button workspace-button-quiet" onClick={() => void saveAllDrafts()} disabled={!dirty || isSaving || mutationOutcomeBlocked}>Lưu ngay</button>
         <button className="workspace-button workspace-button-quiet story-studio-undo" type="button" title="Hoàn tác thay đổi gần nhất (Ctrl+Z / ⌘Z)" aria-label="Hoàn tác thay đổi gần nhất" disabled={!undoCount || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={undoDraftChange}><ArrowCounterClockwise size={16} aria-hidden="true" /> Hoàn tác</button>
         <button className="workspace-button workspace-button-quiet" type="button" title="Làm lại (Ctrl+Shift+Z / Ctrl+Y)" disabled={!redoCount || mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={redoDraftChange}>Làm lại</button>
-        <StoryPackageImport disabled={dirty || mutationOutcomeBlocked || featureApiModes.content !== "real"} onBusy={setImportBusy} onImport={async (pages, progress, roles) => {
+        <StoryPackageImport disabled={isSaving || pendingAssetUploads > 0 || quickCharacterBusy || mutationOutcomeBlocked || featureApiModes.content !== "real"} onBusy={setImportBusy} onBeforeImport={async () => {
+          const saved = await saveAllDraftsRef.current?.();
+          if (!saved) throw new Error("Chưa lưu được chỉnh sửa hiện tại. Hãy kiểm tra thông báo lỗi rồi thử nhập lại; gói đã chọn vẫn được giữ.");
+        }} onImport={async (pages, progress, roles) => {
+          const savedStory = queryClient.getQueryData(queryKeys.story(user.id, storyId)) || story;
           if (roles) {
-            await importManifestStory({ bundle: { pages, roles }, story, mutate: (variables) => mutation.mutateAsync(variables), progress });
+            await importManifestStory({ bundle: { pages, roles }, story: savedStory, mutate: (variables) => mutation.mutateAsync(variables), progress });
             await refetchStory?.();
             return;
           }
-          let currentStory = story;
+          let currentStory = savedStory;
           for (let index = 0; index < pages.length; index += 1) {
             const { name, subtitles, ...payload } = pages[index];
             const previousIds = new Set(currentStory.pages.map((page) => page.id));
@@ -1412,9 +1484,17 @@ export default function StoryPagesPage() {
           }
           await refetchStory?.();
         }} />
-        <Link className="workspace-button workspace-button-quiet" to={`/content/stories/${storyId}/preview`} target="_blank" rel="noreferrer"><Eye size={16} aria-hidden="true" /> Xem trước</Link>
+        <Link className="workspace-button workspace-button-quiet" to={`/content/stories/${storyId}/preview`} target="_blank" rel="noreferrer" onClick={async (event) => {
+          event.preventDefault();
+          const preview = window.open("about:blank", "_blank");
+          if (preview) preview.opener = null;
+          try {
+            await saveContentEditorChanges();
+            if (preview) preview.location.href = `/content/stories/${storyId}/preview`;
+          } catch (error) { preview?.close(); setLocalError(error.message); }
+        }}><Eye size={16} aria-hidden="true" /> Xem trước</Link>
         <details className="story-studio-section-menu"><summary className="workspace-button workspace-button-quiet">Đi tới mục</summary><nav aria-label="Chuyển phần chỉnh sửa"><Link to={`/content/stories/${storyId}/pages`}>Dựng truyện</Link><Link to={`/content/stories/${storyId}`}>Thông tin truyện</Link><Link to={`/content/stories/${storyId}/roles`}>Nhân vật</Link><Link to={`/content/stories/${storyId}/vocabulary`}>Từ vựng</Link><Link to={`/content/stories/${storyId}/quizzes`}>Câu hỏi</Link><Link to={`/content/stories/${storyId}/preview`}>Xem thử</Link></nav></details>
-        <button className="workspace-button" type="button" onClick={onPublish} disabled={!onPublish || publishOutcomeBlocked || dirty || isPublishing || story.hasUnverifiedComposition}><CheckCircle size={16} aria-hidden="true" />{isPublishing ? "Đang xuất bản…" : "Xuất bản"}</button>
+        <button className="workspace-button" type="button" onClick={onPublish} disabled={!onPublish || publishOutcomeBlocked || isPublishing || story.hasUnverifiedComposition}><CheckCircle size={16} aria-hidden="true" />{isPublishing ? "Đang xuất bản…" : "Xuất bản"}</button>
       </div>
     </header>
 
@@ -1441,7 +1521,7 @@ export default function StoryPagesPage() {
           </div>
           <section id="story-subtitles-panel" role="tabpanel" aria-labelledby="story-subtitles-tab" className="story-subtitle-editor" aria-label="Chỉnh sửa phụ đề" hidden={subtitlePanelTab !== "subtitles"}>
           <input ref={subtitleFileInputRef} className="story-srt-input" type="file" accept=".srt,application/x-subrip,text/plain" aria-label="Chọn file phụ đề SRT" onChange={importSubtitleFile} />
-          <div className="story-subtitle-actions"><button type="button" className="workspace-button" onClick={() => { const cue = { id: uid("subtitle"), text: "", startMs: Math.round(playheadMs), durationMs: 2000 }; updatePageField("subtitles", [...(pageDraft.subtitles || []), cue]); setSelectedMedia({ field: "subtitles", id: cue.id }); }}> <Plus size={16} /> Thêm phụ đề</button><button type="button" className="workspace-button workspace-button-quiet" disabled={mutation.isPending || mutationOutcomeBlocked} onClick={() => subtitleFileInputRef.current?.click()}><UploadSimple size={16} aria-hidden="true" /> Nhập SRT</button></div>
+          <div className="story-subtitle-actions"><button type="button" className="workspace-button" onClick={() => { const cue = { id: uid("subtitle"), text: "", startMs: nextSubtitleStart(pageDraft.subtitles || [], Math.round(playheadMs)), durationMs: 2000 }; updatePageField("subtitles", [...(pageDraft.subtitles || []), cue]); setSelectedMedia({ field: "subtitles", id: cue.id }); }}> <Plus size={16} /> Thêm phụ đề</button><button type="button" className="workspace-button workspace-button-quiet" disabled={mutation.isPending || mutationOutcomeBlocked} onClick={() => subtitleFileInputRef.current?.click()}><UploadSimple size={16} aria-hidden="true" /> Nhập SRT</button></div>
           {subtitleImportMessage && <p className={`story-subtitle-import-status${subtitleImportMessage.type === "error" ? " is-error" : ""}`} role={subtitleImportMessage.type === "error" ? "alert" : "status"}>{subtitleImportMessage.text}</p>}
           {(pageDraft.subtitles || []).map((cue, index) => <article key={cue.id} className={`story-cue${selectedMedia?.id === cue.id ? " is-selected" : ""}`}>
             <div className="story-cue-heading"><button type="button" onClick={() => { setSelectedMedia({ field: "subtitles", id: cue.id }); updatePlayhead(cue.startMs); }}>Phụ đề {index + 1}</button><button type="button" className="icon-button" aria-label={`Xóa phụ đề ${index + 1}`} onClick={() => updatePageField("subtitles", pageDraft.subtitles.filter((item) => item.id !== cue.id))}><Trash size={16} /></button></div>
@@ -1459,7 +1539,6 @@ export default function StoryPagesPage() {
         </div>
 
         {activeTool === "layers" && <>
-          {selectedPage && <div className="story-add-image"><AssetPicker assets={assets} label="Ảnh từ kho Asset" category="" id={`overlay-${selectedPage.id}`} allowEmpty={false} allowUpload={false} showUploadHint={false} emptyLabel="" onChange={addImageAssetToPage} /></div>}
           {pageDraft.imageObjects?.length > 0 && <div className="story-inspector-image-objects" aria-label="Ảnh phụ trên trang">{pageDraft.imageObjects.map((item) => <button className="workspace-button workspace-button-quiet story-inspector-asset-name" type="button" key={item.id} title={item.name} onClick={() => selectSlot(item.id)}>{compactAssetName(item.name)}</button>)}</div>}{pageSlots.length ? <ul className="story-studio-layer-list">{pageSlots.map(({ role, slot }) => <li key={slot.id}><button type="button" className={selectedSlotId === slot.id ? "active" : ""} onClick={() => selectSlot(slot.id)}><span>{role.name}</span><small>Lớp {slot.layer}</small></button></li>)}</ul> : <p className="editor-help">{selectedPage.slotsUnavailable ? "Không tải được vị trí nhân vật của trang này." : "Trang chưa có nhân vật."}</p>}<label className="story-studio-add-character"><select aria-label="Thêm nhân vật" disabled={slotsUnavailable} value={roleToAdd} onChange={(event) => setRoleToAdd(event.target.value)}><option value="">Thêm nhân vật</option>{story.roles.map((role) => <option value={role.id} key={role.id}>{role.name}</option>)}</select><button className="workspace-button" type="button" disabled={!roleToAdd || mutation.isPending || mutationOutcomeBlocked || slotsUnavailable} onClick={addCharacter}><Plus size={16} aria-hidden="true" /> Thêm</button></label></>}
         {activeTool === "layers" && <button className="workspace-button workspace-button-quiet story-quick-character-trigger" type="button" onClick={openQuickCharacterDialog} disabled={!selectedPage || slotsUnavailable || mutation.isPending || mutationOutcomeBlocked}><UserPlus size={16} aria-hidden="true" /> Tạo nhân vật mới</button>}
         {activeTool === "motion" && <StoryAnimationEditor {...animationEditorProps} showPanel showTimeline={false} />}
@@ -1467,8 +1546,8 @@ export default function StoryPagesPage() {
       <div className="story-studio-canvas">
         {selectedPage && composedPage ? <>
           <div className="story-pages-canvas-toolbar"><span className="story-canvas-page-label">Trang {selectedPageIndex + 1} / {story.pages.length}</span><div className="story-canvas-actions"><div className="story-page-order-actions" aria-label="Sắp xếp trang"><button className="workspace-button workspace-button-quiet" type="button" aria-label="Đưa trang trước" title="Đưa trang trước" disabled={selectedPageIndex <= 0 || mutation.isPending || mutationOutcomeBlocked} onClick={() => moveSelectedPage(-1)}><CaretLeft size={15} aria-hidden="true" /> Trước</button><button className="workspace-button workspace-button-quiet" type="button" aria-label="Đưa trang sau" title="Đưa trang sau" disabled={selectedPageIndex < 0 || selectedPageIndex >= story.pages.length - 1 || mutation.isPending || mutationOutcomeBlocked} onClick={() => moveSelectedPage(1)}><CaretRight size={15} aria-hidden="true" /> Sau</button></div><button className="workspace-button workspace-button-quiet workspace-button-danger story-page-delete" type="button" aria-label="Xóa trang hiện tại" title="Xóa trang hiện tại" disabled={mutation.isPending || uploadAudioMutation.isPending || mutationOutcomeBlocked} onClick={deleteSelectedPage}><Trash size={15} aria-hidden="true" /> Xóa trang</button><button className="workspace-button workspace-button-quiet story-timeline-toggle" type="button" aria-controls="story-timeline" aria-expanded={!timelineCollapsed} onClick={() => setTimelineCollapsed((value) => !value)}>{timelineCollapsed ? "Mở timeline" : "Thu gọn timeline"}</button><button className="workspace-button workspace-button-quiet" type="button" onClick={() => setActiveTool("layers")}><UserPlus size={16} aria-hidden="true" /> Nhân vật</button></div></div>
-          {selectedPage.slotsUnavailable && dismissedSlotWarningPageId !== selectedPage.id && <div className="story-slot-load-warning" role="status"><span>Không tải được vị trí nhân vật của trang này. Bạn vẫn có thể chỉnh sửa các phần khác của truyện.</span><button className="workspace-button workspace-button-quiet" type="button" onClick={() => { setDismissedSlotWarningPageId(""); void refetchStory?.(); }}>Thử tải lại</button><DismissButton onClick={() => setDismissedSlotWarningPageId(selectedPage.id)} /></div>}{isDrawingPath && <div className="story-path-mode-banner"><span>Đang vẽ đường đi cho {selectedSlotRecord?.role.name || "nhân vật đã chọn"}. Kéo trên cảnh, rồi thả để lưu đường.</span><button type="button" className="workspace-button workspace-button-quiet" onClick={() => setIsDrawingPath(false)}>Hủy</button></div>}
-        <div className="story-canvas-stage-wrap" onPointerDownCapture={selectPageBackground}><StoryPageRenderer story={composedStory} page={composedPage} assets={assets} showBranding={false} selectedSlotId={selectedSlotId} onSlotSelect={(slotId) => { setSelectedClipId(""); setSelectedPathPoint(null); selectSlot(slotId); }} onSlotPositionStart={activeTool !== "motion" ? beginCanvasTransform : undefined} onSlotPositionEnd={activeTool !== "motion" ? (slotId) => endUndoGroup(`slot:${slotId}:transform`) : undefined} onSlotTransformChange={activeTool !== "motion" ? changeCanvasTransform : undefined} onBackgroundTransformChange={activeTool === "images" && !selectedSlotRecord && !selectedImage ? updateBackgroundTransform : undefined} onBackgroundTransformStart={beginBackgroundTransform} onBackgroundTransformEnd={endBackgroundTransform} isPlaying={isPlaying} playToken={playToken} playheadMs={playheadMs} isDrawingPath={isDrawingPath} pathStartPoint={selectedSlotPosition ? { x: selectedSlotPosition.x, y: selectedSlotPosition.y } : undefined} onPathCommit={commitPath} onPathCancel={() => setIsDrawingPath(false)} onPathPointChange={activeTool === "motion" ? updatePathPoint : undefined} onPathPointStart={(clipId, index) => beginUndoGroup(`page:${selectedPage.id}:path:${clipId}:point:${index}`)} onPathPointEnd={(clipId, index) => endUndoGroup(`page:${selectedPage.id}:path:${clipId}:point:${index}`)} onPathPointSelect={(index) => setSelectedPathPoint({ clipId: selectedClipId, index })} selectedPathPointIndex={selectedPathPointIndex} selectedAnimationClipId={selectedClipId} /></div>
+          {selectedPage.slotsUnavailable && dismissedSlotWarningPageId !== selectedPage.id && <div className="story-slot-load-warning" role="status"><span>Không tải được vị trí nhân vật của trang này. Bạn vẫn có thể chỉnh sửa các phần khác của truyện.</span><button className="workspace-button workspace-button-quiet" type="button" onClick={() => { setDismissedSlotWarningPageId(""); void refetchStory?.(); }}>Thử tải lại</button><DismissButton onClick={() => setDismissedSlotWarningPageId(selectedPage.id)} /></div>}{isDrawingPath && <div className="story-path-mode-banner"><span>Đang vẽ đường đi cho {selectedSlotRecord?.role.name || "nhân vật đã chọn"}. {pathDrawingMode === "polyline" ? "Bấm lần lượt các điểm trên cảnh, rồi chọn Hoàn tất." : "Kéo đến điểm kết thúc, rồi thả để lưu đường."}</span><button type="button" className="workspace-button workspace-button-quiet" onClick={() => setIsDrawingPath(false)}>Hủy</button></div>}
+        <div className="story-canvas-stage-wrap" onPointerDownCapture={selectPageBackground}><StoryPageRenderer story={composedStory} page={composedPage} assets={assets} showBranding={false} selectedSlotId={selectedSlotId} onSlotContextMenu={openCharacterMenu} onSlotSelect={(slotId) => { setSelectedClipId(""); setSelectedPathPoint(null); selectSlot(slotId); if (activeTool === "motion" && animationTab === "path" && pathDrawingMode !== "freehand") { if (isPlaying) stopPreview(); setIsDrawingPath(true); } }} onSlotPositionStart={activeTool !== "motion" ? beginCanvasTransform : undefined} onSlotPositionEnd={activeTool !== "motion" ? (slotId) => endUndoGroup(`slot:${slotId}:transform`) : undefined} onSlotTransformChange={activeTool !== "motion" ? changeCanvasTransform : undefined} onBackgroundTransformChange={activeTool === "images" && !selectedSlotRecord && !selectedImage ? updateBackgroundTransform : undefined} onBackgroundTransformStart={beginBackgroundTransform} onBackgroundTransformEnd={endBackgroundTransform} isPlaying={isPlaying} playToken={playToken} playheadMs={playheadMs} isDrawingPath={isDrawingPath} pathDrawingMode={pathDrawingMode} pathStartPoint={selectedSlotPosition ? { x: selectedSlotPosition.x, y: selectedSlotPosition.y } : undefined} onPathCommit={commitPath} onPathCancel={() => setIsDrawingPath(false)} onPathPointChange={activeTool === "motion" ? updatePathPoint : undefined} onPathPointStart={(clipId, index) => beginUndoGroup(`page:${selectedPage.id}:path:${clipId}:point:${index}`)} onPathPointEnd={(clipId, index) => endUndoGroup(`page:${selectedPage.id}:path:${clipId}:point:${index}`)} onPathPointSelect={(index) => setSelectedPathPoint({ clipId: selectedClipId, index })} selectedPathPointIndex={selectedPathPointIndex} selectedAnimationClipId={selectedClipId} /></div>
           <div className="story-filmstrip-shell">
             {filmstripCanScrollPrev && <button className="story-filmstrip-navigation-button" type="button" onClick={() => scrollFilmstrip(-1)} aria-label="Xem các trang trước" title="Xem các trang trước"><CaretLeft size={19} aria-hidden="true" /></button>}
             <div className="story-filmstrip-viewport" ref={filmstripViewportRef} role="region" aria-label="Chọn và kéo thả để sắp xếp trang truyện" tabIndex={0}>
@@ -1483,6 +1562,7 @@ export default function StoryPagesPage() {
       </div>
       <StoryAnimationEditor {...animationEditorProps} showPanel={false} showTimeline={!timelineCollapsed} />
     </div>
+    {characterMenu && <CharacterContextMenu {...characterMenu} onAction={characterMenuAction} onClose={() => { setCharacterMenu(null); workspaceRef.current?.querySelector(`[data-slot-id="${characterMenu.slotId}"]`)?.focus(); }} />}
     {quickCharacterOpen && <div className="asset-picker-dialog-backdrop story-character-create-backdrop" role="presentation" onKeyDown={(event) => { if (event.key === "Escape") closeQuickCharacterDialog(); }} onMouseDown={(event) => { if (event.target === event.currentTarget) closeQuickCharacterDialog(); }}>
       <section className="asset-picker-dialog story-character-create-dialog" role="dialog" aria-modal="true" aria-labelledby="story-quick-character-title">
         <div className="asset-picker-dialog-heading story-character-create-heading"><div className="story-character-create-heading-main"><span className="story-character-create-mark" aria-hidden="true"><UserPlus size={23} /></span><div><p className="workspace-eyebrow">NHÂN VẬT TRONG TRUYỆN</p><h2 id="story-quick-character-title">Tạo nhân vật</h2><p className="story-character-create-description">Thêm nhân vật vào câu chuyện của bạn.</p></div></div><button className="icon-button" type="button" onClick={closeQuickCharacterDialog} aria-label="Đóng hộp tạo nhân vật" disabled={quickCharacterBusy}><X size={18} aria-hidden="true" /></button></div>
@@ -1490,7 +1570,8 @@ export default function StoryPagesPage() {
           {pendingRoleToPlace ? <div className="story-character-quick-created" role="status"><strong>{pendingRoleToPlace.name}</strong> đã được tạo. Thử đặt nhân vật này lên trang hiện tại.</div> : <>
             <label><span>Tên nhân vật <strong className="editor-required-mark" aria-hidden="true">*</strong></span><input autoFocus required maxLength={60} value={quickCharacterName} onChange={(event) => setQuickCharacterName(event.target.value)} placeholder="Ví dụ: Mèo Mướp" disabled={quickCharacterBusy} /></label>
             <label><span>Loại nhân vật <strong className="editor-required-mark" aria-hidden="true">*</strong></span><select required value={quickCharacterType} onChange={(event) => setQuickCharacterType(event.target.value)} disabled={quickCharacterBusy}>{STORY_ROLE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            {featureApiModes.content === "real" ? <><div className="story-character-file-field"><span>Ảnh nhân vật</span><div className={`story-character-file-control${quickCharacterBusy ? " is-disabled" : ""}`}><input id="story-quick-character-file" className="story-character-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={selectQuickCharacterFile} disabled={quickCharacterBusy} /><label className="story-character-file-trigger" htmlFor="story-quick-character-file"><UploadSimple size={15} aria-hidden="true" />{quickCharacterFile ? "Đổi ảnh" : "Chọn ảnh"}</label><span className="story-character-file-name" aria-live="polite">{quickCharacterFile?.name || "Chưa chọn tệp ảnh"}</span></div></div>{quickCharacterPreviewUrl && <div className="story-character-quick-preview"><img src={quickCharacterPreviewUrl} alt={`Nhân vật ${quickCharacterName.trim() || "mới"}`} /></div>}</> : <div className="story-character-quick-asset"><AssetPicker assets={assets} id="story-quick-character-asset" label="Ảnh mặc định" category="character" value={quickCharacterAssetId} allowUpload={false} allowLocalAssets onChange={(assetId) => setQuickCharacterAssetId(assetId)} /></div>}
+            <div className="story-character-quick-asset"><AssetPicker assets={assets} id="story-quick-character-asset" label="Ảnh nhân vật từ kho tư liệu" category="" value={quickCharacterAssetId} allowUpload={false} allowEmpty={false} disabled={quickCharacterBusy} showUploadHint={false} onChange={(assetId) => { setQuickCharacterAssetId(assetId); setQuickCharacterFile(null); setQuickCharacterError(""); }} /></div>
+            {featureApiModes.content === "real" && <><div className="story-character-file-field"><span>Hoặc tải ảnh từ máy</span><div className={`story-character-file-control${quickCharacterBusy ? " is-disabled" : ""}`}><input id="story-quick-character-file" className="story-character-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={selectQuickCharacterFile} disabled={quickCharacterBusy} /><label className="story-character-file-trigger" htmlFor="story-quick-character-file"><UploadSimple size={15} aria-hidden="true" />{quickCharacterFile ? "Đổi ảnh" : "Chọn ảnh"}</label><span className="story-character-file-name" aria-live="polite">{quickCharacterFile?.name || "Chưa chọn tệp ảnh"}</span></div></div>{quickCharacterPreviewUrl && <div className="story-character-quick-preview"><img src={quickCharacterPreviewUrl} alt={`Nhân vật ${quickCharacterName.trim() || "mới"}`} /></div>}</>}
           </>}
           {quickCharacterError && <p className="editor-field-error" role="alert">{quickCharacterError}</p>}
           {quickCharacterNeedsReload && <p className="editor-help" role="status">Tải lại truyện để đồng bộ danh sách nhân vật trước khi tiếp tục.</p>}
