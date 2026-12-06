@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { ErrorState, LoadingState, EmptyState } from "../../../components/feedback/States";
@@ -39,6 +40,7 @@ function getReportTitle(report, storyTitles, storyCatalogQuery) {
 
 export default function ParentContentReportsPage() {
   const { user } = useAuth();
+  const [selectedReport, setSelectedReport] = useState(null);
   const query = useQuery({
     queryKey: ["parent-content-reports", user?.id],
     queryFn: ({ signal }) => parentContentReportService.listMine({ userId: user?.id, signal }),
@@ -92,6 +94,7 @@ export default function ParentContentReportsPage() {
                 const status = getStatus(report);
                 return (
                   <article className="parent-content-report-row" key={report.id}>
+                    <button type="button" className="parent-report-card-link" aria-label={`Xem chi tiết báo cáo: ${getReportTitle(report, storyTitles, storyCatalogQuery)}`} onClick={() => setSelectedReport(report)} />
                     <div className="parent-content-report-copy">
                       <p className="workspace-eyebrow">{targetTypeLabels[report.targetType] || "NỘI DUNG"} · GỬI LÚC {formatDate(report.createdAt)}</p>
                       <h2>{getReportTitle(report, storyTitles, storyCatalogQuery)}</h2>
@@ -99,6 +102,7 @@ export default function ParentContentReportsPage() {
                         <small className="parent-content-report-target-id">Mã truyện: {report.targetId}</small>
                       )}
                       <p>{report.reason}</p>
+                      <span className="parent-report-detail-hint">Xem chi tiết & kết quả xử lý →</span>
                     </div>
                     <span className={`parent-content-report-status is-${status.style}`}>{status.label}</span>
                   </article>
@@ -108,6 +112,54 @@ export default function ParentContentReportsPage() {
           )}
         </section>
       )}
+      {selectedReport && <ReportDetail key={selectedReport.id} reportId={selectedReport.id} userId={user?.id} storyTitles={storyTitles} storyCatalogQuery={storyCatalogQuery} onClose={() => setSelectedReport(null)} />}
     </div>
+  );
+}
+
+function ReportDetail({ reportId, userId, storyTitles, storyCatalogQuery, onClose }) {
+  const dialogRef = useRef(null);
+  const query = useQuery({
+    queryKey: ["parent-content-report", userId, reportId],
+    queryFn: ({ signal }) => parentContentReportService.getById({ reportId, signal }),
+    staleTime: 0,
+  });
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, []);
+  const report = query.data;
+  const status = report && getStatus(report);
+  return (
+    <dialog ref={dialogRef} className="parent-report-dialog parent-report-detail-dialog" aria-labelledby="parent-report-detail-title" onCancel={onClose} onClick={(event) => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose(); } }}>
+      <button type="button" className="parent-report-close" aria-label="Đóng chi tiết báo cáo" onClick={onClose} autoFocus>×</button>
+      <header className="parent-report-detail-header"><span className="parent-report-detail-mark" aria-hidden="true">⚑</span><div><p>AN TOÀN NỘI DUNG</p><h2 id="parent-report-detail-title">Chi tiết báo cáo</h2></div></header>
+      {query.isPending ? <LoadingState label="Đang tải chi tiết báo cáo" /> : query.isError ? <ErrorState title="Không thể tải chi tiết báo cáo" message={query.error.message} onRetry={() => query.refetch()} /> : report && <>
+        <div className="parent-report-detail-subject"><div><p className="workspace-eyebrow">{targetTypeLabels[report.targetType] || "NỘI DUNG"}</p>
+        <h3>{getReportTitle(report, storyTitles, storyCatalogQuery)}</h3></div>
+        <span className={`parent-content-report-status is-${status.style}`}>{status.label}</span></div>
+        <dl className="parent-report-detail-meta">
+          <div><dt>Thời gian gửi</dt><dd>{formatDate(report.createdAt)}</dd></div>
+          <div><dt>Cập nhật gần nhất</dt><dd>{formatDate(report.updatedAt)}</dd></div>
+        </dl>
+        <section className="parent-report-detail-reason"><h3>Lý do báo cáo</h3><p>{report.reason || "Chưa có mô tả."}</p></section>
+        <section className="parent-report-processing" aria-label="Kết quả xử lý">
+          <h3>Thông tin xử lý</h3>
+          <p>{Number(report.status) === 0 ? "Báo cáo đang chờ admin tiếp nhận." : Number(report.status) === 1 ? "Admin đang xem xét báo cáo của bạn." : Number(report.status) === 2 ? "Admin đã giải quyết báo cáo của bạn." : Number(report.status) === 3 ? "Admin đã bác bỏ báo cáo / xác định nội dung không vi phạm." : "Chưa có thông tin xử lý."}</p>
+          <div className="parent-report-admin-note"><h4>Ghi chú của admin</h4>
+          <p className="parent-report-note">{report.decisionNote?.trim() || "Chưa có ghi chú xử lý từ admin."}</p>
+          {report.reviewedAt && <small>Thời gian xử lý: {formatDate(report.reviewedAt)}</small>}</div>
+        </section>
+      </>}
+      <div className="parent-report-dialog-actions"><button type="button" className="workspace-button workspace-button-quiet" onClick={onClose}>Đóng</button></div>
+    </dialog>
   );
 }

@@ -162,3 +162,11 @@ export function clipsConflict(clips, candidate, excludeId) {
     return candidateIntervals.some(([candidateProperty, candidateStart, candidateEnd]) => intervalsFor(clip).some(([existingProperty, existingStart, existingEnd]) => candidateProperty === existingProperty && candidateStart < existingEnd && existingStart < candidateEnd));
   });
 }
+
+
+export function nextAnimationStart(clips, targetId, requestedStart = 0) {
+  return clips.filter((clip) => clip.targetId === targetId).reduce(
+    (end, clip) => Math.max(end, (Number(clip.startMs) || 0) + (Number(clip.durationMs) || 900)),
+    Math.max(0, Number(requestedStart) || 0),
+  );
+}

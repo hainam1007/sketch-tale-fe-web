@@ -41,7 +41,7 @@ export default function StoryQuizPage({ embedded = false, selectedPageId } = {})
   const formPageId = embedded && !dirty && !editingId ? defaultPageId : values.pageId;
   const quizItems = embedded && selectedPageId ? story.quizzes.filter((quiz) => quiz.pageId === selectedPageId) : story.quizzes;
   const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown);
-  useEditorSaveState({ dirty, isSaving: mutation.isPending, error: mutation.error, onDirtyChange: setEditorDirty });
+  useEditorSaveState({ onSave: () => saveQuiz(), dirty, isSaving: mutation.isPending, error: mutation.error, onDirtyChange: setEditorDirty });
 
   function update(name, value) {
     setValidationError("");
@@ -95,7 +95,7 @@ export default function StoryQuizPage({ embedded = false, selectedPageId } = {})
       correctIndex,
     };
     const action = editingId ? "update" : "add";
-    mutation.mutate({ action, quizId: editingId, payload }, { onSuccess: () => resetForm(true) });
+    return mutation.mutateAsync({ action, quizId: editingId, payload }, { onSuccess: () => resetForm(true) }).catch(() => false);
   }
 
   async function beginEdit(quiz) {

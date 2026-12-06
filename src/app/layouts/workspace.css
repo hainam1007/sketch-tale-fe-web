@@ -165,6 +165,16 @@
 .workspace-confirm-toast > p { margin: 15px 0 0; color: #5c6675; font-size: 14px; line-height: 1.6; white-space: pre-line; }
 .workspace-confirm-toast-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 22px; padding-top: 16px; border-top: 1px solid #efede7; }
 .workspace-confirm-toast-actions .workspace-button-danger { color: #9b3144; }
+.workspace-confirm-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0; padding: 0; list-style: none; }
+.workspace-confirm-details li { display: grid; gap: 3px; padding: 12px; border: 1px solid #ece9e1; border-radius: 10px; background: #faf9f5; }
+.workspace-confirm-details strong { color: #27364b; font-size: 20px; line-height: 1.2; }
+.workspace-confirm-details span { color: #707987; font-size: 12px; }
+.workspace-confirm-toast > .workspace-confirm-note { margin-top: 14px; color: #657363; font-size: 12px; line-height: 1.6; }
+.workspace-confirm-toast > .workspace-confirm-warning { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #fff4df; color: #855c1e; font-size: 12px; }
+.workspace-confirm-warning svg { flex-shrink: 0; margin-top: 1px; }
+.workspace-confirm-toast.is-danger .workspace-confirm-toast-actions .workspace-button-danger { color: #fff; background: #b8394b; border-color: #b8394b; box-shadow: none; }
+.workspace-confirm-toast.is-danger .workspace-confirm-toast-actions .workspace-button-danger:hover { background: #a02c3e; }
+@media (max-width: 480px) { .workspace-confirm-toast { box-sizing: border-box; padding: 20px; } .workspace-confirm-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } .workspace-confirm-toast-actions { flex-wrap: wrap; } }
 @keyframes workspace-confirm-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes workspace-confirm-toast-in { from { opacity: 0; transform: translateY(7px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .audit-detail-button { min-height: 30px; padding: 5px 10px; font-size: 11px; }

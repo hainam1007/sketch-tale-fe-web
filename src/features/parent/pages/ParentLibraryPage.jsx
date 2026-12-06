@@ -1,5 +1,5 @@
 import ParentReaderStage from "../components/ParentReaderStage";
-﻿import { useState } from "react";
+import { useState } from "react";
 import {
   BookOpen,
   MagnifyingGlass,
@@ -30,6 +30,14 @@ const topicNames = {
 };
 function topicLabel(value) {
   return topicNames[value] || value || "Khám phá";
+}
+function BookVolume({ story }) {
+  return <span className="library-book-object" aria-hidden="true">
+    <span className="library-book-back" />
+    <span className="library-book-pages" />
+    <span className="library-book-bottom" />
+    <span className="library-book-front"><Cover story={story} /></span>
+  </span>;
 }
 function Cover({ story }) {
   const [failedUrl, setFailedUrl] = useState(null);
@@ -172,7 +180,7 @@ export default function ParentLibraryPage() {
                   onClick={() => openStory(featured)}
                   aria-label={`Khám phá ${featured.title}`}
                 >
-                  <Cover key={featured.id} story={featured} />
+                  <BookVolume key={featured.id} story={featured} />
                 </button>
               </article>
               {stories.length > 1 && (
@@ -318,7 +326,7 @@ export default function ParentLibraryPage() {
                         onClick={() => openStory(story)}
                         aria-label={`Xem trước ${story.title}`}
                       >
-                        <Cover story={story} />
+                        <BookVolume story={story} />
                         {(story.totalPageNumbers > 0 ||
                           story.pages?.length > 0) && (
                           <span>

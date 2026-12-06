@@ -3630,10 +3630,11 @@
 .workspace-app-content .story-package-import > summary { display: inline-flex; align-items: center; cursor: pointer; list-style: none; }
 .workspace-app-content .story-package-import > summary::-webkit-details-marker { display: none; }
 .workspace-app-content .story-package-import[open] > summary { border-color: var(--cm-selected-border); background: var(--cm-selected-bg); }
-.workspace-app-content .story-package-import-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: min(520px, calc(100vw - 24px)); max-height: min(70vh, 600px); overflow: auto; padding: 14px 16px; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface); box-shadow: 0 10px 30px rgb(29 35 43 / 18%); }
+.workspace-app-content .story-package-import-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; box-sizing: border-box; width: max-content; min-width: 240px; max-width: min(340px, calc(100vw - 24px)); max-height: min(70vh, 600px); overflow: auto; padding: 10px; border: 1px solid var(--cm-border); border-radius: 10px; background: var(--cm-surface); box-shadow: 0 10px 30px rgb(29 35 43 / 18%); }
 .workspace-app-content .story-package-import-panel p, .workspace-app-content .story-package-import-panel li { font-size: 13px; line-height: 1.6; }
 .workspace-app-content .story-package-import-panel ol { max-height: 180px; overflow: auto; }
 .workspace-app-content .story-package-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.workspace-app-content .story-package-actions .workspace-button { flex: 1; min-height: 34px; padding: 7px 10px; font-size: 12px; border-radius: 7px; white-space: nowrap; }
 .workspace-app-content .story-preview-reader-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(300px, .88fr);
@@ -3659,3 +3660,18 @@
   .workspace-app-content .story-preview-toolbar > .workspace-button { justify-content: center; }
   .workspace-app-content .story-preview-autoplay { min-height: 40px; }
 }
+.story-path-tool-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.story-path-tool-grid button { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 10px; border: 1px solid #e1dfd7; border-radius: 10px; background: #fff; color: #617083; font: inherit; font-size: 12px; cursor: pointer; }
+.story-path-tool-grid button[aria-pressed="true"] { border-color: #bd921f; background: #fff5d5; color: #755510; box-shadow: inset 0 0 0 1px #bd921f; }
+.story-path-tool-grid button:focus-visible { outline: 2px solid #31557b; outline-offset: 2px; }
+.story-path-draw-actions { position: absolute; z-index: 22; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 10px; background: #fffefa; box-shadow: 0 4px 18px #18243b33; font-size: 12px; white-space: nowrap; }
+.story-path-draw-actions button { padding: 7px 10px; border: 1px solid #ddd8cb; border-radius: 6px; background: #fff; color: #27364b; font: inherit; cursor: pointer; }
+.story-path-draw-actions button:last-child { background: #ffcf45; border-color: #e9b72f; font-weight: 750; }
+.story-path-draw-actions button:disabled { opacity: .45; cursor: default; }
+.workspace-app-content .story-timeline-clip.is-subtitle { min-width: 0; box-sizing: border-box; padding-inline: min(6px, .15vw); }
+.story-character-context-menu { position: fixed; z-index: 1800; width: 230px; padding: 7px; border: 1px solid #e7e2d8; border-radius: 13px; background: #fffefa; color: #24364e; box-shadow: 0 12px 40px #18243b26; }
+.story-character-context-menu > p { margin: 0 6px 5px; padding: 9px 5px 12px; border-bottom: 1px solid #ece8df; color: #78818d; font-size: 12px; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.story-character-context-menu > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 9px 11px; border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.story-character-context-menu > button:hover,.story-character-context-menu > button:focus-visible { outline: none; background: #fff1c5; }
+.story-character-context-menu > button.is-danger { margin-top: 5px; color: #b33346; border-top: 1px solid #eee7dd; border-radius: 0 0 7px 7px; }
+.story-character-context-menu > button.is-danger:hover,.story-character-context-menu > button.is-danger:focus-visible { background: #ffedf0; }

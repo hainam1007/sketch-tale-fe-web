@@ -19,7 +19,11 @@ export default function ConfirmToastProvider({ children }) {
       message: options.message || "Bạn có muốn tiếp tục?",
       confirmLabel: options.confirmLabel || "Tiếp tục",
       cancelLabel: options.cancelLabel || "Hủy",
+      discardLabel: options.discardLabel || "",
       tone: options.tone || "warning",
+      details: options.details || [],
+      note: options.note || "",
+      warning: options.warning || "",
     });
   }), []);
 
@@ -68,7 +72,11 @@ export default function ConfirmToastProvider({ children }) {
           <div><span className="workspace-eyebrow">SKETCHTALE</span><h2 id={`${dialogId}-title`}>{request.title}</h2></div>
         </div>
         <p id={`${dialogId}-message`}>{request.message}</p>
+        {request.details.length > 0 && <ul className="workspace-confirm-details" aria-label="Nội dung trên trang">{request.details.map((item) => <li key={item.label}><strong>{item.value}</strong><span>{item.label}</span></li>)}</ul>}
+        {request.note && <p className="workspace-confirm-note">{request.note}</p>}
+        {request.warning && <p className="workspace-confirm-warning"><WarningCircle size={18} aria-hidden="true" />{request.warning}</p>}
         <div className="workspace-confirm-toast-actions">
+          {request.discardLabel && <button className="workspace-button workspace-button-quiet" type="button" onClick={() => settle("discard")}>{request.discardLabel}</button>}
           <button className="workspace-button workspace-button-quiet" type="button" ref={cancelButtonRef} onClick={() => settle(false)}>{request.cancelLabel}</button>
           <button className={`workspace-button${request.tone === "danger" ? " workspace-button-danger" : ""}`} type="button" onClick={() => settle(true)}>{request.confirmLabel}</button>
         </div>

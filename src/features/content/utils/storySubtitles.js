@@ -71,3 +71,40 @@ export function subtitleAt(page, timeMs = 0) {
   if (!subtitles.length) return rawPageText(page);
   return activeSubtitleIndices(page, timeMs).map((index) => subtitles[index].text).join("\n");
 }
+
+
+export function subtitlesOverlap(cues = []) {
+  const sorted = [...cues].sort((a, b) => a.startMs - b.startMs);
+  return sorted.some((cue, i) => i > 0 && cue.startMs < sorted[i - 1].startMs + sorted[i - 1].durationMs);
+}
+
+export function subtitleBounds(cues, id) {
+  const sorted = [...cues].sort((a, b) => a.startMs - b.startMs);
+  const index = sorted.findIndex((cue) => cue.id === id);
+  return { minStart: index > 0 ? sorted[index - 1].startMs + sorted[index - 1].durationMs : 0,
+    maxEnd: index >= 0 && index < sorted.length - 1 ? sorted[index + 1].startMs : Infinity };
+}
+
+export function updateSubtitleTiming(cues, id, patch) {
+  const cue = cues.find((item) => item.id === id);
+  if (!cue) return cues;
+  const { minStart, maxEnd } = subtitleBounds(cues, id);
+  let next = { ...cue, ...patch };
+  if (patch.startMs !== undefined && patch.durationMs === undefined) {
+    if (maxEnd - minStart < cue.durationMs) return cues;
+    next.startMs = Math.max(minStart, Math.min(maxEnd - cue.durationMs, Number(patch.startMs) || 0));
+  } else if (patch.startMs !== undefined || patch.durationMs !== undefined) {
+    next.startMs = Math.max(minStart, Math.min(maxEnd - 100, Number(next.startMs) || 0));
+    next.durationMs = Math.max(100, Math.min(maxEnd - next.startMs, Number(next.durationMs) || 100));
+  }
+  return cues.map((item) => item.id === id ? next : item);
+}
+
+export function nextSubtitleStart(cues, requestedStart, durationMs = 2000) {
+  let start = Math.max(0, requestedStart);
+  for (const cue of [...cues].sort((a, b) => a.startMs - b.startMs)) {
+    if (start + durationMs <= cue.startMs) break;
+    if (start < cue.startMs + cue.durationMs) start = cue.startMs + cue.durationMs;
+  }
+  return start;
+}

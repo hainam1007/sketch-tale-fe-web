@@ -97,7 +97,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
   }, [hasRawText]);
   const vocabularyItems = embedded && selectedPageId ? story.vocabulary.filter((item) => item.pageId === selectedPageId) : story.vocabulary;
   const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown);
-  useEditorSaveState({ dirty, isSaving: mutation.isPending || isCheckingSavedText, error: mutation.error, onDirtyChange: setEditorDirty });
+  useEditorSaveState({ onSave: () => saveVocabulary(), dirty, isSaving: mutation.isPending || isCheckingSavedText, error: mutation.error, onDirtyChange: setEditorDirty });
 
   function update(name, value) {
     setValidationErrors({});

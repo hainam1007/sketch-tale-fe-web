@@ -87,7 +87,10 @@ export default function StoryRolesPage() {
   }, [editingRoleId]);
 
   const dirty = JSON.stringify(roleDraft) !== JSON.stringify(roleInitial) || Object.entries(slotDrafts).some(([, draft]) => JSON.stringify(draft) !== JSON.stringify(slotBaseline()));
-  useEditorSaveState({ dirty, isSaving: mutation.isPending, error: mutation.error, onDirtyChange: setEditorDirty });
+  useEditorSaveState({ onSave: async () => {
+    if (JSON.stringify(roleDraft) !== JSON.stringify(roleInitial)) await saveRole();
+    for (const [roleId, draft] of Object.entries(slotDrafts)) if (JSON.stringify(draft) !== JSON.stringify(slotBaseline())) await addSlot(roleId);
+  }, dirty, isSaving: mutation.isPending, error: mutation.error, onDirtyChange: setEditorDirty });
 
   function updateRole(name, value) {
     setLocalError("");
@@ -115,7 +118,7 @@ export default function StoryRolesPage() {
     setLocalError("");
     const action = editingRoleId ? "update-role" : "add-role";
     const selectedAsset = assets.find((asset) => asset.id === roleDraft.defaultAssetId);
-    mutation.mutate({ action, roleId: editingRoleId, payload: { ...roleDraft, name: roleDraft.name.trim(), defaultAssetUrl: selectedAsset?.url || roleDraft.defaultAssetUrl || "", defaultAssetFile: roleFile } }, { onSuccess: () => { setRoleDraft(emptyRole); setRoleInitial(emptyRole); setRoleFile(null); setEditingRoleId(null); } });
+    return mutation.mutateAsync({ action, roleId: editingRoleId, payload: { ...roleDraft, name: roleDraft.name.trim(), defaultAssetUrl: selectedAsset?.url || roleDraft.defaultAssetUrl || "", defaultAssetFile: roleFile } }, { onSuccess: () => { setRoleDraft(emptyRole); setRoleInitial(emptyRole); setRoleFile(null); setEditingRoleId(null); } }).catch(() => false);
   }
 
   async function beginRoleEdit(role) {
@@ -134,7 +137,7 @@ export default function StoryRolesPage() {
     const error = validateSlot(payload);
     if (error) return setLocalError(error);
     setLocalError("");
-    mutation.mutate({ action: "add-slot", roleId, payload: { ...payload, x: Number(payload.x), y: Number(payload.y), scale: Number(payload.scale), layer: Number(payload.layer) } }, { onSuccess: () => setSlotDrafts((current) => { const next = { ...current }; delete next[roleId]; return next; }) });
+    return mutation.mutateAsync({ action: "add-slot", roleId, payload: { ...payload, x: Number(payload.x), y: Number(payload.y), scale: Number(payload.scale), layer: Number(payload.layer) } }, { onSuccess: () => setSlotDrafts((current) => { const next = { ...current }; delete next[roleId]; return next; }) }).catch(() => false);
   }
 
   async function deleteSlot(role, slot) {

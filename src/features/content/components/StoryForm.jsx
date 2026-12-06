@@ -54,7 +54,7 @@ export default function StoryForm({ assets, assetsLoading, assetsError, categori
   const dirty = JSON.stringify(values) !== initialKey || Boolean(coverFile) || isUploadingCover || isPreparingCover;
   const coverAssets = uploadedCoverAsset ? [...(assets || []), uploadedCoverAsset] : assets;
   const options = useMemo(() => categoryOptions(categories), [categories]);
-  useEditorSaveState({ dirty, isSaving, error: serverError, onDirtyChange });
+  useEditorSaveState({ onSave: () => submit({ preventDefault() {} }), dirty, isSaving, error: serverError, onDirtyChange });
   const saveDisabled = isSaving || isUploadingCover || isPreparingCover || mutationOutcomeBlocked || backendEnumBlocked || categoriesLoading || Boolean(categoriesError) || (Boolean(initialValues) && !dirty);
 
   useEffect(() => {
@@ -109,7 +109,7 @@ export default function StoryForm({ assets, assetsLoading, assetsError, categori
     if (isUploadingCover) {
       return;
     }
-    onSubmit({ ...values, ...(isRealApi && coverFile ? { coverAssetId: "" } : {}), ...(coverFile ? { coverFile } : {}), title: values.title.trim(), description: values.description.trim() });
+    return Promise.resolve(onSubmit({ ...values, ...(isRealApi && coverFile ? { coverAssetId: "" } : {}), ...(coverFile ? { coverFile } : {}), title: values.title.trim(), description: values.description.trim() })).catch(() => false);
   }
 
   return <form ref={formRef} className="content-form content-story-form" onSubmit={submit} noValidate>
