@@ -1,5 +1,13 @@
 import { parseStoryComposition } from './storyComposition.js';
 import { parseSrtSubtitles, readSrtFile } from '../utils/parseSrt.js';
+import { samePageText } from './pageReadback.js';
+
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+  return value;
+}
+const equalData = (left, right) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
 
 // Paths are relative to story.json. Local slot IDs are remapped after creation.
 export async function readStoryPackageManifest(files) {
@@ -54,10 +62,17 @@ export async function readStoryPackageManifest(files) {
   return { roles, pages };
 }
 
-export async function importManifestStory({ bundle, story, mutate, progress }) {
+export async function importManifestStory({ bundle, story, mutate, progress, resume = false }) {
   let current = story;
   const roleMap = new Map();
   for (const { id, ...payload } of bundle.roles) {
+    const matches = resume ? current.roles.filter(role => role.name === payload.name) : [];
+    if (matches.length > 1) throw new Error(`Có nhiều vai tên ${payload.name}; cần đối chiếu trước khi tiếp tục`);
+    if (matches.length === 1) {
+      if (!matches[0].defaultAssetUrl) throw new Error(`Vai ${payload.name} chưa có ảnh; cần hoàn tất tải ảnh trước`);
+      roleMap.set(id, matches[0].id);
+      continue;
+    }
     const before = new Set(current.roles.map(role => role.id));
     current = await mutate({ action: 'add-role', payload });
     const created = current.roles.filter(role => !before.has(role.id));
@@ -68,14 +83,26 @@ export async function importManifestStory({ bundle, story, mutate, progress }) {
     const initial = structuredClone(entry.packageComposition);
     initial.animationClips = [];
     initial.slotExtensions = {};
-    const before = new Set(current.pages.map(page => page.id));
-    current = await mutate({ action: 'add', payload: { text: entry.text, backgroundFile: entry.backgroundFile, audioFile: entry.audioFile, compositionJson: JSON.stringify(initial), currentStory: current } });
-    const created = current.pages.filter(page => !before.has(page.id));
+    const existing = resume ? current.pages.filter(page => {
+      const parsed = parseStoryComposition(page.compositionJson);
+      return samePageText(page.text, entry.text) && entry.subtitles?.length && parsed.kind === 'supported' && equalData(parsed.value.subtitles, entry.subtitles);
+    }) : [];
+    if (existing.length > 1) throw new Error(`Có nhiều trang khớp ${entry.name}; chưa tự chọn trang để ghi đè`);
+    let created = existing;
+    if (!created.length) {
+      const before = new Set(current.pages.map(page => page.id));
+      current = await mutate({ action: 'add', payload: { text: entry.text, backgroundFile: entry.backgroundFile, audioFile: entry.audioFile, compositionJson: JSON.stringify(initial), currentStory: current } });
+      created = current.pages.filter(page => !before.has(page.id));
+    }
     if (created.length !== 1 || !created[0].backgroundUrl || (entry.audioFile && !created[0].audioNarrationUrl)) throw new Error(`Chưa xác nhận trang ${entry.name}`);
     const pageId = created[0].id;
     const slotMap = new Map();
     for (const slot of entry.slots) {
       const roleId = roleMap.get(slot.roleId);
+      const matches = existing.length ? (current.roles.find(role => role.id === roleId)?.slots || []).filter(item => item.pageId === pageId && ![...slotMap.values()].includes(item.id) && ['x', 'y', 'scale'].every(key => Math.abs(Number(item[key]) - slot[key]) < 0.0001) && Boolean(item.flip) === Boolean(slot.flip)) : [];
+      if (matches.length > 1) throw new Error(`Vị trí ${slot.id} bị trùng; cần đối chiếu trước`);
+      if (matches.length === 1) { slotMap.set(slot.id, matches[0].id); continue; }
+      if (existing.length && current.roles.find(role => role.id === roleId)?.slots.some(item => item.pageId === pageId && ![...slotMap.values()].includes(item.id))) throw new Error(`Vị trí ${slot.id} đã thay đổi; chưa tự ghi đè`);
       const previousIds = new Set(current.roles.flatMap(role => role.slots || []).map(item => item.id));
       const extension = entry.packageComposition.slotExtensions?.[slot.id] || {};
       current = await mutate({ action: 'add-slot', roleId, payload: { pageId, x: slot.x, y: slot.y, scale: slot.scale, flip: Boolean(slot.flip), ...extension } });
@@ -87,6 +114,12 @@ export async function importManifestStory({ bundle, story, mutate, progress }) {
     const composition = structuredClone(entry.packageComposition);
     composition.animationClips = composition.animationClips.map(clip => ({ ...clip, targetId: slotMap.get(clip.targetId) }));
     composition.slotExtensions = Object.fromEntries(Object.entries(composition.slotExtensions || {}).map(([id, value]) => [slotMap.get(id), value]));
+    if (existing.length) {
+      const saved = parseStoryComposition(page.compositionJson).value;
+      const slotIds = new Set(slotMap.values());
+      if (current.roles.flatMap(role => role.slots || []).some(slot => slot.pageId === pageId && !slotIds.has(slot.id))) throw new Error(`${entry.name} có nhân vật ngoài gói; chưa tự ghi đè`);
+      if (saved.animationClips.length && !equalData(saved.animationClips, composition.animationClips)) throw new Error(`${entry.name} có chuyển động đã sửa; chưa tự ghi đè`);
+    }
     if (entry.audioFile) {
       const assetId = `page-audio:${pageId}`;
       composition.assets.push({ id: assetId, kind: 'audio', name: 'Lời kể', url: page.audioNarrationUrl });

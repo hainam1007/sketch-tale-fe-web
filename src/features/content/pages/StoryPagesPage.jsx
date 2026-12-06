@@ -1456,10 +1456,12 @@ export default function StoryPagesPage() {
         <StoryPackageImport disabled={isSaving || pendingAssetUploads > 0 || quickCharacterBusy || mutationOutcomeBlocked || featureApiModes.content !== "real"} onBusy={setImportBusy} onBeforeImport={async () => {
           const saved = await saveAllDraftsRef.current?.();
           if (!saved) throw new Error("Chưa lưu được chỉnh sửa hiện tại. Hãy kiểm tra thông báo lỗi rồi thử nhập lại; gói đã chọn vẫn được giữ.");
-        }} onImport={async (pages, progress, roles) => {
+        }} onImport={async (pages, progress, roles, resume) => {
           const savedStory = queryClient.getQueryData(queryKeys.story(user.id, storyId)) || story;
           if (roles) {
-            await importManifestStory({ bundle: { pages, roles }, story: savedStory, mutate: (variables) => mutation.mutateAsync(variables), progress });
+            const imported = await importManifestStory({ bundle: { pages, roles }, story: savedStory, mutate: (variables) => mutation.mutateAsync(variables), progress, resume });
+            const firstScene = imported.pages.find(page => page.text?.replace(/\r\n?/g, '\n') === pages[0].text.replace(/\r\n?/g, '\n'));
+            if (firstScene) setSelectedPageId(firstScene.id);
             await refetchStory?.();
             return;
           }
