@@ -1,5 +1,17 @@
 # Content Manager — soạn và phát hành truyện
 
+## Snapshot hiện hành — 13/12/2026
+
+Backend main đã fast-forward `535099c → 0b3780c` (PR #71, commit `ee7d064`). Giữ nguyên 14 file tracked sửa cục bộ và một migration untracked có sẵn; không tạo migration, deploy hay gọi API mutation. Hash chỉ đại diện committed source, không đại diện toàn bộ working tree hoặc Render.
+
+Delta mới chỉ gồm `ICharacterRepository.cs` và `UserStoryCharacterMappingService.cs`: thêm khai báo `GetByIdIncludeCharType` và chuyển AddAsync sang method này. Repository include `AICharacterGenerate`; CharType vẫn được lấy bằng repository riêng. Lỗi thiếu Include đã được xử lý ở source main; chưa xác minh runtime, quan hệ AI null vẫn chưa có guard riêng.
+
+**Khác biệt nghiệp vụ:** main vẫn đặt Pending nếu role.RequiresParentApproval, ngược lại NotRequired. Sửa đổi cục bộ có sẵn luôn đặt NotRequired và đã được giữ lại sau pull. Không coi việc bỏ duyệt là thay đổi đã merge/deploy. FE hiện tạo/sửa role gửi sensitive=false; hai form không còn lựa chọn duyệt. Cần thống nhất release với BE, nhất là role cũ có RequiresParentApproval=true.
+
+AddAsync vẫn yêu cầu Character Approved, Category bằng nhau, CanFly/CanSwim bằng chính xác cả true lẫn false. Thông báo bay/bơi vẫn đảo; chưa kiểm tra AllowCustomCharacter; Update vẫn map DTO trực tiếp mà không chạy lại điều kiện của AddAsync.
+
+FE đã có category/custom/bay/bơi ở form role và hộp thêm nhanh hai cột. Snapshot 07/12 nói còn checkbox duyệt đã lỗi thời: FE hiện gửi sensitive=false. `StoryRolesPage.beginRoleEdit` đang đặt storyRoleType=0, cần task ROLE-EDIT để bảo toàn giá trị server khi sửa. Xem [backlog](../BACKLOG.md).
+
 ## Dashboard đọc truyện — source Backend 05/12/2026 (`b9765c7`)
 
 BE đã cấp `ContentManager,content manager` cho `GET /api/admin/dashboard/reading` và `/stories`; sáu endpoint dashboard còn lại vẫn chỉ Admin. Path tiếp tục nằm dưới `/admin/dashboard`. Quyền mới chỉ có trong source đã pull, chưa kiểm chứng bản deploy/token CM.

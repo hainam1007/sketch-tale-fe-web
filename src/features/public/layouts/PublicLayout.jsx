@@ -5,18 +5,6 @@ import BrandLogo from "../../../components/branding/BrandLogo";
 import { useAuth } from "../../auth/useAuth";
 import { roleHome } from "../../../lib/permissions/roles";
 
-const navigation = [
-  ["/#features", "Cách hoạt động"],
-  ["/#stories", "Truyện"],
-  ["/#parents", "Dành cho phụ huynh"],
-  ["/#pricing", "Bảng giá"],
-];
-const landingNavigation = [
-  ["#features", "Cách hoạt động"],
-  ["#stories", "Truyện"],
-  ["#parents", "Dành cho phụ huynh"],
-  ["#pricing", "Bảng giá"],
-];
 export default function PublicLayout() {
   const [menuLocation, setMenuLocation] = useState(null);
   const menuButton = useRef(null);
@@ -24,7 +12,6 @@ export default function PublicLayout() {
   const location = useLocation();
   const { status, user } = useAuth();
   const landing = location.pathname === "/";
-  const currentNavigation = landing ? landingNavigation : navigation;
   const isAuthenticated = status === "authenticated" && Boolean(user);
   const authLink = isAuthenticated ? roleHome(user.role) : "/auth/login";
   const authLabel = isAuthenticated ? "Vào không gian" : "Đăng nhập";
@@ -65,19 +52,6 @@ export default function PublicLayout() {
           <Link to="/" className="brand" aria-label="SketchTale - Trang chủ">
             <BrandLogo />
           </Link>
-          <nav className="desktop-nav" aria-label="Điều hướng chính">
-            {currentNavigation.map(([to, label]) =>
-              landing ? (
-                <a key={to} href={to}>
-                  {label}
-                </a>
-              ) : (
-                <Link key={to} to={to}>
-                  {label}
-                </Link>
-              ),
-            )}
-          </nav>
           <Link className="login-link" to={authLink}>
             {authLabel}
           </Link>
@@ -100,7 +74,6 @@ export default function PublicLayout() {
           hidden={!open}
         >
           {[
-            ...currentNavigation,
             [authLink, authLabel],
           ].map(([to, label]) =>
             landing && to.startsWith("#") ? (

@@ -1,7 +1,23 @@
+import { compareNames } from "../../../lib/sort";
 import { moduleApiRequest } from "../../../lib/api/featureApi";
 import { apiRequest } from "../../../lib/api/httpClient";
 import { buildParentReader } from "../../parent/services/parentReaderModel";
 import { normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText } from "../../content/services/storyComposition";
+
+async function settleWithConcurrency(items, limit, task, signal) {
+  const results = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      signal?.throwIfAborted();
+      const index = next++;
+      try { results[index] = { status: "fulfilled", value: await task(items[index]) }; }
+      catch (reason) { results[index] = { status: "rejected", reason }; }
+    }
+  }));
+  signal?.throwIfAborted();
+  return results;
+}
 
 function mutationBody(payload) {
   return Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined));
@@ -211,7 +227,7 @@ async function findParentProfile(userId, signal) {
 
 export const adminService = {
   // 1. Quản lý tài khoản (users endpoint); hồ sơ Parent được ghép theo userId khi có.
-  listUsers: async ({ search = "", plan = "all", role = "all", page = 1, pageSize = 50, sort = "createdAt_desc", signal } = {}) => {
+  listUsers: async ({ search = "", plan = "all", role = "all", page = 1, pageSize = 50, sort = "name_asc", signal } = {}) => {
     const [usersRes, profilesRes] = await Promise.allSettled([
       apiRequest({ path: "/users", signal, forceReal: true }),
       listParentProfiles(signal),
@@ -245,7 +261,9 @@ export const adminService = {
       items = items.filter((item) => String(item.role || "").replace(/[\s_-]/g, "").toLowerCase() === selectedRole);
     }
 
-    if (sort === "credit_desc") {
+    if (sort === "name_asc") {
+      items.sort((a, b) => compareNames(a.name, b.name) || compareNames(a.id, b.id));
+    } else if (sort === "credit_desc") {
       items.sort((a, b) => b.remainingMonthlyCredit - a.remainingMonthlyCredit);
     } else if (sort === "credit_asc") {
       items.sort((a, b) => a.remainingMonthlyCredit - b.remainingMonthlyCredit);
@@ -402,10 +420,11 @@ export const adminService = {
     const term = search.trim();
     if (!term) return [];
 
+    const isUuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(term);
     const [usersResult, entityNameResult, entityIdResult] = await Promise.allSettled([
       loadUserDirectory(signal),
       apiRequest({ path: `/audit-logs/entity-name/${encodeURIComponent(term)}`, signal, forceReal: true }),
-      apiRequest({ path: `/audit-logs/entity-id/${encodeURIComponent(term)}`, signal, forceReal: true }),
+      isUuid ? apiRequest({ path: `/audit-logs/entity-id/${encodeURIComponent(term)}`, signal, forceReal: true }) : Promise.resolve([]),
     ]);
     const usersMap = usersResult.status === "fulfilled" ? usersResult.value : {};
     const normalizedTerm = term.toLocaleLowerCase();
@@ -423,16 +442,16 @@ export const adminService = {
       matchingUserIds.push(term);
     }
 
-    const userResults = await Promise.allSettled(
-      [...new Set(matchingUserIds)].map((userId) =>
+    const userResults = await settleWithConcurrency(
+      [...new Set(matchingUserIds)], 4, (userId) =>
         apiRequest({
           path: `/audit-logs/user-id/${encodeURIComponent(userId)}`,
           signal,
           forceReal: true,
         }),
-      ),
+      signal,
     );
-    const auditResults = [entityNameResult, entityIdResult, ...userResults];
+    const auditResults = [entityNameResult, ...(isUuid ? [entityIdResult] : []), ...userResults];
     const fulfilledResults = auditResults.filter((result) => result.status === "fulfilled");
     if (!fulfilledResults.length) {
       throw auditResults.find((result) => result.status === "rejected")?.reason

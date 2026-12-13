@@ -114,6 +114,46 @@
 .plan-primary-action { border-color: #f4be36; }
 .plan-secondary-action { border-color: #d2b76d; background: rgb(255 255 255 / 66%); color: #554715; }
 
+.plan-subscription-summary {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 26px 30px;
+  border: 1px solid #e7d7a9;
+  border-radius: 22px;
+  background: #fff2cc;
+}
+.plan-subscription-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 58px;
+  height: 58px;
+  border: 1px solid #ead18a;
+  border-radius: 18px;
+  color: #90670c;
+  background: #fff9e8;
+}
+.plan-subscription-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.plan-subscription-details > div + div { padding-left: 30px; border-left: 1px solid #e4d29e; }
+.plan-subscription-details dt { margin-bottom: 6px; color: #82734f; font-size: 13px; font-weight: 700; }
+.plan-subscription-details dd { margin: 0; color: #202d46; font-size: 25px; font-weight: 900; line-height: 1.3; }
+.plan-subscription-details > div + div dd { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.plan-subscription-details small { display: block; max-width: 55ch; margin-top: 5px; color: #817967; font-size: 12px; }
+@media (max-width: 700px) {
+  .plan-subscription-summary { align-items: flex-start; gap: 14px; padding: 20px; }
+  .plan-subscription-icon { flex-basis: 44px; height: 44px; border-radius: 14px; }
+  .plan-subscription-details { flex-direction: column; align-items: stretch; gap: 18px; }
+  .plan-subscription-details > div + div { padding: 16px 0 0; border-left: 0; border-top: 1px solid #e4d29e; }
+}
+
 .plan-current-meta {
   display: grid;
   align-content: center;

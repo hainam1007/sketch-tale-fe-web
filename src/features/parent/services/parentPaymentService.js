@@ -10,7 +10,7 @@ function requiredCheckoutMode() {
     throw new ApiError({
       status: 503,
       code: "PARENT_PAYMENT_API_DISABLED",
-      message: "Thanh toán PayOS chưa được bật trong cấu hình hiện tại.",
+      message: "Thanh toán trực tuyến hiện chưa khả dụng. Vui lòng quay lại sau.",
     });
   }
 }
@@ -40,7 +40,7 @@ function checkoutUrlFrom(response) {
     throw new ApiError({
       status: 502,
       code: "PAYMENT_CHECKOUT_HOST_INVALID",
-      message: "Liên kết thanh toán không thuộc cổng PayOS được chấp nhận.",
+      message: "Chưa xác minh được liên kết thanh toán. Vui lòng thử tạo lại liên kết.",
     });
   }
 
@@ -56,7 +56,7 @@ export const parentPaymentService = {
       throw new ApiError({
         status: 400,
         code: "PAYMENT_PLAN_ID_INVALID",
-        message: "Không tìm thấy mã gói hợp lệ để tạo thanh toán.",
+        message: "Chưa xác định được gói cần thanh toán. Hãy tải lại danh sách và chọn gói một lần nữa.",
       });
     }
     if (!Number.isFinite(plan.price) || plan.price <= 0) {

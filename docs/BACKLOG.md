@@ -1,5 +1,31 @@
 # Backlog đang mở
 
+## Tiến độ triển khai 13/12/2026
+
+- ROLE-EDIT: đã sửa cả form role, sửa nhanh và serializer multipart (trước đây serializer cũng cố định StoryRoleType=0). GET chuẩn hóa enum tên/số. Tạo mới mặc định 0, sửa giữ loại server; thiếu/không hợp lệ thì báo lỗi trước request. Đã kiểm tra mapping enum; chưa mutation runtime.
+- AUDIO-RUNTIME: GET Swagger đã thành công trong lượt triển khai 13/12, không có path chứa audio/tts/speech. Endpoint upload audio độc lập và TTS vẫn cần BE deploy/bổ sung. Không dùng kết quả timeout của lượt trước để kết luận server đang lỗi.
+- MAP-RELEASE: chưa có xác nhận release nghiệp vụ bỏ duyệt từ BE; giữ behavior FE hiện có. Main và local vẫn khác nhau như snapshot contract.
+- EDITOR-PERSIST/PERF-MEASURE: còn nghiệm thu trình duyệt/thiết bị và đo Network. CM-REPORT/TTS phụ thuộc BE; không đánh dấu hoàn tất.
+
+
+## Task FE hiện hành — 13/12/2026
+
+Các mục bên dưới thay thế trạng thái lịch sử nếu trùng nhiệm vụ. Lần này cập nhật tài liệu, chưa triển khai các task mới.
+
+| Ưu tiên / ID | Task | Điều kiện hoàn thành / phụ thuộc |
+| --- | --- | --- |
+| P0 / ROLE-EDIT | Bảo toàn StoryRoleType khi sửa role: StoryRolesPage.beginRoleEdit hiện đặt cố định 0; kiểm tra cả thêm nhanh/sửa nhanh. | Sửa tên/ảnh của role loại 1/2/3 không làm đổi loại về 0; kiểm tra payload và GET read-back. |
+| P0 / MAP-RELEASE | Chốt nghiệp vụ bỏ duyệt mapping với BE, đối chiếu main/working tree/runtime. FE hiện gửi sensitive=false. | Không hứa bỏ duyệt cho role cũ nếu server còn dùng RequiresParentApproval=true; BE xác nhận bản deploy. |
+| P0 / AUDIO-RUNTIME | Xác minh upload audio độc lập và báo lỗi đúng trạng thái. | GET Swagger xác nhận endpoint rồi kiểm thử ở môi trường được phép; source có sửa local không đồng nghĩa đã deploy. Narration trang vẫn dùng PUT page. |
+| P1 / ROLE-VERIFY | Nghiệm thu category, custom, bay/bơi và cập nhật role. | Tạo/sửa true/false, GET lại, reload, mở lại editor; kiểm tra đúng enum số/tên. BE còn phải sửa thông báo đảo và enforce custom/PATCH. |
+| P1 / EDITOR-PERSIST | Kiểm tra local overlay, audio local, composition trên trình duyệt khác. | File đã lưu có URL server phát được; không báo lưu server cho dữ liệu chỉ local; không mất vị trí/ảnh/audio sau reload. |
+| P1 / PERF-MEASURE | Đo Network/render sau tối ưu asset/audit/editor. | So sánh cold/warm cache, chuyển trang, hủy tìm kiếm; xác nhận không quét mọi truyện khi mở picker, không quá 4 request user audit đồng thời. |
+| P1 / CM-REPORT | Báo cáo đầy đủ từng truyện theo CM/ngày. | Hai dashboard đã nối, còn thiếu contract dữ liệu riêng theo CM và kỳ; không lấy top toàn hệ thống làm tổng truyện của tôi. |
+| P1 / TTS | Bổ sung tạo lời kể từ rawText: chọn giọng/phong cách, nghe thử, dùng audio. | Phụ thuộc endpoint TTS trả URL audio bền vững; không đặt API key ở FE, không coi speechSynthesis là file audio. Chưa implement. |
+| P2 / MOCK-CLEANUP | Rà từng route còn dùng mock/local và đồng bộ env example. | Phân biệt static FAQ/truyện mẫu với dữ liệu nghiệp vụ; không đổi cờ Parent/Admin tổng sang real một cách máy móc. |
+
+**Ngoài phạm vi tự triển khai:** gán nhân vật trên web chưa có flow GeneratedStory; cần yêu cầu sản phẩm riêng. Consumer Mobile cần kiểm tra với commit mapping mới. Audio nhiều track tiếp tục nằm ngoài phạm vi theo yêu cầu trước.
+
 ## FE product delta — 01/12/2026
 
 - CM gallery, Parent allowed themes/story recommends và tủ truyện read-only đã có caller source; các dòng lịch sử bên dưới ghi “chưa nối” là snapshot trước delta này. Còn nghiệm thu trên Render, gallery metadata/registry, reader generated story, favorite bền vững và quiz 403. Xem [kế hoạch sản phẩm](plans/PRODUCT_COMPLETION.md).

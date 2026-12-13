@@ -1,3 +1,4 @@
+import { compareNames } from "../lib/sort";
 import { ApiError } from "../lib/api/errors";
 import { multiRoleStoryFixture } from "../features/content/data/contentFixtures";
 import { bobbyAssetFixtures, bobbyStoryFixture } from "../features/content/data/bobbyStoryFixture";
@@ -1025,7 +1026,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
       .filter((candidate) => !search || `${candidate.name} ${candidate.email}`.toLowerCase().includes(search))
       .filter((candidate) => role === "all" || candidate.role === role)
       .filter((candidate) => status === "all" || candidate.status === status)
-      .sort((left, right) => sort === "email_asc" ? left.email.localeCompare(right.email) : left.name.localeCompare(right.name));
+      .sort((left, right) => sort === "email_asc" ? left.email.localeCompare(right.email) : compareNames(left.name, right.name) || compareNames(left.id, right.id));
     const total = items.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     return { items: items.slice((page - 1) * pageSize, page * pageSize).map((item) => publicUser(item, user)), total, page, pageSize, totalPages };
@@ -1265,7 +1266,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
     const search = params.get("search")?.toLowerCase() || "";
     const status = params.get("status") || "all";
     const category = params.get("category") || "all";
-    const sort = params.get("sort") || "updated_desc";
+    const sort = params.get("sort") || "title_asc";
     const page = Math.max(1, Number(params.get("page") || 1));
     const pageSize = Math.min(50, Math.max(1, Number(params.get("pageSize") || 10)));
     const items = database.stories
@@ -1273,8 +1274,8 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
       .filter((story) => status === "all" || story.status === status)
       .filter((story) => category === "all" || story.category === category || story.categoryId === category)
       .sort((left, right) => {
-        if (sort === "title_asc") return left.title.localeCompare(right.title);
-        if (sort === "title_desc") return right.title.localeCompare(left.title);
+        if (sort === "title_asc") return compareNames(left.title, right.title) || compareNames(left.id, right.id);
+        if (sort === "title_desc") return compareNames(right.title, left.title) || compareNames(left.id, right.id);
         if (sort === "status_asc") return left.status.localeCompare(right.status);
         return new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
       });
@@ -1947,7 +1948,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
     return childResponse(child);
   }
 
-  throw new ApiError({ status: 404, code: "NOT_FOUND", message: "API demo không có tài nguyên này." });
+  throw new ApiError({ status: 404, code: "NOT_FOUND", message: "Không tìm thấy nội dung này trong bản dùng thử." });
 }
 
 export { SESSION_KEY };

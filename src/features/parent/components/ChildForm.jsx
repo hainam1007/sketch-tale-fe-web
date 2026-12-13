@@ -72,6 +72,7 @@ export default function ChildForm({
         <div className="parent-form-alert" role="alert">
           <strong>{serverApiError?.code === "CHILD_QUOTA_EXCEEDED" ? "Đã đạt giới hạn hồ sơ" : "Chưa thể lưu hồ sơ"}</strong>
           <p>{serverError.message || "Kiểm tra lại thông tin và thử lại."}</p>
+          {serverApiError?.code === "CHILD_QUOTA_EXCEEDED" && <Link className="workspace-button" to="/parent/plan">Nâng cấp gói và thanh toán</Link>}
         </div>
       )}
       <div className="parent-form-grid">

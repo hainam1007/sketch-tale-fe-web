@@ -1,4 +1,5 @@
-import { Check, ImageSquare, MagnifyingGlass, Plus, Trash, UploadSimple, X } from "@phosphor-icons/react";
+import { sortByName } from "../../../lib/sort";
+import { Check, ImageSquare, Plus, Trash, UploadSimple, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
@@ -13,13 +14,12 @@ export default function AssetsPage() {
   const inputRef = useRef(null);
   const previewDialogRef = useRef(null);
   const uploadControllerRef = useRef(null);
-  const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [previewAssetId, setPreviewAssetId] = useState("");
-  const assetsQuery = useQuery({ queryKey: queryKeys.assets(user.id), queryFn: ({ signal }) => contentService.listAssets({ signal }) });
+  const assetsQuery = useQuery({ queryKey: [...queryKeys.assets(user.id), "picker"], queryFn: ({ signal }) => contentService.listAssets({ signal, lightweight: true }), staleTime: 60_000 });
   const images = (assetsQuery.data?.items || []).filter((asset) => asset.kind === "image");
-  const visibleAssets = images.filter((asset) => !search || asset.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  const visibleAssets = sortByName(images);
   const previewAsset = images.find((asset) => asset.id === previewAssetId);
   const uploadMutation = useMutation({
     mutationFn: ({ file, signal }) => contentService.uploadAsset({ file, signal }),
@@ -85,9 +85,6 @@ export default function AssetsPage() {
     </header>
 
     <main className="asset-library-shell">
-      <div className="asset-library-toolbar">
-        <label className="asset-library-search"><MagnifyingGlass size={17} aria-hidden="true" /><span className="sr-only">Tìm ảnh</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm ảnh đã tải lên" /></label>
-      </div>
 
       {error && <p className="asset-local-message is-error" role="alert">{error}</p>}
       {assetsQuery.data?.warnings?.map((warning) => <p className="asset-local-message is-error" role="alert" key={warning}>{warning} <button type="button" className="workspace-text-link" onClick={() => assetsQuery.refetch()}>Thử lại</button></p>)}
@@ -97,7 +94,7 @@ export default function AssetsPage() {
         {visibleAssets.length ? <div className="asset-local-grid">{visibleAssets.map((asset) => <article className="asset-local-card" key={asset.id}>
           <button type="button" className="asset-local-image" aria-label="Mở ảnh xem trước" onClick={() => setPreviewAssetId(asset.id)}>{asset.url ? <img src={asset.url} alt="" loading="lazy" /> : <span><ImageSquare size={28} />Ảnh chưa khả dụng</span>}</button>
           {!asset.readOnly && <button type="button" className="asset-local-delete" aria-label={`Xóa ${asset.name}`} title="Xóa ảnh" onClick={() => { setPreviewAssetId(asset.id); setError(""); }}><Trash size={16} aria-hidden="true" /></button>}
-        </article>)}</div> : <div className="asset-local-empty"><ImageSquare size={30} aria-hidden="true" /><strong>{search ? "Không tìm thấy ảnh" : "Chưa có ảnh"}</strong><p>{search ? "Thử từ khóa khác." : "Tải ảnh lên để thêm ảnh vào thư viện."}</p><button type="button" className="workspace-button" onClick={() => inputRef.current?.click()}><UploadSimple size={16} aria-hidden="true" />Tải ảnh lên</button></div>}
+        </article>)}</div> : <div className="asset-local-empty"><ImageSquare size={30} aria-hidden="true" /><strong>Chưa có ảnh</strong><p>Tải ảnh lên để thêm ảnh vào thư viện.</p><button type="button" className="workspace-button" onClick={() => inputRef.current?.click()}><UploadSimple size={16} aria-hidden="true" />Tải ảnh lên</button></div>}
       </section>
     </main>
 

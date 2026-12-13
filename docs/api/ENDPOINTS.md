@@ -1,5 +1,11 @@
 # Endpoint BE local và Swagger live
 
+## Delta 13/12/2026 — main 0b3780c
+
+GET Swagger Render trong lượt này timeout sau 30 giây; chưa xác nhận schema/runtime ngày 13/12. Kết quả ngày 09/12 về endpoint audio chỉ là snapshot cũ.
+
+Không thêm/xóa route so với 535099c. Chỉ đổi cách tải character trong mapping AddAsync và bổ sung chữ ký repository. Xem [contract hiện hành](CONTRACTS.md) để phân biệt approval trên main và sửa đổi local. Chưa xác minh bản deploy từ hash local.
+
 ## Source mới nhất — 05/12/2026 (`main` b9765c7)
 
 Hai GET `/api/admin/dashboard/stories` và `/reading` đã thêm role `ContentManager,content manager` bên cạnh Admin. Sáu GET dashboard còn lại chỉ Admin. Service hai GET mới mở quyền vẫn thống kê **toàn hệ thống**; `/stories` chỉ có `topLimit`, không lọc ngày/CM; `/reading` nhận `fromDate,toDate,groupBy` nhưng không lọc tác giả truyện. Bảng quyền 01/12 bên dưới là snapshot lịch sử.

@@ -117,7 +117,7 @@ export function FamilyProfileCard({ profile, index = 0, userId, liveUsage = fals
               aria-label={`Thời gian sử dụng hôm nay của ${name}`}
             >
               <div className="family-pixel-card__usage-heading">
-                <span>THỜI GIAN HÔM NAY</span>
+                <span>HẠN MỨC CÒN LẠI HÔM NAY</span>
                 {(time.source === "mock" || time.source === "unavailable") && (
                   <span
                     className={`family-pixel-card__source ${time.source === "mock" ? "is-mock" : "is-unavailable"}`}
@@ -131,13 +131,8 @@ export function FamilyProfileCard({ profile, index = 0, userId, liveUsage = fals
 
               <div className="family-pixel-card__time-values">
                 <div className="family-pixel-card__time-value">
-                  <strong>{formatMinutes(time.used)}</strong>
-                  <span className="sr-only">phút đã dùng</span>
-                </div>
-                <span className="family-pixel-card__time-divider" aria-hidden="true">/</span>
-                <div className="family-pixel-card__time-value is-allowed">
-                  <strong>{formatMinutes(time.allowed)}</strong>
-                  <span className="sr-only">phút được phép</span>
+                  <strong>{formatMinutes(liveUsage ? readMinutes(usage.data?.remainingTimeLimitMinutes) : time.allowed !== null && time.used !== null ? Math.max(0, time.allowed - time.used) : null)}</strong>
+                  <span className="sr-only">phút còn lại</span>
                 </div>
                 <span className="family-pixel-card__time-unit">phút</span>
               </div>
@@ -186,7 +181,6 @@ export function FamilyAddProfileCard() {
         <Plus size={26} aria-hidden="true" />
       </span>
       <strong>Thêm một bạn nhỏ</strong>
-      <p>Tạo không gian đọc riêng cho thành viên mới</p>
     </Link>
   );
 }

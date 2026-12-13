@@ -116,18 +116,17 @@ export default function ParentPlanPage() {
       </header>
 
       <section
-        className="plan-current-card plan-summary-primary plan-current-card-unavailable"
-        aria-labelledby="plan-options-title"
+        className="plan-subscription-summary"
+        aria-label="Thông tin đăng ký"
       >
-        <div className="plan-current-main">
-          <div className="plan-current-kicker">LỰA CHỌN CHO GIA ĐÌNH</div>
-          <h2 id="plan-options-title">Chọn gói phù hợp với nhịp đọc</h2>
-        </div>
-        <dl className="plan-current-meta">
+        <span className="plan-subscription-icon" aria-hidden="true"><CreditCard size={28} weight="duotone" /></span>
+        <dl className="plan-subscription-details">
           <div>
-            <dt>Trạng thái đăng ký{currentPlanName ? " " : ""}{currentPlanName && <span className="plan-status-name">{currentPlanName}</span>}</dt>
+            <dt>Trạng thái đăng ký</dt>
             <dd>
-              {currentSubscription
+              {currentPlanName && (!currentSubscription || currentSubscription.status === "active")
+                ? currentPlanName
+                : currentSubscription
                 ? subscriptionStatusLabel(currentSubscription.status)
                 : currentPlanId || currentPlanName
                   ? "Đang sử dụng"
@@ -157,7 +156,7 @@ export default function ParentPlanPage() {
       <section
         className="plan-options-section"
         id="plan-options"
-        aria-labelledby="plan-options-title"
+        aria-label="Các gói sử dụng"
       >
         {plansQuery.isLoading ? (
           <LoadingState label="Đang tải danh sách gói" />
@@ -220,10 +219,10 @@ export default function ParentPlanPage() {
             {!canPayForSelectedPlan && !checkoutMutation.isError && (
               <p className="parent-plan-payment-unavailable" role="status">
                 {selectedPlan.price == null
-                  ? "Giá gói chưa được cấu hình để thanh toán."
+                  ? "Gói này hiện chưa có giá thanh toán. Vui lòng chọn gói khác hoặc quay lại sau."
                   : Number(selectedPlan.price) <= 0
                     ? "Gói này không cần thanh toán."
-                    : "Thanh toán PayOS chưa được bật trong cấu hình hiện tại."}
+                    : "Thanh toán trực tuyến hiện chưa khả dụng. Vui lòng quay lại sau."}
               </p>
             )}
             <button className="workspace-button parent-plan-payment-submit" type="button" disabled={!canPayForSelectedPlan || checkoutMutation.isPending} onClick={() => checkoutMutation.mutate(selectedPlan)}>

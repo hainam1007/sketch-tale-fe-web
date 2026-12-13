@@ -25,7 +25,7 @@ export default function AdminUsersPage() {
     role: searchParams.get("role") || "all",
     page: normalizePage(searchParams.get("page")),
     pageSize: ADMIN_PAGE_SIZE,
-    sort: "createdAt_desc",
+    sort: "name_asc",
   }), [searchParams]);
 
   const usersQuery = useQuery({

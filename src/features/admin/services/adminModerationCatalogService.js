@@ -1,3 +1,4 @@
+import { sortByName } from "../../../lib/sort";
 import { moduleApiRequest } from "../../../lib/api/featureApi";
 
 const definitions = {
@@ -31,7 +32,7 @@ function rows(response) {
 }
 
 export const adminModerationCatalogService = {
-  list: async ({ kind, signal }) => rows(await request(definition(kind).path, { signal })),
+  list: async ({ kind, signal }) => sortByName(rows(await request(definition(kind).path, { signal })), (item) => item.nameVi || item.name || item.nameEn),
   get: ({ kind, id, signal }) => request(`${definition(kind).path}/${encodeURIComponent(id)}`, { signal }),
   create: ({ kind, payload }) => request(definition(kind).path, { method: "POST", body: payloadFor(kind, payload) }),
   update: ({ kind, id, payload }) => request(`${definition(kind).path}/${encodeURIComponent(id)}`, { method: "PATCH", body: payloadFor(kind, payload) }),

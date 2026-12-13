@@ -69,7 +69,7 @@ export default function LiveChildSection({ child, userId, section }) {
     : [];
   return <>
     <div className="family-section-heading">
-      <div><p className="workspace-eyebrow">HOẠT ĐỘNG CỦA BÉ</p><h2>Theo dõi {child.nickName || child.displayName}</h2></div>
+      <div><p className="workspace-eyebrow">HOẠT ĐỘNG CỦA BÉ</p></div>
       <div className="family-range" role="group" aria-label="Khoảng thời gian">
         {[7, 30].map((value) => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{value} ngày</button>)}
       </div>

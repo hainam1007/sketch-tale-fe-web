@@ -1,9 +1,11 @@
+import { safeErrorMessage } from "./userFacingErrors.js";
+
 /**
  * Normalized error shape shared by mock and real API adapters.
  */
 export class ApiError extends Error {
   constructor({ status = 500, code = "UNKNOWN_ERROR", message, fieldErrors = {}, requestId = "local" }) {
-    super(message || "Có lỗi xảy ra. Vui lòng thử lại.");
+    super(safeErrorMessage(message));
     this.name = "ApiError";
     this.status = status;
     this.code = code;
@@ -18,6 +20,6 @@ export function normalizeApiError(error) {
   return new ApiError({
     status: error?.status || 500,
     code: error?.code || "NETWORK_ERROR",
-    message: error?.message || "Không thể kết nối máy chủ. Vui lòng thử lại.",
+    message: safeErrorMessage(error?.message),
   });
 }

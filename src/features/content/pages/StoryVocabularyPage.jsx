@@ -1,3 +1,4 @@
+import { sortByName } from "../../../lib/sort";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpenText, FloppyDisk, PencilSimple, Trash, X } from "@phosphor-icons/react";
@@ -95,7 +96,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
     if (hasRawText) return;
     setRawTextOpen(false);
   }, [hasRawText]);
-  const vocabularyItems = embedded && selectedPageId ? story.vocabulary.filter((item) => item.pageId === selectedPageId) : story.vocabulary;
+  const vocabularyItems = sortByName(embedded && selectedPageId ? story.vocabulary.filter((item) => item.pageId === selectedPageId) : story.vocabulary, (item) => item.word);
   const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown);
   useEditorSaveState({ onSave: () => saveVocabulary(), dirty, isSaving: mutation.isPending || isCheckingSavedText, error: mutation.error, onDirtyChange: setEditorDirty });
 
@@ -241,7 +242,6 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
           </p>
         </div>}
         <EditorField label="Nghĩa" name="vocabulary-meaning" required value={values.meaning} error={validationErrors.meaning} onChange={(value) => update("meaning", value)} placeholder="Giải thích ngắn, dễ hiểu" disabled={!canEnterVocabulary} />
-        <EditorField label="Đường dẫn âm thanh (không bắt buộc)" name="vocabulary-audio" value={values.audioUrl} onChange={(value) => update("audioUrl", value)} placeholder="https://..." disabled={!canEnterVocabulary} />
       </div>
       {validationErrors.form && <p className="editor-field-error" role="alert">{validationErrors.form}</p>}
       <div className="editor-form-actions"><button className="workspace-button" type="button" onClick={saveVocabulary} disabled={!canEnterVocabulary || mutation.isPending || isCheckingSavedText || mutationOutcomeBlocked || !story.pages.length}><FloppyDisk size={16} aria-hidden="true" /> {isCheckingSavedText ? embedded ? "Đang lưu trang..." : "Đang kiểm tra trang đã lưu..." : mutation.isPending ? "Đang lưu..." : editingId ? "Lưu từ" : "Thêm từ"}</button></div>

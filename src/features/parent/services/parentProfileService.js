@@ -7,7 +7,7 @@ function unavailable() {
     status: 503,
     code: "PARENT_PROFILE_API_DISABLED",
     message:
-      "API hồ sơ gia đình hiện chưa được bật trong cấu hình này.",
+      "Hồ sơ gia đình hiện chưa khả dụng. Vui lòng thử lại sau.",
   });
 }
 

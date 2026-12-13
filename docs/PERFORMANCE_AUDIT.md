@@ -105,3 +105,14 @@ Tự test thủ công:
 Chạy lại: `npm run build`, `npm run lint`, `npx playwright test --config playwright.performance.config.js`, `node scripts/performance-audit.mjs <label> production`, cùng script với `development`. Live audit chỉ đọc nội dung sau đăng nhập; tài khoản đọc từ file local, không ghi credential vào báo cáo.
 
 Production UI regression trên PowerShell: đặt `$env:PERF_BUILD='1'`, chạy `npx playwright test --config playwright.performance.config.js --grep 'leaving story creation|catalogue observers|preview and reader'`, rồi xóa biến `PERF_BUILD` và build lại với môi trường thông thường. Không chạy toàn bộ bộ này dưới preview vì các test service dùng import `/src/` của Vite dev server.
+
+
+## Cập nhật 09/12/2026 — kho tài sản và audit
+
+- Asset picker lightweight bỏ GET all-stories (ảnh bìa kết quả này vốn bị picker bỏ qua); vẫn ghép ảnh/trang/role của truyện đang mở từ editor cache.
+- Trang kho tài sản mặc định dùng cùng query key picker theo user, staleTime 60 giây. Gallery upload + local metadata tải trước. Nút “Xem thêm hình ảnh đang dùng trong truyện” mới thực hiện quét toàn bộ truyện/trang/role. Không xóa chức năng tìm tài sản cũ; số request quét vẫn tăng theo số truyện khi người dùng yêu cầu.
+- Audit search bỏ entity-id request khi từ khóa không phải UUID; giới hạn 4 user-id request đồng thời, tiếp tục lấy đầy đủ user khớp, dừng hàng đợi khi abort. Giữ lỗi khi mọi nguồn truy vấn thật thất bại.
+- Public sample stories/FAQ vẫn là nội dung tĩnh. Đã bỏ delay giả 180ms; chỉ giữ delay cho DEV ?mock=slow.
+- GET Swagger runtime ngày 09/12/2026: có dashboard reading/stories và user-story-character-mappings; không có /api/upload/content-manager-audio. Không thử POST upload. BE cần deploy upload audio độc lập; audio trang hiện dùng PUT page riêng.
+- Editor có local overlay và chặn publish khi hasLocalOnlyChanges; chưa kiểm tra đồng bộ trên thiết bị khác. Không đánh đồng metadata local với toàn bộ dữ liệu truyện là mock.
+- Còn phụ thuộc BE: báo cáo từng truyện theo CM/ngày; endpoint tài sản phân trang; lỗi character mapping đã ghi trong CONTENT_MANAGER.md. Chưa triển khai gán nhân vật trên web (luồng hiện tại thuộc Mobile).

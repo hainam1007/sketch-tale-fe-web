@@ -15,9 +15,7 @@ async function respond(value) {
   const mode = import.meta.env.DEV
     ? new URLSearchParams(window.location.search).get("mock")
     : null;
-  await new Promise((resolve) =>
-    setTimeout(resolve, mode === "slow" ? 1600 : 180),
-  );
+  if (mode === "slow") await new Promise((resolve) => setTimeout(resolve, 1600));
   if (mode === "error") throw new Error("Không thể tải dữ liệu minh họa.");
   return mode === "empty" && Array.isArray(value) ? [] : structuredClone(value);
 }

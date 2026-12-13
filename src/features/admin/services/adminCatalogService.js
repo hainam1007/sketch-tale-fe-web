@@ -1,3 +1,4 @@
+import { sortByName } from "../../../lib/sort";
 import { adminCatalogApiMode, adminCatalogApiRequest } from "../../../lib/api/featureApi";
 
 const writable = {
@@ -32,7 +33,7 @@ function rows(response, label) {
 
 export const adminCatalogService = {
   mode: adminCatalogApiMode,
-  list: async ({ kind, signal }) => rows(await request(kind, { signal }), definitions[kind]?.singular || "danh mục"),
+  list: async ({ kind, signal }) => sortByName(rows(await request(kind, { signal }), definitions[kind]?.singular || "danh mục"), (item) => kind === "credits" ? item.featureNameVi || item.featureNameEn : kind === "themes" ? item.nameVi || item.nameEn : item.name),
   get: ({ kind, id, signal }) => request(kind, { id, signal }),
   create: ({ kind, payload, signal }) => request(kind, { method: "POST", body: payloadFor(kind, payload), signal }),
   update: ({ kind, id, payload, signal }) => request(kind, { id, method: "PATCH", body: payloadFor(kind, payload), signal }),

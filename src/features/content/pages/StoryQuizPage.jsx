@@ -1,3 +1,4 @@
+import { sortByName } from "../../../lib/sort";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
@@ -39,7 +40,7 @@ export default function StoryQuizPage({ embedded = false, selectedPageId } = {})
 
   const dirty = JSON.stringify(values) !== JSON.stringify(baseline);
   const formPageId = embedded && !dirty && !editingId ? defaultPageId : values.pageId;
-  const quizItems = embedded && selectedPageId ? story.quizzes.filter((quiz) => quiz.pageId === selectedPageId) : story.quizzes;
+  const quizItems = sortByName(embedded && selectedPageId ? story.quizzes.filter((quiz) => quiz.pageId === selectedPageId) : story.quizzes, (quiz) => quiz.question);
   const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown);
   useEditorSaveState({ onSave: () => saveQuiz(), dirty, isSaving: mutation.isPending, error: mutation.error, onDirtyChange: setEditorDirty });
 

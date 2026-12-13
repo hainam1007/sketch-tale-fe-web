@@ -127,7 +127,7 @@ export default function ParentContentReportAction({ story }) {
               <form onSubmit={submit}>
                 <p className="workspace-eyebrow">BÁO CÁO NỘI DUNG</p>
                 <h2 id="parent-report-title">Báo cáo nội dung</h2>
-                <p className="parent-report-target">{story.title || "Truyện đang xem"} · Mỗi lần chọn một phần cần báo cáo.</p>
+                <p className="parent-report-target">{story.title || "Truyện đang xem"}</p>
                 <fieldset className="parent-report-targets" disabled={mutation.isPending || unknownOutcome}>
                   <legend>Bạn muốn báo cáo phần nào?</legend>
                   {targetSections.map((section) => {

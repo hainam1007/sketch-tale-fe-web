@@ -1,3 +1,4 @@
+import { sortByName } from "../../../lib/sort";
 import { CHARACTER_CATEGORIES, normalizeCharacterCategory, characterCategoryLabel } from "../utils/characterCategory";
 import { useEffect, useState } from "react";
 import { ArrowRight, FloppyDisk, PencilSimple, Plus, Trash, UserCircle, X } from "@phosphor-icons/react";
@@ -126,7 +127,7 @@ export default function StoryRolesPage() {
     if (editingRoleId === role.id) return;
     if (dirty && editingRoleId !== role.id && !await confirmToast({ title: "Mở nhân vật khác?", message: "Các thay đổi chưa lưu trong biểu mẫu hiện tại sẽ bị bỏ.", confirmLabel: "Mở nhân vật", tone: "danger" })) return;
     setEditingRoleId(role.id);
-    const next = { category: normalizeCharacterCategory(role.category), canFly: Boolean(role.canFly), canSwim: Boolean(role.canSwim), description: role.description, name: role.name, custom: role.custom !== false, sensitive: false, defaultAssetId: role.defaultAssetId || "", defaultAssetUrl: role.defaultAssetUrl || "", defaultAssetFileName: "", storyRoleType: 0, status: role.status };
+    const next = { category: normalizeCharacterCategory(role.category), canFly: Boolean(role.canFly), canSwim: Boolean(role.canSwim), description: role.description, name: role.name, custom: role.custom !== false, sensitive: false, defaultAssetId: role.defaultAssetId || "", defaultAssetUrl: role.defaultAssetUrl || "", defaultAssetFileName: "", storyRoleType: role.storyRoleType, status: role.status };
     setRoleFile(null);
     setRoleDraft(next);
     setRoleInitial(next);
@@ -185,7 +186,7 @@ export default function StoryRolesPage() {
       </div>
       <EditorMutationMessage mutation={mutation} showSuccess={false} />
       {localError && <div className="editor-mutation-message editor-mutation-error" role="alert"><span>{localError}</span></div>}
-      {story.roles.length ? <div className="role-list">{story.roles.map((role) => (
+      {story.roles.length ? <div className="role-list">{sortByName(story.roles).map((role) => (
         <article className="role-card" key={role.id}>
           <div className="role-card-heading"><div><span className="editor-item-index">NHÂN VẬT</span><h3>{role.name}</h3><p>{characterCategoryLabel(role.category)} · {role.custom ? "Cho phép thay thế" : "Nhân vật cố định"}{role.canFly ? " · có thể bay" : " · không bay"}{role.canSwim ? " · có thể bơi" : " · không bơi"}{role.sensitive ? " · cần phụ huynh duyệt" : ""}</p></div><div className="editor-item-actions"><button className="icon-button" type="button" aria-label={`Sửa nhân vật ${role.name}`} onClick={() => beginRoleEdit(role)} disabled={mutation.isPending || mutationOutcomeBlocked}><PencilSimple size={17} aria-hidden="true" /></button><button className="icon-button icon-button-danger" type="button" aria-label={`Xóa nhân vật ${role.name}`} title={role.slots?.length ? "Gỡ các vị trí khỏi trang trước khi xóa" : "Xóa nhân vật"} onClick={() => deleteRole(role)} disabled={mutation.isPending || mutationOutcomeBlocked || Boolean(role.slots?.length)}><Trash size={17} aria-hidden="true" /></button></div></div>
           <div className="slot-list">{role.slots?.length ? role.slots.map((slot) => <div className="slot-row" key={slot.id}><span><strong>{pageLabel(story.pages, slot.pageId)}</strong><small>Ngang {slot.x}% · dọc {slot.y}% · kích thước {slot.scale} · lớp {slot.layer}{slot.flip ? " · lật ngang" : ""}</small></span><div className="slot-row-actions"><Link className="workspace-text-link" to={`/content/stories/${storyId}/pages?pageId=${encodeURIComponent(slot.pageId)}&slotId=${encodeURIComponent(slot.id)}`}><ArrowRight size={14} aria-hidden="true" /> Mở vị trí trên trang</Link><button className="icon-button icon-button-danger" type="button" aria-label={`Xóa vị trí ${role.name} khỏi ${pageLabel(story.pages, slot.pageId)}`} disabled={mutation.isPending || mutationOutcomeBlocked} onClick={() => deleteSlot(role, slot)}><Trash size={16} aria-hidden="true" /></button></div></div>) : <p className="editor-help">Nhân vật này chưa được đặt lên trang nào.</p>}</div>

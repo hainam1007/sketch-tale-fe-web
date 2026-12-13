@@ -260,7 +260,7 @@ export function uploadContentAudio({ file, signal }) {
 export async function listAssets({ signal, lightweight = false } = {}) {
   if (featureApiModes.content === "real") {
     const [backendResult, galleryResult, localRecords] = await Promise.all([
-      listBackendAssets(signal, { includeStoryDetails: !lightweight }).then((value) => ({ value, error: null }), (error) => {
+      (lightweight ? Promise.resolve({ items: [] }) : listBackendAssets(signal)).then((value) => ({ value, error: null }), (error) => {
         if (signal?.aborted) throw error;
         return { value: { items: [] }, error };
       }),

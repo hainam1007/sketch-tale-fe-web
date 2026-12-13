@@ -1,5 +1,6 @@
 import { mockRequest } from "./mockAdapter";
 import { ApiError, normalizeApiError } from "./errors";
+import { userFacingHttpError } from "./userFacingErrors";
 import { assertDocumentedBackendRoute } from "./backendRoutes";
 import {
   clearTokens,
@@ -40,16 +41,13 @@ function responseErrorMessage(status, path) {
   if (status === 403) return "Bạn không có quyền thực hiện thao tác này.";
   if (status === 404) return "Không tìm thấy nội dung bạn cần. Nội dung có thể đã được thay đổi.";
   if (status === 409) return "Dữ liệu đã thay đổi. Hãy tải lại trang trước khi tiếp tục.";
+  if (status === 408 || status === 504) return "Phản hồi mất quá nhiều thời gian. Hãy kiểm tra kết nối rồi thử lại.";
   if (status === 413) return "Tệp quá lớn. Hãy chọn tệp nhỏ hơn.";
+  if (status === 415) return "Định dạng tệp chưa được hỗ trợ. Hãy chọn tệp có định dạng phù hợp.";
   if (status === 423) return "Tài khoản đang bị khóa. Vui lòng liên hệ hỗ trợ.";
   if (status === 429) return "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.";
   if (status >= 500) return "Dịch vụ đang gián đoạn. Vui lòng thử lại sau ít phút.";
   return "Chưa thể hoàn tất yêu cầu. Vui lòng thử lại.";
-}
-
-function userFieldErrors(fields) {
-  if (!fields || typeof fields !== "object" || Array.isArray(fields)) return {};
-  return Object.fromEntries(Object.keys(fields).map((key) => [key, "Hãy kiểm tra lại thông tin này."]));
 }
 
 function withRefreshLock(action) {
@@ -184,9 +182,7 @@ async function realRequest({ path, method, body, signal, skipAuth = false, acces
     const problem = payload?.error && typeof payload.error === "object" ? payload.error : payload;
     const error = new ApiError({
       status: response.status,
-      code: problem?.code || "HTTP_ERROR",
-      message: responseErrorMessage(response.status, path),
-      fieldErrors: userFieldErrors(problem?.fieldErrors || problem?.errors),
+      ...userFacingHttpError({ status: response.status, path, problem, fallback: responseErrorMessage(response.status, path) }),
       requestId: problem?.requestId || response.headers.get("x-request-id") || undefined,
     });
     // Feature adapters may use this to identify a field, but UI copy must use

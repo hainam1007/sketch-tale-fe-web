@@ -1,3 +1,4 @@
+import { sortByName } from "../../../lib/sort";
 import { apiRequest } from "../../../lib/api/httpClient";
 
 export const wf05ApiEnabled = import.meta.env.VITE_WF05_MODERATION_API_MODE === "real";
@@ -46,7 +47,7 @@ function request(path, options = {}) {
 }
 
 export const moderationRuleService = {
-  list: async ({ kind, signal } = {}) => rows(await request(definition(kind).path, { signal })),
+  list: async ({ kind, signal } = {}) => sortByName(rows(await request(definition(kind).path, { signal })), (item) => item[definition(kind).valueField]),
   get: ({ kind, id, signal }) => request(`${definition(kind).path}/${encodeURIComponent(id)}`, { signal }),
   create: ({ kind, payload }) => request(definition(kind).path, { method: "POST", body: cleanPayload(kind, payload) }),
   update: ({ kind, id, payload }) => request(`${definition(kind).path}/${encodeURIComponent(id)}`, { method: "PATCH", body: cleanPayload(kind, payload) }),
