@@ -122,7 +122,7 @@ export const parentQuizResultService = {
       throw new ApiError({
         status: 503,
         code: "PARENT_QUIZ_RESULTS_API_DISABLED",
-        message: "API kết quả quiz của bé chưa được bật trong cấu hình này.",
+        message: "Kết quả bài tập của bé hiện chưa khả dụng. Vui lòng thử lại sau.",
       });
     }
     if (typeof childProfileId !== "string" || !childProfileId) {

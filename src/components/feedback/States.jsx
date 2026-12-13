@@ -1,5 +1,6 @@
 import { ArrowClockwise, CheckCircle, Info, WarningCircle } from "@phosphor-icons/react";
 import "./states.css";
+import { safeErrorMessage } from "../../lib/api/userFacingErrors";
 
 export function LoadingState({ label = "Đang tải dữ liệu", fullPage = false }) {
   return (
@@ -16,7 +17,7 @@ export function ErrorState({ title = "Không thể tải dữ liệu", message, 
       <WarningCircle size={27} aria-hidden="true" />
       <div>
         <strong>{title}</strong>
-        <p>{message || "Vui lòng thử lại sau ít phút."}</p>
+        <p>{safeErrorMessage(message, "Vui lòng thử lại sau ít phút.")}</p>
         {onRetry && (
           <button className="workspace-button workspace-button-quiet" type="button" onClick={onRetry}>
             <ArrowClockwise size={17} aria-hidden="true" /> Thử lại

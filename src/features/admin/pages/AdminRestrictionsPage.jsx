@@ -1,3 +1,4 @@
+import { sortByName } from "../../../lib/sort";
 import AdminStatusButton from "../components/AdminStatusButton";
 import { PencilSimple, Plus, Prohibit, WarningCircle, X } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
@@ -41,7 +42,7 @@ export default function AdminRestrictionsPage({ embedded = false }) {
     queryFn: ({ signal }) => adminService.listRestrictedKeywords({ signal }),
   });
 
-  const items = useMemo(() => (keywordQuery.data || []).map(mapKeyword), [keywordQuery.data]);
+  const items = useMemo(() => sortByName((keywordQuery.data || []).map(mapKeyword), (item) => item.value), [keywordQuery.data]);
   const search = searchParams.get("search") || "";
 
   const filtered = useMemo(() => items.filter((item) =>

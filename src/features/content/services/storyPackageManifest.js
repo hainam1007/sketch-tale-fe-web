@@ -91,7 +91,7 @@ export async function importManifestStory({ bundle, story, mutate, progress, res
     let created = existing;
     if (!created.length) {
       const before = new Set(current.pages.map(page => page.id));
-      current = await mutate({ action: 'add', payload: { text: entry.text, backgroundFile: entry.backgroundFile, audioFile: entry.audioFile, compositionJson: JSON.stringify(initial), currentStory: current } });
+      current = await mutate({ action: 'add', payload: { text: entry.text, backgroundUrl: entry.backgroundUrl, backgroundFile: entry.backgroundFile, audioFile: entry.audioFile, compositionJson: JSON.stringify(initial), currentStory: current } });
       created = current.pages.filter(page => !before.has(page.id));
     }
     if (created.length !== 1 || !created[0].backgroundUrl || (entry.audioFile && !created[0].audioNarrationUrl)) throw new Error(`Chưa xác nhận trang ${entry.name}`);
@@ -120,9 +120,9 @@ export async function importManifestStory({ bundle, story, mutate, progress, res
       if (current.roles.flatMap(role => role.slots || []).some(slot => slot.pageId === pageId && !slotIds.has(slot.id))) throw new Error(`${entry.name} có nhân vật ngoài gói; chưa tự ghi đè`);
       if (saved.animationClips.length && !equalData(saved.animationClips, composition.animationClips)) throw new Error(`${entry.name} có chuyển động đã sửa; chưa tự ghi đè`);
     }
-    if (entry.audioFile) {
+    if (entry.audioFile || entry.hostedAudioUrl) {
       const assetId = `page-audio:${pageId}`;
-      composition.assets.push({ id: assetId, kind: 'audio', name: 'Lời kể', url: page.audioNarrationUrl });
+      composition.assets.push({ id: assetId, kind: 'audio', name: 'Lời kể', url: entry.hostedAudioUrl || page.audioNarrationUrl });
       composition.audioTracks.push({ id: `narration:${pageId}`, assetId, name: 'Lời kể', type: 'voiceover', startMs: 0, volume: 1 });
     }
     current = await mutate({ action: 'update', pageId, payload: { text: entry.text, status: page.status, compositionJson: JSON.stringify(composition), compositionMode: 'replace', expectedCompositionJson: page.compositionJson } });

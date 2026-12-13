@@ -230,7 +230,7 @@ export default function ContentModerationPage() {
   return (
     <main className="workspace-dashboard wf05-page">
       <header className="workspace-page-heading">
-        <div><p className="workspace-eyebrow">KIỂM DUYỆT NỘI DUNG</p><h1>Nội dung cấm</h1><p>Quản lý từ khóa và chủ đề để xây dựng kho truyện an toàn cho trẻ.</p></div>
+        <div><p className="workspace-eyebrow">KIỂM DUYỆT NỘI DUNG</p><h1>Nội dung cấm</h1></div>
         <span className="wf05-heading-mark"><ShieldCheck size={32} weight="duotone" aria-hidden="true" /></span>
       </header>
 
@@ -239,7 +239,7 @@ export default function ContentModerationPage() {
       </nav>
 
       <section className="wf05-list-panel" aria-labelledby="wf05-list-title">
-        <div className="wf05-section-heading"><div><p className="workspace-eyebrow">CÁ NHÂN</p><h2 id="wf05-list-title">Đề xuất của tôi</h2><p className="wf05-section-description">Theo dõi bản nháp và kết quả duyệt đề xuất của bạn.</p></div><button className="workspace-button" type="button" onClick={() => openEditor()} disabled={unresolved || saveMutation.isPending}><Plus size={17} aria-hidden="true" /> Tạo đề xuất</button></div>
+        <div className="wf05-section-heading"><div><p className="workspace-eyebrow">CÁ NHÂN</p><h2 id="wf05-list-title">Đề xuất của tôi</h2></div><button className="workspace-button" type="button" onClick={() => openEditor()} disabled={unresolved || saveMutation.isPending}><Plus size={17} aria-hidden="true" /> Tạo đề xuất</button></div>
         {query.isPending ? <p className="wf05-muted" role="status">Đang tải đề xuất của bạn…</p> : query.isError ? <p className="wf05-muted" role="status">Chưa tải được đề xuất. Hãy thử lại ở phần danh mục đang áp dụng bên dưới.</p> : ownItems.length ? <div className="wf05-rule-list">{ownItems.map((item) => {
           const status = moderationStatus(item);
           const editable = status === 0 && !unresolved;
@@ -253,9 +253,7 @@ export default function ContentModerationPage() {
       <section className="wf05-list-panel" aria-labelledby="wf05-active-title">
         <div className="wf05-section-heading">
           <div>
-            <p className="workspace-eyebrow">DÙNG CHUNG</p>
             <h2 id="wf05-active-title">Danh mục đang áp dụng <span className="wf05-active-count">{activeCount}</span></h2>
-            <p className="wf05-section-description">Các quy tắc đã được duyệt và dùng chung trong kho truyện.</p>
           </div>
         </div>
         <label className="wf05-active-search">

@@ -26,7 +26,7 @@ export default function ContentStoriesPage() {
     search: searchParams.get("search") || "",
     status: ["all", "draft", "pending", "published", "hidden", "archived"].includes(requestedStatus) ? requestedStatus : "all",
     category: searchParams.get("category") || "all",
-    sort: searchParams.get("sort") || "updated_desc",
+    sort: searchParams.get("sort") || "title_asc",
     page: Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1,
     pageSize: PAGE_SIZE,
   };
@@ -46,7 +46,7 @@ export default function ContentStoriesPage() {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const hasActiveFilters = Boolean(filters.search || filters.status !== "all" || filters.category !== "all" || filters.sort !== "updated_desc");
+  const hasActiveFilters = Boolean(filters.search || filters.status !== "all" || filters.category !== "all" || filters.sort !== "title_asc");
   const resultLabel = "truyện";
 
   useEffect(() => {

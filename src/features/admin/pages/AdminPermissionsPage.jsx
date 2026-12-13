@@ -1,3 +1,4 @@
+import { sortByName } from "../../../lib/sort";
 import { FloppyDisk, MagnifyingGlass, ShieldCheck, WarningCircle, X } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -41,7 +42,7 @@ export default function AdminPermissionsPage() {
   if (permissionsQuery.isError) return <ErrorState title="Không thể tải permissions" message={permissionsQuery.error.message} onRetry={() => permissionsQuery.refetch()} />;
   const search = searchParams.get("search") || "";
   const roleFilter = searchParams.get("role") || "all";
-  const items = permissionsQuery.data.users.filter((item) => (!search || `${item.name} ${item.email}`.toLowerCase().includes(search.toLowerCase())) && (roleFilter === "all" || item.role === roleFilter));
+  const items = sortByName(permissionsQuery.data.users).filter((item) => (!search || `${item.name} ${item.email}`.toLowerCase().includes(search.toLowerCase())) && (roleFilter === "all" || item.role === roleFilter));
   function updateFilter(key, value) { const next = new URLSearchParams(searchParams); if (value && value !== "all") next.set(key, value); else next.delete(key); setSearchParams(next, { replace: key === "search" }); }
 
   return (

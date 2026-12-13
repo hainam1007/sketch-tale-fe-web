@@ -23,6 +23,7 @@ import { previewProfiles } from "../services/familyProfilePreview";
 import { moduleApiModes } from "../../../lib/api/featureApi";
 import { useParentDemo, demoBooks } from "../services/parentDemoState";
 import ChildAvatar from "../components/ChildAvatar";
+import ParentUsageSummary from "../components/ParentUsageSummary";
 import ParentApprovalsLive from "../components/ParentApprovalsLive";
 import LiveChildProfilePage from "./LiveChildProfilePage";
 import LiveChildSection from "../components/LiveChildSection";
@@ -276,7 +277,7 @@ function ChildExperience({ child, section, userId, family, isPreview }) {
         <div>
           <p className="workspace-eyebrow">KHÔNG GIAN CỦA BÉ</p>
           {isPreview ? <h1>{child.nickName}</h1> : <EditableChildName child={child} userId={userId} />}
-          <p>{child.displayAge || ageLabel(child.targetAgeGroup)} · Mỗi ngày một điều mới</p>
+          <p>{child.displayAge || ageLabel(child.targetAgeGroup)}</p>
         </div>
         <label className="family-switch">
           Đổi hồ sơ
@@ -284,7 +285,7 @@ function ChildExperience({ child, section, userId, family, isPreview }) {
             value={child.id}
             onChange={(event) =>
               navigate(
-                `/parent/children/${encodeURIComponent(event.target.value)}`,
+                `/parent/children/${encodeURIComponent(event.target.value)}${section ? `/${section}` : ""}`,
               )
             }
           >
@@ -300,6 +301,7 @@ function ChildExperience({ child, section, userId, family, isPreview }) {
           </select>
         </label>
       </header>
+      <ParentUsageSummary child={child} preview={isPreview} />
       <nav className="family-tabs" aria-label="Không gian của bé">
         {tabs.filter(([path]) => !isPreview || path !== "progress").map(([path, label]) => (
           <NavLink key={path} end to={`${base}${path ? `/${path}` : ""}`}>

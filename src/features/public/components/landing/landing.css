@@ -2182,7 +2182,7 @@
   margin-left: auto;
 }
 .header-inner .login-link {
-  margin-left: 0;
+  margin-left: auto;
 }
 .site-header .desktop-nav a {
   color: var(--color-text-primary);

@@ -63,8 +63,7 @@ export default function NewChildPage() {
     },
   });
   const accountError = accountMutation.error;
-  const isChildQuotaExceeded = accountError?.code === "CHILD_QUOTA_EXCEEDED"
-    || /đạt giới hạn tối đa hồ sơ trẻ em của gói hiện tại/i.test(accountError?.message || "");
+  const isChildQuotaExceeded = accountError?.code === "CHILD_QUOTA_EXCEEDED";
 
   function submit(event) {
     event.preventDefault();
@@ -195,9 +194,9 @@ export default function NewChildPage() {
               </aside>
             </div>
             {accountMutation.isError && <div className="parent-form-alert" role="alert">
-              <strong>Chưa thể tạo tài khoản</strong>
+              <strong>{isChildQuotaExceeded ? "Đã đạt giới hạn hồ sơ bé" : "Chưa thể tạo tài khoản"}</strong>
               <p>{accountError?.message || "Kiểm tra lại thông tin và thử lại."}</p>
-              {isChildQuotaExceeded && <Link className="workspace-button parent-quota-upgrade-link" to="/parent/plan">Chọn gói và đăng ký</Link>}
+              {isChildQuotaExceeded && <Link className="workspace-button parent-quota-upgrade-link" to="/parent/plan">Nâng cấp gói và thanh toán</Link>}
             </div>}
             <div className="parent-form-actions">
               <Link className="workspace-button workspace-button-quiet" to="/parent/children">Hủy</Link>

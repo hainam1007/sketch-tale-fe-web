@@ -1225,7 +1225,7 @@ export default function StoryPagesPage() {
             canFly: quickCharacterCanFly,
             canSwim: quickCharacterCanSwim,
             sensitive: false,
-            storyRoleType: 0,
+            storyRoleType: editingCharacter ? editingCharacter.storyRoleType : 0,
             defaultAssetId: featureApiModes.content === "real" ? "" : quickCharacterAssetId,
             defaultAssetFile: featureApiModes.content === "real" ? quickCharacterFile || undefined : undefined,
             defaultAssetUrl: !quickCharacterFile ? assets.find((asset) => asset.id === quickCharacterAssetId)?.url || editingCharacter?.defaultAssetUrl : undefined,

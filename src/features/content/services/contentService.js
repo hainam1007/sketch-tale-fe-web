@@ -1,3 +1,5 @@
+import { normalizeStoryRoleType } from "../utils/storyRoleType";
+import { compareNames } from "../../../lib/sort";
 import { normalizeCharacterCategory } from "../utils/characterCategory";
 import { featureApiModes, featureApiRequest } from "../../../lib/api/featureApi";
 import { ApiError } from "../../../lib/api/errors";
@@ -202,8 +204,10 @@ function backendPageFormData(payload, { creating = false } = {}) {
 }
 
 function backendRoleFormData(payload, { creating = false } = {}) {
+  const storyRoleType = normalizeStoryRoleType(payload.storyRoleType ?? (creating ? 0 : undefined));
+  if (storyRoleType == null) throw new ApiError({ status: 422, code: "CONTENT_ROLE_ENUM_UNAVAILABLE", message: "Chưa xác định được loại nhân vật. Hãy tải lại truyện trước khi lưu." });
   const fields = {
-    StoryRoleType: 0,
+    StoryRoleType: storyRoleType,
     RoleName: payload.name ?? payload.roleName,
     Description: payload.description,
     Category: normalizeCharacterCategory(payload.category),
@@ -336,6 +340,7 @@ function replaceVerifiedPageInEditor(story, savedPage) {
 function normalizeBackendRole(role) {
   return {
     ...role,
+    storyRoleType: normalizeStoryRoleType(role.storyRoleType),
     name: role.roleName || "",
     category: normalizeCharacterCategory(role.category),
     canFly: Boolean(role.canFly),
@@ -831,7 +836,7 @@ async function listBackendStories({ search, status, category, sort, page, pageSi
   return selectStories(responseRows(response), { search, status, category, sort, page, pageSize });
 }
 
-function selectStories(rows, { search = "", status = "all", category = "all", sort = "updated_desc", page = 1, pageSize = 10 } = {}) {
+function selectStories(rows, { search = "", status = "all", category = "all", sort = "title_asc", page = 1, pageSize = 10 } = {}) {
   const normalizedSearch = search.trim().toLowerCase();
   const filtered = rows
     .map(normalizeBackendStory)
@@ -839,8 +844,8 @@ function selectStories(rows, { search = "", status = "all", category = "all", so
     .filter((story) => status === "all" || story.status === status)
     .filter((story) => category === "all" || story.categoryId === category)
     .sort((left, right) => {
-      if (sort === "title_asc") return left.title.localeCompare(right.title);
-      if (sort === "title_desc") return right.title.localeCompare(left.title);
+      if (sort === "title_asc") return compareNames(left.title, right.title) || compareNames(left.id, right.id);
+      if (sort === "title_desc") return compareNames(right.title, left.title) || compareNames(left.id, right.id);
       if (sort === "status_asc") return left.status.localeCompare(right.status);
       return new Date(right.updatedAt || 0).getTime() - new Date(left.updatedAt || 0).getTime();
     });
@@ -910,7 +915,7 @@ export const contentService = {
   listStoryCatalog: async ({ signal } = {}) => responseRows(await contentRequest({ path: "/story-template/all-stories", signal })),
   selectStories,
   selectStatistics,
-  listStories: ({ search = "", status = "all", category = "all", sort = "updated_desc", page = 1, pageSize = 10, signal } = {}) => {
+  listStories: ({ search = "", status = "all", category = "all", sort = "title_asc", page = 1, pageSize = 10, signal } = {}) => {
     if (featureApiModes.content === "real") {
       return listBackendStories({ search, status, category, sort, page, pageSize, signal });
     }

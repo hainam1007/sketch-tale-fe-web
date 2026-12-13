@@ -1,5 +1,19 @@
 # SketchTale — ngữ cảnh cho chat mới
 
+## Snapshot hiện hành — 13/12/2026
+
+Backend main đã fast-forward `535099c → 0b3780c` (PR #71, commit `ee7d064`). Giữ nguyên 14 file tracked sửa cục bộ và một migration untracked có sẵn; không tạo migration, deploy hay gọi API mutation. Hash chỉ đại diện committed source, không đại diện toàn bộ working tree hoặc Render.
+
+Delta mới chỉ gồm `ICharacterRepository.cs` và `UserStoryCharacterMappingService.cs`: thêm khai báo `GetByIdIncludeCharType` và chuyển AddAsync sang method này. Repository include `AICharacterGenerate`; CharType vẫn được lấy bằng repository riêng. Lỗi thiếu Include đã được xử lý ở source main; chưa xác minh runtime, quan hệ AI null vẫn chưa có guard riêng.
+
+**Khác biệt nghiệp vụ:** main vẫn đặt Pending nếu role.RequiresParentApproval, ngược lại NotRequired. Sửa đổi cục bộ có sẵn luôn đặt NotRequired và đã được giữ lại sau pull. Không coi việc bỏ duyệt là thay đổi đã merge/deploy. FE hiện tạo/sửa role gửi sensitive=false; hai form không còn lựa chọn duyệt. Cần thống nhất release với BE, nhất là role cũ có RequiresParentApproval=true.
+
+AddAsync vẫn yêu cầu Character Approved, Category bằng nhau, CanFly/CanSwim bằng chính xác cả true lẫn false. Thông báo bay/bơi vẫn đảo; chưa kiểm tra AllowCustomCharacter; Update vẫn map DTO trực tiếp mà không chạy lại điều kiện của AddAsync.
+
+**Đọc tiếp:** [task FE hiện hành](BACKLOG.md), [contract](api/CONTRACTS.md), [CM](roles/CONTENT_MANAGER.md), [tối ưu](PERFORMANCE_AUDIT.md). Các mục có ngày cũ phía dưới là lịch sử; dùng snapshot mới khi có mâu thuẫn.
+
+FE đã nối CM dashboard reading/stories, tạo bé ageGroup/gender, category/custom/bay/bơi của role; đã chia hộp nhân vật thành hai cột. Kho tài sản tải gallery trước và chỉ quét truyện khi yêu cầu; audit giới hạn 4 request theo user; đã bỏ delay giả của public sample/FAQ. Không đưa các mục này trở lại danh sách “chưa nối”. TTS mới ở mức đề xuất; chưa có endpoint TTS trong lần pull này.
+
 ## Rà soát Web/Mobile — 07/12/2026
 
 Snapshot đang rà soát: Web `a18c64a`, Mobile `0eead71`, Backend chỉ đọc tại `2e31418`; cả ba workspace có thay đổi chưa commit nên hash không đại diện cho toàn bộ nội dung đang chạy. FE đã chuyển nhiều lỗi trả về từ dịch vụ sang thông báo tiếng Việt dễ hiểu, giới hạn trang tổng quan Admin tối đa ba yêu cầu mạng đồng thời, và bỏ lần tải trùng dữ liệu hồ sơ khi mở Home Mobile. Biểu mẫu từ vựng đã cho sửa nghĩa/âm thanh của từ cũ khi trang chưa có chữ, nhưng vẫn kiểm tra nội dung đã lưu nếu đổi từ. Test intercept cho giới hạn yêu cầu và ca từ vựng này đã qua; build/lint Web exit 0 (lint còn cảnh báo). Chưa đo được độ trễ thực tế với dịch vụ production.

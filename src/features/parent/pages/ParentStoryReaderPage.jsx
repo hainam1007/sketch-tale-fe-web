@@ -2,7 +2,7 @@ import ParentReaderStage from "../components/ParentReaderStage";
 import ParentReaderActivities, { ReaderQuizActivities } from "../components/ParentReaderActivities";
 import StoryReaderTextPanel from "../../content/components/StoryReaderTextPanel";
 import { getReaderVocabulary } from "../services/parentReaderActivities";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, CaretDown, PaperPlaneTilt } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -46,6 +46,12 @@ function Reader() {
     .map((item) => item.childId);
   const [selectedChildIds, setSelectedChildIds] = useState(isFamilyLive ? null : savedChildIds);
   const [recommendationSaved, setRecommendationSaved] = useState(false);
+  const [recommendationToast, setRecommendationToast] = useState(false);
+  useEffect(() => {
+    if (!recommendationToast) return;
+    const timer = setTimeout(() => setRecommendationToast(false), 3000);
+    return () => clearTimeout(timer);
+  }, [recommendationToast]);
   const storyQuery = useQuery({
     queryKey: isAdmin ? ["admin-reader-story", user?.id, storyId] : queryKeys.parentCatalogStory(user?.id, storyId, moduleApiModes.parentCatalog),
     queryFn: async ({ signal }) => {
@@ -96,6 +102,7 @@ function Reader() {
       await recommendationsQuery.refetch();
       setSelectedChildIds(null);
       setRecommendationSaved(true);
+      setRecommendationToast(true);
     },
     onError: async () => {
       await recommendationsQuery.refetch();
@@ -143,10 +150,12 @@ function Reader() {
     );
     updateRecommendations({ items: nextItems });
     setRecommendationSaved(true);
+    setRecommendationToast(true);
   }
 
   return (
     <div className="parent-page parent-catalog family-catalog library-redesign parent-reader-page">
+      {recommendationToast && <div className="parent-recommendation-toast" role="status">Đã đề xuất thành công</div>}
       <header className="family-library-heading">
         <div>
           {!isAdmin && <p className="workspace-eyebrow">PHỤ HUYNH / ĐỌC TRUYỆN</p>}
@@ -199,10 +208,9 @@ function Reader() {
                     })}
                   </div>
                   <button className="workspace-button" type="submit" disabled={recommendMutation.isPending}>
-                    {recommendMutation.isPending ? "Đang lưu…" : recommendationSaved ? "Đã lưu" : "Lưu đề xuất"}
+                    {recommendMutation.isPending ? "Đang đề xuất…" : recommendationSaved ? "Đã đề xuất" : "Đề xuất"}
                   </button>
                   {recommendMutation.isError && <p role="alert" className="parent-form-alert">{recommendMutation.error.message} Danh sách có thể đã lưu một phần; hãy tải lại trước khi thử tiếp.</p>}
-                  {recommendationSaved && <p className="parent-reader-recommend-status" role="status">Đã lưu đề xuất và kiểm tra lại với máy chủ.</p>}
                 </>
               ) : (
                 <p>Chưa có hồ sơ bé để chọn.</p>

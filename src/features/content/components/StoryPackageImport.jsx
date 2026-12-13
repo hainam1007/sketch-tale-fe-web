@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { parseSrtSubtitles, readSrtFile } from "../utils/parseSrt";
 import { serializeCompositionString } from "../services/storyComposition";
 import { readStoryPackageManifest } from "../services/storyPackageManifest";
+import { useHostedStoryAssets } from "../services/hostedStoryPackage";
+import demoHostedAssets from "../services/demoHostedAssets.json";
 
 const types = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", srt: "text/plain", txt: "text/plain" };
 
@@ -31,8 +33,10 @@ export default function StoryPackageImport({ disabled, onImport, onBeforeImport,
         const entries = await unzipStoryPackage(await selected[0].arrayBuffer());
         files = Object.entries(entries).map(([name, bytes]) => new File([bytes], name, { type: types[name.split(".").pop().toLowerCase()] || "" }));
       }
-      const bundle = await readStoryPackageManifest(files);
+      let bundle = await readStoryPackageManifest(files);
       if (bundle) {
+        setMessage("Đang kiểm tra tài nguyên đã có trên server…");
+        bundle = await useHostedStoryAssets(bundle, demoHostedAssets);
         setPages(bundle.pages);
         setRoles(bundle.roles);
         setMessage(`Đã đọc ${bundle.pages.length} trang và ${bundle.roles.length} nhân vật, kèm bố cục và animation.`);
@@ -103,7 +107,7 @@ export default function StoryPackageImport({ disabled, onImport, onBeforeImport,
     </div>
     {disabled && !busy && !blocked && <p>Hãy hoàn tất lưu hoặc xử lý lỗi đang hiển thị trước khi nhập gói.</p>}
     {message && <p role="status">{message}</p>}
-    {!!pages.length && <><ol>{pages.map((page) => <li key={page.name}>{page.name} · {page.subtitles?.length || 0} phụ đề{page.audioFile ? " · Có lời kể" : ""}</li>)}</ol><button type="button" className="workspace-button" disabled={disabled || busy || blocked} onClick={() => void commit()}>{busy ? "Đang nhập…" : `Thêm ${pages.length} trang vào truyện`}</button></>}
+    {!!pages.length && <><ol>{pages.map((page) => <li key={page.name}>{page.name} · {page.subtitles?.length || 0} phụ đề{(page.audioFile || page.hostedAudioUrl) ? " · Có lời kể" : ""}</li>)}</ol><button type="button" className="workspace-button" disabled={disabled || busy || blocked} onClick={() => void commit()}>{busy ? "Đang nhập…" : `Thêm ${pages.length} trang vào truyện`}</button></>}
     </div>
   </details>;
 }
