@@ -21,7 +21,7 @@ function normalizeBackendPlan(plan) {
     id: String(plan.code || plan.id || styleKey),
     code: typeof plan.code === "string" ? plan.code : null,
     backendId: typeof plan.id === "string" ? plan.id : null,
-    styleKey: styleKey || "plan",
+    styleKey: styleKey.replace(/^(free|plus|pro)-?plan$/, "$1") || "plan",
     name: plan.name || "Gói SketchTale",
     price,
     // SubscriptionPlanDto has no currency field. SketchTale's current VN

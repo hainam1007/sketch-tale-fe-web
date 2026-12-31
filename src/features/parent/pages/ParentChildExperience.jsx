@@ -276,7 +276,7 @@ function ChildExperience({ child, section, userId, family, isPreview }) {
         />
         <div>
           <p className="workspace-eyebrow">KHÔNG GIAN CỦA BÉ</p>
-          {isPreview ? <h1>{child.nickName}</h1> : <EditableChildName child={child} userId={userId} />}
+          {isPreview || section === "settings" || section === "profile" ? <h1>{child.nickName}</h1> : <EditableChildName child={child} userId={userId} />}
           <p>{child.displayAge || ageLabel(child.targetAgeGroup)}</p>
         </div>
         <label className="family-switch">

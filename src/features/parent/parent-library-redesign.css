@@ -348,6 +348,22 @@
   border-radius: 12px;
   background: #fffefa;
 }
+/* Unbroken theme names and search terms must fit their own column. */
+.library-redesign .library-topic-label,
+.library-redesign .library-mini-copy small,
+.library-redesign .catalog-filters button,
+.library-redesign .catalog-book-copy > .catalog-category,
+.library-redesign .family-section-heading > div:first-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.library-redesign .library-jacket-title > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .library-redesign .catalog-filters {
   gap: 8px;
   margin: 16px 0 26px;
@@ -1222,7 +1238,38 @@
   .library-redesign .parent-reader-control-row { gap: 6px; }
 }
 
+.library-redesign .parent-reader-controls {
+  container: reader-controls / inline-size;
+}
+@container reader-controls (max-width: 279px) {
+  .library-redesign .parent-reader-control-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: start;
+  }
+  .library-redesign .parent-reader-volume {
+    width: 100%;
+    margin-left: 0;
+  }
+  .library-redesign .parent-reader-controls .parent-reader-volume input[type="range"] {
+    flex: 1;
+    min-width: 0;
+  }
+  .library-redesign .parent-reader-control-row > button:last-child {
+    justify-self: end;
+  }
+}
+
+.library-redesign .parent-reader-quiz-backdrop::backdrop { background: transparent; }
 .library-redesign .parent-reader-quiz-backdrop {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  color: inherit;
   position: fixed;
   z-index: 1300;
   inset: 0;
@@ -1234,6 +1281,9 @@
   animation: parent-quiz-fade-in .18s ease-out both;
 }
 .library-redesign .parent-reader-quiz-dialog {
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   width: min(560px, 100%);
   max-height: min(90vh, 850px);
   overflow-y: auto;

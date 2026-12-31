@@ -1,6 +1,6 @@
+import AddChildLink from "./AddChildLink";
 import { ArrowClockwise, Plus } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { parentProfileService } from "../services/parentProfileService";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
@@ -50,7 +50,7 @@ export default function FamilyProfilesLive({ showAddAction = false, showMascot =
           >
             <ArrowClockwise size={19} aria-hidden="true" /> Làm mới
           </button>
-          {showAddAction && <Link className="workspace-button" to="/parent/children/new"><Plus size={18} aria-hidden="true" /> Thêm tài khoản bé</Link>}
+          {showAddAction && <AddChildLink className="workspace-button"><Plus size={18} aria-hidden="true" /> Thêm tài khoản bé</AddChildLink>}
         </div>
       </div>
       <div className={`family-profile-grid family-child-profile-grid${displayMascot ? " has-mascot" : ""}`}>

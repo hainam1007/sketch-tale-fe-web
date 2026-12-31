@@ -1,0 +1,170 @@
+.family-editor {
+  color: #183451;
+  width: 100%;
+  max-width: 1450px;
+  margin: auto;
+}
+.family-editor header,
+.family-editor nav,
+.family-editor .draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 16px 0;
+}
+.family-editor header {
+  justify-content: space-between;
+}
+.family-editor h1,
+.family-editor h2 {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.family-editor h1 {
+  font-size: clamp(24px, 3vw, 36px);
+}
+.family-editor h2 {
+  font-size: 21px;
+}
+.family-editor button:not(.parent-reader-shell *) {
+  background: white;
+  color: #183451;
+  border: 1px solid #d5dee4;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.family-editor button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.family-editor nav button[aria-pressed="true"] {
+  background: #173955;
+  color: white;
+}
+.family-editor button.draft-save {
+  background: #ffca49;
+  border-color: #e6b63c;
+}
+.family-editor button.draft-delete {
+  color: #9f2e34;
+}
+.family-editor .draft-studio {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.family-editor form,
+.family-editor fieldset,
+.family-editor label {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.family-editor form,
+.family-editor .draft-stage {
+  background: white;
+  padding: 18px;
+  border: 1px solid #e6e3d8;
+  border-radius: 18px;
+  min-width: 0;
+}
+.family-editor fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.family-editor label {
+  gap: 6px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.family-editor .draft-check {
+  display: flex;
+  align-items: center;
+}
+.family-editor form :is(input:not([type="checkbox"]), textarea, select, audio) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #cbd6df;
+  background: #fff;
+  color: #183451;
+  font: inherit;
+  font-weight: 500;
+  border-radius: 9px;
+  padding: 10px;
+}
+.family-editor form textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.family-editor summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 10px 0;
+}
+.family-editor .draft-cue {
+  display: grid;
+  gap: 8px;
+  background: #fffaeb;
+  padding: 10px;
+}
+.family-editor .draft-stage {
+  position: sticky;
+  top: 10px;
+}
+.family-editor .draft-stage nav {
+  margin-top: 0;
+  max-height: 132px;
+  overflow: auto;
+}
+.family-editor .draft-stage .parent-reader-shell {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.family-editor summary,
+.family-editor p[role] {
+  overflow-wrap: anywhere;
+}
+.family-editor fieldset,
+.family-editor .draft-stage,
+.family-editor form {
+  min-width: 0;
+}
+.family-editor audio { max-width: 100%; }
+.family-editor p[role] {
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff1c7;
+}
+@media (max-width: 960px) {
+  .family-editor .draft-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .family-editor .draft-stage {
+    position: static;
+    grid-row: 1;
+  }
+  .family-editor form,
+  .family-editor .draft-stage {
+    padding: 12px;
+  }
+}
+
+.family-editor .draft-reselect {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff4da;
+  color: #70420b;
+  font-size: 14px;
+  line-height: 1.5;
+}

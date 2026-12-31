@@ -1,22 +1,36 @@
+import { catalogRows } from "../../../lib/catalogRows";
 import { compareNames } from "../../../lib/sort";
 import { moduleApiRequest } from "../../../lib/api/featureApi";
 import { apiRequest } from "../../../lib/api/httpClient";
 import { buildParentReader } from "../../parent/services/parentReaderModel";
 import { normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText } from "../../content/services/storyComposition";
 
-async function settleWithConcurrency(items, limit, task, signal) {
+async function mapWithConcurrency(items, limit, task, signal) {
   const results = new Array(items.length);
   let next = 0;
+  let stopped = false;
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
+    while (!stopped && next < items.length) {
       signal?.throwIfAborted();
       const index = next++;
-      try { results[index] = { status: "fulfilled", value: await task(items[index]) }; }
-      catch (reason) { results[index] = { status: "rejected", reason }; }
+      try {
+        results[index] = await task(items[index]);
+      } catch (error) {
+        stopped = true;
+        throw error;
+      }
     }
   }));
   signal?.throwIfAborted();
   return results;
+}
+
+// Audit searches can use partial results. A report preview requires every page.
+function settleWithConcurrency(items, limit, task, signal) {
+  return mapWithConcurrency(items, limit, async item => {
+    try { return { status: "fulfilled", value: await task(item) }; }
+    catch (reason) { return { status: "rejected", reason }; }
+  }, signal);
 }
 
 function mutationBody(payload) {
@@ -82,6 +96,23 @@ async function getContentReportRecord({ reportId, signal }) {
   return item;
 }
 
+function matchesRecordId(value, expected) {
+  return typeof value === "string" && typeof expected === "string" && value.length > 0 &&
+    value.toLowerCase() === expected.toLowerCase();
+}
+
+function mismatchedPreview() {
+  return {
+    previewMismatch: true,
+    targetReader: null,
+    targetPages: [],
+    targetTitle: "",
+    targetStoryTitle: "",
+    targetCoverImageUrl: "",
+    targetPreviewError: "Nội dung xem trước không khớp với đối tượng báo cáo. Hãy làm mới dữ liệu trước khi quyết định.",
+  };
+}
+
 async function getContentReportEnrichment({ item, signal }) {
   const [usersResult, pagesResult, targetResult] = await Promise.allSettled([
     loadUserDirectory(signal),
@@ -95,15 +126,20 @@ async function getContentReportEnrichment({ item, signal }) {
       ? moduleApiRequest("adminReports", { path: `/story-template/stories/${encodeURIComponent(item.targetId)}`, signal })
       : Number(item.targetType) === 2
         ? moduleApiRequest("adminReports", { path: `/storypage-template/page/${encodeURIComponent(item.targetId)}`, signal })
-        : moduleApiRequest("adminReports", { path: `/content-reports/${encodeURIComponent(item.id)}/target-preview`, signal }),
+        : Promise.resolve(null),
   ]);
   const target = targetResult.status === "fulfilled" ? targetResult.value : null;
+  if ([1, 2].includes(Number(item.targetType)) && targetResult.status === "fulfilled" &&
+      !matchesRecordId(target?.id ?? target?.Id, item.targetId)) return mismatchedPreview();
   const targetTitle = Number(item.targetType) === 1 ? target?.title ?? target?.Title ?? item.targetTitle : Number(item.targetType) === 2 ? `Trang ${target?.pageNumber ?? target?.PageNumber ?? ""}`.trim() : target?.title ?? item.targetTitle;
   const targetCoverImageUrl = Number(item.targetType) === 1 ? target?.coverImageUrl ?? target?.CoverImageUrl ?? item.targetCoverImageUrl : Number(item.targetType) === 2 ? target?.backgroundUrl ?? target?.BackgroundUrl ?? item.targetCoverImageUrl : target?.imageUrl ?? item.targetCoverImageUrl;
+  let template = item.targetType === 1 ? target : null;
   let targetStoryTitle = Number(item.targetType) === 1 ? targetTitle : "";
   if (Number(item.targetType) === 2 && (target?.storyTemplateId ?? target?.StoryTemplateId)) {
     try {
       const story = await moduleApiRequest("adminReports", { path: `/story-template/stories/${encodeURIComponent(target.storyTemplateId ?? target.StoryTemplateId)}`, signal });
+      if (!matchesRecordId(story?.id ?? story?.Id, target.storyTemplateId ?? target.StoryTemplateId)) return mismatchedPreview();
+      template = story;
       targetStoryTitle = story.title ?? story.Title ?? "";
     } catch (error) { if (signal?.aborted) throw error; }
   }
@@ -119,12 +155,16 @@ async function getContentReportEnrichment({ item, signal }) {
       targetPagesError = readerPages.reason?.message || "Không thể tải các trang truyện.";
     } else {
       try {
-        if (!storyId) throw new Error("Không xác định được truyện chứa trang bị báo cáo.");
-        targetPages = collectionItems(readerPages.value, "trang truyện")
-          .filter((page) => {
-            const pageStoryId = page.storyTemplateId ?? page.StoryTemplateId;
-            return !pageStoryId || pageStoryId.toLowerCase() === storyId.toLowerCase();
-          })
+        if (!storyId) return mismatchedPreview();
+        const pages = collectionItems(readerPages.value, "trang truyện");
+        const seen = new Set();
+        for (const page of pages) {
+          const pageId = page?.id ?? page?.Id;
+          if (!matchesRecordId(page?.storyTemplateId ?? page?.StoryTemplateId, storyId) ||
+              typeof pageId !== "string" || !pageId.trim() || seen.has(pageId.toLowerCase())) return mismatchedPreview();
+          seen.add(pageId.toLowerCase());
+        }
+        targetPages = pages
           .map((page) => ({
             ...page,
             id: page.id ?? page.Id,
@@ -135,10 +175,10 @@ async function getContentReportEnrichment({ item, signal }) {
           }))
           .sort((left, right) => Number(left.pageNumber) - Number(right.pageNumber));
         const request = (path) => moduleApiRequest("adminReports", { path, signal });
-        const [roles, slots] = await Promise.all([
-          request(`/story-template/${encodeURIComponent(storyId)}/roles`),
-          Promise.all(targetPages.map(page => request(`/story-pages/${encodeURIComponent(page.id)}/slots`))),
-        ]);
+        const [roles, ...slots] = await mapWithConcurrency([
+          `/story-template/${encodeURIComponent(storyId)}/roles`,
+          ...targetPages.map(page => `/story-pages/${encodeURIComponent(page.id)}/slots`),
+        ], 4, request, signal);
         targetReader = buildParentReader({
           id: storyId,
           title: targetTitle || "Nội dung truyện",
@@ -153,6 +193,7 @@ async function getContentReportEnrichment({ item, signal }) {
           })),
         }, collectionItems(roles, "vai truyện"), Object.fromEntries(targetPages.map((page, index) => [page.id, collectionItems(slots[index], "vị trí nhân vật")])));
       } catch (error) {
+        if (signal?.aborted) throw error;
         targetPagesError = error.message || "Chưa thể tải nội dung truyện. Vui lòng thử lại.";
       }
     }
@@ -168,6 +209,14 @@ async function getContentReportEnrichment({ item, signal }) {
     targetReader,
     targetTitle,
     targetStoryTitle,
+    reviewedTemplate: template && {
+      id: template.id ?? template.Id,
+      title: template.title ?? template.Title,
+      status: template.status ?? template.Status,
+      updatedAt: template.updatedAt ?? template.UpdatedAt,
+      pageNumber: singlePage ? target.pageNumber ?? target.PageNumber : undefined,
+      pageUpdatedAt: singlePage ? target.updatedAt ?? target.UpdatedAt : undefined,
+    },
     targetCoverImageUrl,
     targetDescription: target?.description ?? target?.Description ?? item.targetDescription,
     targetPreviewError: targetResult.status === "rejected" ? targetResult.reason?.message || "Không thể tải nội dung bị báo cáo." : "",
@@ -180,6 +229,8 @@ function mapAdminUser(user, profile = null) {
   if (!user || typeof user !== "object" || Array.isArray(user) || typeof user.id !== "string") {
     throw new Error("Chưa thể tải thông tin tài khoản. Vui lòng thử lại.");
   }
+  if (profile?.userId != null && !matchesRecordId(profile.userId, user.id))
+    throw new Error("Hồ sơ phụ huynh không khớp với tài khoản.");
   const firstName = typeof user.firstName === "string" ? user.firstName.trim() : "";
   const lastName = typeof user.lastName === "string" ? user.lastName.trim() : "";
   const name = [firstName, lastName].filter(Boolean).join(" ") || user.username || user.email || `Người dùng ${user.id.slice(0, 8)}`;
@@ -292,6 +343,8 @@ export const adminService = {
       apiRequest({ path: `/users/${encodeURIComponent(userId)}`, signal, forceReal: true }),
       findParentProfile(userId, signal),
     ]);
+    if (!matchesRecordId(userRes?.id, userId))
+      throw new Error("Tài khoản trả về không khớp với yêu cầu.");
     const mapped = mapAdminUser(userRes, profileRes.profile);
     return { ...mapped, parentProfile: userRes.parentProfile ?? profileRes.profile, profileLookupError: profileRes.error, allowedActions: [] };
   },
@@ -354,7 +407,7 @@ export const adminService = {
     return { ...item, ...await getContentReportEnrichment({ item, signal }) };
   },
 
-  updateContentReportStatus: async ({ reportId, targetType, targetId, reason, status, restoreTargetOwner = false, decisionNote, signal }) => {
+  updateContentReportStatus: async ({ reportId, targetType, targetId, reason, status, signal }) => {
     return moduleApiRequest("adminReports", {
       path: `/content-reports/${encodeURIComponent(reportId)}`,
       method: "PATCH",
@@ -363,8 +416,6 @@ export const adminService = {
         targetId,
         reason,
         status: Number(status),
-        ...(restoreTargetOwner ? { restoreTargetOwner: true } : {}),
-        ...(decisionNote?.trim() ? { decisionNote: String(decisionNote).trim() } : {}),
       }),
       signal,
       forceReal: true,
@@ -418,7 +469,10 @@ export const adminService = {
   },
   searchAudit: async ({ search = "", signal } = {}) => {
     const term = search.trim();
-    if (!term) return [];
+    if (!term) return { items: [], partial: false };
+    // Skip an observer that was disposed in the same render cycle.
+    await Promise.resolve();
+    signal?.throwIfAborted();
 
     const isUuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(term);
     const [usersResult, entityNameResult, entityIdResult] = await Promise.allSettled([
@@ -452,31 +506,22 @@ export const adminService = {
       signal,
     );
     const auditResults = [entityNameResult, ...(isUuid ? [entityIdResult] : []), ...userResults];
-    const fulfilledResults = auditResults.filter((result) => result.status === "fulfilled");
-    if (!fulfilledResults.length) {
-      throw auditResults.find((result) => result.status === "rejected")?.reason
-        || new Error("Không thể tìm nhật ký thao tác.");
-    }
-
     const seen = new Set();
     const items = [];
-    for (const result of fulfilledResults) {
-      const response = result.value;
-      const rawItems = Array.isArray(response)
-        ? response
-        : Array.isArray(response?.items)
-          ? response.items
-          : null;
-      if (!rawItems) continue;
+    let completeSources = 0;
+    for (const result of auditResults) {
+      if (result.status !== "fulfilled") continue;
+      let rawItems;
+      try {
+        rawItems = collectionItems(result.value, "nhật ký thao tác");
+      } catch {
+        continue;
+      }
+      if (rawItems.some(row => typeof row?.id !== "string" || !row.id.trim())) continue;
+      completeSources++;
       for (const rawItem of rawItems) {
         const normalized = normalizeAudit(rawItem);
-        const key = normalized.id || [
-          normalized.createBy,
-          normalized.action,
-          normalized.entityName,
-          normalized.primaryKey,
-          normalized.createdAt,
-        ].join("|");
+        const key = normalized.id.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
         const userInfo = resolveUserFromDirectory(normalized.createBy, usersMap);
@@ -488,32 +533,30 @@ export const adminService = {
         });
       }
     }
-    return items;
+    if (!completeSources)
+      throw new Error("Chưa thể tải nhật ký thao tác. Vui lòng thử lại.");
+    return {
+      items,
+      partial: usersResult.status === "rejected" || completeSources < auditResults.length,
+    };
   },
   getAudit: async ({ auditId, signal }) => {
-    const [auditResult, usersResult] = await Promise.allSettled([
-      apiRequest({ path: `/audit-logs/${encodeURIComponent(auditId)}`, signal, forceReal: true }),
-      loadUserDirectory(signal),
-    ]);
-    if (auditResult.status === "rejected") throw auditResult.reason;
-    const raw = auditResult.value;
-    const normalized = normalizeAudit(raw);
-    const usersMap = usersResult.status === "fulfilled" ? usersResult.value : {};
-    const userInfo = resolveUserFromDirectory(normalized.createBy, usersMap);
-    return {
-      ...normalized,
-      actorName: userInfo.name,
-      actorEmail: userInfo.email,
-      actorRole: userInfo.role,
-    };
+    const raw = await apiRequest({
+      path: `/audit-logs/${encodeURIComponent(auditId)}`, signal, forceReal: true,
+    });
+    if (!matchesRecordId(raw?.id, auditId))
+      throw new Error("Mã nhật ký không khớp với thao tác đã chọn.");
+    return normalizeAudit(raw);
   },
 
   // 4. Nội dung hạn chế (Real API /restricted-keywords)
   listRestrictedKeywords: async ({ signal } = {}) => {
     const response = await apiRequest({ path: "/restricted-keywords", signal, forceReal: true });
-    if (Array.isArray(response)) return response;
-    if (Array.isArray(response?.items) && (response.total == null || response.total === response.items.length) && !(response.totalPages > 1) && !response.hasNextPage) return response.items;
-    throw new Error("Chưa thể tải danh sách từ khóa. Vui lòng thử lại.");
+    const items = catalogRows(response, "danh sách từ khóa");
+    if (items.some(item => typeof item.keyword !== "string" || !item.keyword.trim() ||
+      (item.description != null && typeof item.description !== "string")))
+      throw new Error("Danh sách từ khóa không hợp lệ. Hãy tải lại để kiểm tra.");
+    return items;
   },
   getRestrictedKeyword: ({ keywordId, signal }) =>
     apiRequest({ path: `/restricted-keywords/${encodeURIComponent(keywordId)}`, signal, forceReal: true }),

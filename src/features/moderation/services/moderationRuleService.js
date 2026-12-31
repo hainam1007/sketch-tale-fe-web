@@ -1,3 +1,4 @@
+import { catalogRows } from "../../../lib/catalogRows";
 import { sortByName } from "../../../lib/sort";
 import { apiRequest } from "../../../lib/api/httpClient";
 
@@ -7,12 +8,12 @@ const definitions = {
   restrictedKeywords: {
     path: "/restricted-keywords",
     valueField: "keyword",
-    fields: ["keyword", "description", "matchType", "severityLevel", "action", "status"],
+    fields: ["keyword", "description", "action", "status"],
   },
   prohibitedThemes: {
     path: "/prohibited-themes",
     valueField: "name",
-    fields: ["name", "description", "matchType", "severityLevel", "action", "status"],
+    fields: ["name", "description", "action", "status"],
   },
 };
 
@@ -20,14 +21,6 @@ function definition(kind) {
   const config = definitions[kind];
   if (!config) throw new Error("Loại đề xuất kiểm duyệt không hợp lệ.");
   return config;
-}
-
-function rows(response) {
-  const values = Array.isArray(response) ? response : response?.items;
-  if (!Array.isArray(values) || values.some((item) => !item || typeof item !== "object" || typeof item.id !== "string")) {
-    throw new Error("Chưa thể tải các quy tắc kiểm duyệt. Vui lòng thử lại.");
-  }
-  return values;
 }
 
 function cleanPayload(kind, payload) {
@@ -47,7 +40,7 @@ function request(path, options = {}) {
 }
 
 export const moderationRuleService = {
-  list: async ({ kind, signal } = {}) => sortByName(rows(await request(definition(kind).path, { signal })), (item) => item[definition(kind).valueField]),
+  list: async ({ kind, signal } = {}) => sortByName(catalogRows(await request(definition(kind).path, { signal }), "các quy tắc kiểm duyệt"), (item) => item[definition(kind).valueField]),
   get: ({ kind, id, signal }) => request(`${definition(kind).path}/${encodeURIComponent(id)}`, { signal }),
   create: ({ kind, payload }) => request(definition(kind).path, { method: "POST", body: cleanPayload(kind, payload) }),
   update: ({ kind, id, payload }) => request(`${definition(kind).path}/${encodeURIComponent(id)}`, { method: "PATCH", body: cleanPayload(kind, payload) }),
@@ -64,7 +57,8 @@ export function isModerationOwner(item, userId) {
 }
 
 export function moderationStatus(item) {
-  const value = Number(item?.status);
+  if (!["number", "string"].includes(typeof item?.status) || !/^[0-4]$/.test(String(item.status))) return null;
+  const value = Number(item.status);
   return Number.isInteger(value) && value >= 0 && value <= 4 ? value : null;
 }
 
@@ -75,3 +69,14 @@ export const moderationRuleStatuses = [
   "Ngưng áp dụng",
   "Lưu trữ",
 ];
+
+export function sameProposal(kind, actual, original, status) {
+  const field = definition(kind).valueField;
+  return Boolean(original?.id && actual?.id === original.id &&
+    typeof actual[field] === "string" && actual[field].trim() &&
+    actual[field] === original[field] &&
+    (actual.description ?? "") === (original.description ?? "") &&
+    [0, 1].includes(actual.action) && actual.action === original.action &&
+    moderationOwnerId(actual) === moderationOwnerId(original) &&
+    moderationStatus(actual) === status);
+}

@@ -39,8 +39,6 @@ BE `main`/`origin/main` cùng `587eba1`; FE đã thêm caller source cho `/admin
 
 ## Cần BE trả lời / sửa
 
-- `ChildDailyUsageLogService.ValidateChildAccessAsync` và `ChildVocabularyProgressService.ValidateChildAccessAsync`: fail closed theo JWT và Parent/Child owner, kể cả user không có profile.
-- `ChildVocabularyProgressService.ResolveAndAuthorizeActiveChildAsync`: không nhận `childProfileId` client để ghi cho bé khác khi không tìm được current Child.
 - Daily usage: phân định log tự động từ `DrawingCharacterService` và POST delta; idempotency, unique child+date, chính sách reset/logDate.
 - Vocabulary: nguồn `isCorrect`, idempotency và chính sách reset; nếu Parent cần số từ học theo 7/30 ngày, BE cần API/event theo kỳ thay vì dùng tổng lũy kế.
 - Admin dashboard: xác nhận định nghĩa metric, timezone và commit deploy; nếu cần danh sách giao dịch gần đây, aggregate hiện tại chưa cung cấp.

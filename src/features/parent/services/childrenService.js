@@ -3,9 +3,9 @@ import { parentCatalogService } from "./parentCatalogService";
 
 export const childrenService = {
   storyCatalog: ({ signal } = {}) => moduleApiModes.parentCatalog === "real"
-    ? parentCatalogService.list({ signal })
+    ? parentCatalogService.listStories({ signal }).then(items => ({ items, total: items.length }))
     : featureApiRequest("parent", { path: "/parent/stories", signal }),
-  catalogStory: ({ storyId, signal }) => parentCatalogService.get({ storyId, signal }),
+  catalogStory: ({ storyId, signal }) => parentCatalogService.get({ storyId, signal, includeThemes: false }),
   recommendStory: ({ childId, storyId }) => featureApiRequest("parent", { path: `/children/${childId}/recommendations`, method: "POST", body: { storyId } }),
   list: ({ signal } = {}) => featureApiRequest("parent", { path: "/children", signal }),
   get: ({ childId, signal }) => featureApiRequest("parent", { path: `/children/${childId}`, signal }),

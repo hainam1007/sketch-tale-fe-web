@@ -1,3 +1,4 @@
+import { useRestrictedField } from "../hooks/useRestrictedField";
 import { sortByName } from "../../../lib/sort";
 import { CHARACTER_CATEGORIES, normalizeCharacterCategory, characterCategoryLabel } from "../utils/characterCategory";
 import { useEffect, useState } from "react";
@@ -65,12 +66,12 @@ export default function StoryRolesPage() {
   const [editingRoleId, setEditingRoleId] = useState(null);
   const [slotDrafts, setSlotDrafts] = useState({});
   const [localError, setLocalError] = useState("");
-  const mutation = useStoryEditorMutation(({ action, roleId, slotId, payload, revision }) => {
-    if (action === "add-role") return contentService.addRole({ storyId, revision, ...payload });
-    if (action === "update-role") return contentService.updateRole({ storyId, roleId, revision, ...payload });
-    if (action === "delete-role") return contentService.deleteRole({ storyId, roleId, revision });
-    if (action === "add-slot") return contentService.addSlot({ storyId, roleId, revision, ...payload });
-    if (action === "delete-slot") return contentService.deleteSlot({ storyId, roleId, slotId, revision });
+  const mutation = useStoryEditorMutation(({ currentStory, action, roleId, slotId, payload, revision }) => {
+    if (action === "add-role") return contentService.addRole({ currentStory, storyId, revision, ...payload });
+    if (action === "update-role") return contentService.updateRole({ currentStory, storyId, roleId, revision, ...payload });
+    if (action === "delete-role") return contentService.deleteRole({ currentStory, storyId, roleId, revision });
+    if (action === "add-slot") return contentService.addSlot({ currentStory, storyId, roleId, revision, ...payload });
+    if (action === "delete-slot") return contentService.deleteSlot({ currentStory, storyId, roleId, slotId, revision });
     throw new Error("Thao tác nhân vật không được hỗ trợ.");
   });
   const assets = assetsQuery.data?.items || [];
@@ -89,6 +90,7 @@ export default function StoryRolesPage() {
   }, [editingRoleId]);
 
   const dirty = JSON.stringify(roleDraft) !== JSON.stringify(roleInitial) || Object.entries(slotDrafts).some(([, draft]) => JSON.stringify(draft) !== JSON.stringify(slotBaseline()));
+  useRestrictedField(mutation.error);
   useEditorSaveState({ onSave: async () => {
     if (JSON.stringify(roleDraft) !== JSON.stringify(roleInitial)) await saveRole();
     for (const [roleId, draft] of Object.entries(slotDrafts)) if (JSON.stringify(draft) !== JSON.stringify(slotBaseline())) await addSlot(roleId);

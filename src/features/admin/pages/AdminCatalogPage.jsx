@@ -1,8 +1,10 @@
+import { useCatalogActions, useCatalogQuery, useCatalogRecovery } from "../useCatalogActions";
+import AdminCatalogWarning from "../components/AdminCatalogWarning";
 import AdminStatusButton from "../components/AdminStatusButton";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowClockwise, Check, Coins, GraduationCap, MagnifyingGlass, Package, PencilSimple, Plus, X } from "@phosphor-icons/react";
 import { useBlocker } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
@@ -21,7 +23,7 @@ const config = {
       { key: "freeTrialDays", label: "Dùng thử (ngày)", type: "number", min: 0, step: 1, nullable: true },
       { key: "accessFullStories", label: "Truy cập toàn bộ truyện", type: "checkbox" },
       { key: "canExportStory", label: "Được xuất truyện", type: "checkbox" },
-      { key: "haveParentProfileSub", label: "Gói dành cho phụ huynh", type: "boolean" },
+      { key: "haveParentProfileSub", label: "Gói dành cho phụ huynh", type: "checkbox" },
       { key: "isActive", label: "Đang cung cấp", type: "checkbox" },
     ],
     columns: ["name", "price", "monthlyCreditLimit", "childProfileLimit", "haveParentProfileSub", "isActive"],
@@ -60,77 +62,54 @@ const labels = {
 };
 
 export default function AdminCatalogPage({ kind }) {
+  const { user, sessionGeneration } = useAuth();
+  return <Catalog key={sessionGeneration + ":" + user.id + ":" + kind} kind={kind} user={user} />;
+}
+
+function Catalog({ kind, user }) {
   const page = config[kind];
   const Icon = page.icon;
-  const { user } = useAuth();
   const client = useQueryClient();
   const queryKey = ["admin-catalog", user.id, kind];
-  const query = useQuery({ queryKey, queryFn: ({ signal }) => adminCatalogService.list({ kind, signal }), staleTime: 20_000 });
+  const catalog = useCatalogQuery({
+    queryKey, queryFn: ({ signal }) => adminCatalogService.list({ kind, signal }),
+    mock: adminCatalogService.mode === "mock", staleTime: 20_000,
+  });
+  const { query } = catalog;
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState(null);
   const [pendingSave, setPendingSave] = useState(null);
   const [notice, setNotice] = useState("");
   const [formErrors, setFormErrors] = useState({});
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [, setTogglingId] = useState(null);
+
+  async function refresh() {
+    const keys = [queryKey, ["admin-audit", user.id], ["admin-overview", user.id]];
+    if (kind === "themes") keys.push(["content-categories"]);
+    if (kind === "plans") keys.push(["public-plan-availability"]);
+    await Promise.all(keys.map(key => client.invalidateQueries({ queryKey: key })));
+  }
+  const {
+    check, checkRecovery, saveOptions, refreshWrite, toggleConfirmed, acceptCurrent,
+    reload, toggle: toggleMutation, warning, blocked, isActive: isItemActive, canToggle,
+  } = useCatalogActions({ ...catalog, kind, service: adminCatalogService, refresh });
 
   const saveMutation = useMutation({
-    mutationFn: ({ id, payload }) => id ? adminCatalogService.update({ kind, id, payload }) : adminCatalogService.create({ kind, payload }),
-    onSuccess: async (_result, variables) => {
+    ...saveOptions,
+    onSuccess: async (result, variables) => {
       setEditor(null);
       setPendingSave(null);
-      await client.invalidateQueries({ queryKey });
-      await client.invalidateQueries({ queryKey: ["admin-audit", user.id] });
-      await client.invalidateQueries({ queryKey: ["admin-overview", user.id] });
-      const refreshed = client.getQueryState(queryKey);
-      setNotice(refreshed?.status === "error" ? "Server đã phản hồi thao tác, nhưng chưa tải lại được danh sách. Dữ liệu cũ vẫn được giữ để đối chiếu." : variables.id ? "Server đã cập nhật mục và danh sách đã được đồng bộ." : "Server đã tạo mục và danh sách đã được đồng bộ.");
-      if (kind === "themes") await client.invalidateQueries({ queryKey: ["content-categories"] });
-      if (kind === "plans") await client.invalidateQueries({ queryKey: ["public-plan-availability"] });
+      await refreshWrite(result);
+      if (client.getQueryState(queryKey)?.status === "success")
+        setNotice(variables.id ? "Đã gửi cập nhật và tải lại danh sách." : "Đã gửi yêu cầu tạo mục và tải lại danh sách.");
     },
   });
-
-  const toggleMutation = useMutation({
-    mutationFn: async (item) => {
-      setTogglingId(item.id);
-      const latest = await adminCatalogService.get({ kind, id: item.id });
-      if (!latest || latest.id !== item.id) throw new Error("Không tải được bản ghi để cập nhật.");
-      item = { ...latest, ...(kind === "themes" ? { status: item.status } : { isActive: item.isActive }) };
-      let payload;
-      if (kind === "themes") {
-        const currentlyActive = String(item.status) === "2" || String(item.status).toLowerCase() === "active";
-        payload = { ...item, status: currentlyActive ? 3 : 2 };
-      } else {
-        payload = { ...item, isActive: !item.isActive };
-      }
-      return adminCatalogService.update({ kind, id: item.id, payload });
-    },
-    onSuccess: async (_result, variables) => {
-      setTogglingId(null);
-      await client.invalidateQueries({ queryKey });
-      await client.invalidateQueries({ queryKey: ["admin-audit", user.id] });
-      await client.invalidateQueries({ queryKey: ["admin-overview", user.id] });
-      const wasActive = kind === "themes"
-        ? (String(variables.status) === "2" || String(variables.status).toLowerCase() === "active")
-        : variables.isActive;
-      setNotice(`Đã chuyển "${variables.name || variables.featureNameVi || variables.code || "mục"}" sang trạng thái ${wasActive ? "ngừng hoạt động" : "đang hoạt động"}.`);
-      if (kind === "themes") await client.invalidateQueries({ queryKey: ["content-categories"] });
-      if (kind === "plans") await client.invalidateQueries({ queryKey: ["public-plan-availability"] });
-    },
-    onError: (error) => {
-      setTogglingId(null);
-      setNotice("");
-      setEditError(error.message || "Không thể cập nhật trạng thái mục.");
-    },
-  });
-
-  function isItemActive(item) {
-    if (kind === "themes") {
-      return String(item.status) === "2" || String(item.status).toLowerCase() === "active";
-    }
-    return Boolean(item.isActive);
-  }
+  const recovery = useCatalogRecovery(saveMutation, query, checkRecovery);
+  const busy = blocked || saveMutation.isPending;
 
   function handleToggleActive(item) {
+    setNotice("");
+    setEditError("");
     toggleMutation.mutate(item);
   }
 
@@ -149,6 +128,8 @@ export default function AdminCatalogPage({ kind }) {
   }, [dirty]);
 
   function beginCreate() {
+    recovery.clear();
+    toggleMutation.reset();
     const initial = { ...defaults[kind] };
     if (kind === "themes" && adminCatalogService.mode === "mock") initial.status = query.data?.find((item) => item.status !== null && item.status !== undefined)?.status ?? "Active";
     setNotice("");
@@ -161,10 +142,14 @@ export default function AdminCatalogPage({ kind }) {
   const [loadingItem, setLoadingItem] = useState(null);
   const [editError, setEditError] = useState("");
   async function beginEdit(item) {
+    recovery.clear();
+    toggleMutation.reset();
     setLoadingItem(item.id);
     setEditError("");
     try {
+      check();
       const latest = await adminCatalogService.get({ kind, id: item.id });
+      check();
       if (!latest || latest.id !== item.id) throw new Error("Không tải được bản ghi mới nhất. Hãy thử lại.");
       openEdit(latest);
     } catch (error) { setEditError(error.message); }
@@ -185,7 +170,7 @@ export default function AdminCatalogPage({ kind }) {
 
   function submit(event) {
     event.preventDefault();
-    if (!editor) return;
+    if (!editor || recovery.uncertain || busy || pendingSave) return;
     const errors = {};
     const payload = {};
     for (const field of page.fields) {
@@ -211,22 +196,13 @@ export default function AdminCatalogPage({ kind }) {
     }
     setFormErrors(errors);
     if (Object.keys(errors).length) return;
+    recovery.clear();
     saveMutation.reset();
     setPendingSave({ id: editor.id, payload, values: { ...editor.values }, initial: { ...editor.initial } });
   }
 
   function confirmSave() {
-    if (pendingSave && !saveMutation.isPending) saveMutation.mutate({ id: pendingSave.id, payload: pendingSave.payload });
-  }
-
-  async function reconcileUnknownSave() {
-    const result = await query.refetch();
-    if (result.isSuccess) {
-      setPendingSave(null);
-      setEditor(null);
-      saveMutation.reset();
-      setNotice("Danh sách đã được tải lại. Hãy đối chiếu mục trước khi gửi thao tác mới.");
-    }
+    if (pendingSave && !busy && !recovery.uncertain) saveMutation.mutate({ id: pendingSave.id, payload: pendingSave.payload, original: editor.item });
   }
 
   function requestCloseEditor() {
@@ -248,18 +224,22 @@ export default function AdminCatalogPage({ kind }) {
             className="workspace-button workspace-button-quiet"
             type="button"
             aria-label="Làm mới danh sách"
-            onClick={() => query.refetch()}
-            disabled={query.isFetching}
+            onClick={() => { setEditError(""); setNotice(""); reload(); }}
+            disabled={query.fetchStatus !== "idle" || saveMutation.isPending || toggleMutation.isPending}
           >
             <ArrowClockwise size={17} aria-hidden="true" /> Làm mới
           </button>
-          <button className="workspace-button" type="button" onClick={beginCreate}>
+          <button className="workspace-button" type="button" disabled={busy || Boolean(loadingItem)} onClick={beginCreate}>
             <Plus size={17} aria-hidden="true" /> Thêm mới
           </button>
         </div>
       </header>
 
-      {query.isError && query.data && <p className="admin-refresh-note" role="status">Không tải được bản mới; đang giữ dữ liệu gần nhất để đối chiếu.</p>}
+      <AdminCatalogWarning warning={warning} acceptCurrent={acceptCurrent} />
+      {toggleMutation.isError && !warning && <p className="admin-mutation-error" role="alert">{toggleMutation.error.message}</p>}
+      {toggleConfirmed && !warning && !query.isFetching && (
+        <p className="workspace-inline-success" role="status">Đã cập nhật trạng thái mục.</p>
+      )}
 
       <section className="admin-catalog-toolbar admin-catalog-toolbar-no-filter" aria-label={`Tìm ${page.title.toLocaleLowerCase("vi")}`}>
         <span aria-live="polite">{filtered.length} mục</span>
@@ -271,9 +251,9 @@ export default function AdminCatalogPage({ kind }) {
       </section>
 
       {editError && <p className="admin-mutation-error" role="alert">{editError}</p>}
-      {notice && <p className="workspace-inline-success" role="status"><Check size={16} aria-hidden="true" /> {notice}</p>}
+      {notice && !warning && !query.isFetching && <p className="workspace-inline-success" role="status"><Check size={16} aria-hidden="true" /> {notice}</p>}
 
-      {filtered.length === 0 ? (
+      {query.isPaused && !query.data ? null : filtered.length === 0 ? (
         <div className="workspace-state workspace-state-empty">
           <Icon size={30} aria-hidden="true" />
           <strong>{query.data?.length ? "Không có kết quả phù hợp" : `Chưa có ${page.title.toLocaleLowerCase("vi")}`}</strong>
@@ -331,7 +311,7 @@ export default function AdminCatalogPage({ kind }) {
                           className="admin-icon-btn"
                           title="Chỉnh sửa"
                           aria-label={`Chỉnh sửa ${item.nameVi || item.name || item.featureNameVi || item.code || item.featureKey || "mục"}`}
-                          disabled={Boolean(loadingItem)}
+                          disabled={busy || Boolean(loadingItem)}
                           onClick={() => beginEdit(item)}
                         >
                           <PencilSimple size={16} aria-hidden="true" />
@@ -339,7 +319,7 @@ export default function AdminCatalogPage({ kind }) {
                         <AdminStatusButton
                           active={active}
                           name={item.nameVi || item.name || item.featureNameVi || item.code || "mục"}
-                          disabled={toggleMutation.isPending || saveMutation.isPending}
+                          disabled={busy || Boolean(loadingItem) || !canToggle(item)}
                           onChange={() => handleToggleActive(item)}
                         />
                       </div>
@@ -354,7 +334,7 @@ export default function AdminCatalogPage({ kind }) {
 
       {editor && (
         <div className="admin-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saveMutation.isPending) requestCloseEditor(); }}>
-          <section className="admin-editor-panel" role="dialog" aria-modal="true" aria-labelledby="admin-catalog-editor-title">
+          <section className="admin-editor-panel" role="dialog" inert={Boolean(pendingSave || confirmDiscard)} aria-modal="true" aria-labelledby="admin-catalog-editor-title">
             <div className="admin-dialog-heading">
               <div>
                 <h2 id="admin-catalog-editor-title">{editor.id ? "Cập nhật" : "Thêm mới"} {page.title.toLocaleLowerCase("vi")}</h2>
@@ -364,7 +344,7 @@ export default function AdminCatalogPage({ kind }) {
               </button>
             </div>
             {adminCatalogService.mode === "mock" && <p className="admin-editor-demo-hint">Bạn đang chỉnh dữ liệu minh họa. Thay đổi chỉ lưu trong phiên demo này.</p>}
-            <form onSubmit={submit} onChange={() => { if (saveMutation.isError) saveMutation.reset(); }} noValidate>
+            <form onSubmit={submit} onChange={() => { if (saveMutation.isError && !recovery.uncertain) saveMutation.reset(); }} noValidate>
               <div className="admin-editor-fields">
                 {page.fields.map((field) => (
                   <Field key={field.key} field={field} editor={editor} setEditor={setEditor} error={formErrors[field.key] || saveMutation.error?.fieldErrors?.[field.key]} statuses={kind === "themes" ? adminCatalogService.mode === "real" ? [0, 1, 2, 3, 4] : [...new Set((query.data || []).map((item) => item.status).filter((value) => value !== null && value !== undefined).concat(editor.values.status !== "" ? [editor.values.status] : []))] : []} allowStatusEdit />
@@ -372,7 +352,8 @@ export default function AdminCatalogPage({ kind }) {
               </div>
               {kind === "credits" && <p className="admin-field-note">Kiểm tra mức credit mới trước khi xác nhận thay đổi.</p>}
               {kind === "themes" && <p className="admin-field-note">Chủ đề có thể đang được sử dụng trong truyện. Kiểm tra trước khi ngừng hoạt động.</p>}
-              {saveMutation.isError && <p className="admin-mutation-error" role="alert">{saveMutation.error.message}</p>}
+              {saveMutation.isError && !pendingSave && <p className="admin-mutation-error" role="alert">{saveMutation.error.message}</p>}
+              {recovery.message && !pendingSave && <p role="status">{recovery.message}</p>}
               {saveMutation.isSuccess && <p className="workspace-inline-success" role="status">Đã lưu thay đổi.</p>}
               {dirty && (
                 <div className="admin-catalog-diff">
@@ -393,7 +374,7 @@ export default function AdminCatalogPage({ kind }) {
 
       {pendingSave && (
         <div className="admin-overlay" role="presentation">
-          <section className="admin-editor-panel admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-save-confirm-title">
+          <section className="admin-editor-panel admin-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="admin-save-confirm-title" inert={confirmDiscard}>
             <h2 id="admin-save-confirm-title">{pendingSave.id ? "Lưu cập nhật?" : "Tạo mục mới?"}</h2>
             <p>{page.title}: <strong>{pendingSave.values.nameVi || pendingSave.values.name || pendingSave.values.featureNameVi || pendingSave.values.code || pendingSave.values.featureKey || "Mục mới"}</strong></p>
             <div className="admin-catalog-diff">
@@ -404,17 +385,22 @@ export default function AdminCatalogPage({ kind }) {
             </div>
             {kind === "credits" && pendingSave.payload.cost === 0 && <p className="admin-field-note">Chi phí 0 có thể làm tính năng miễn phí. Xác nhận đúng chủ đích trước khi lưu.</p>}
             {saveMutation.isError && <p className="admin-mutation-error" role="alert">{saveMutation.error.message}</p>}
-            {saveMutation.isError && (saveMutation.error?.code === "NETWORK_ERROR" || saveMutation.error?.status >= 500) && (
+            {recovery.uncertain && (
               <>
-                <p className="admin-field-note">Kết quả chưa xác định. Không gửi lại để tránh tạo bản ghi trùng; hãy tải lại danh sách rồi đối chiếu.</p>
-                <button className="workspace-button workspace-button-quiet" type="button" disabled={query.isFetching} onClick={reconcileUnknownSave}>
+                <p className="admin-field-note">Kết quả chưa xác định. Hãy tải lại danh sách để tránh ghi trùng.</p>
+                {recovery.message && <p role="status">{recovery.message}</p>}
+                <button className="workspace-button workspace-button-quiet" type="button" disabled={query.isFetching} onClick={async () => { if (await recovery.reconcile()) setPendingSave(null); }}>
                   {query.isFetching ? "Đang tải danh sách…" : "Tải danh sách để đối chiếu"}
                 </button>
               </>
             )}
             <div className="admin-dialog-actions">
-              <button className="workspace-button workspace-button-quiet" type="button" disabled={saveMutation.isPending} onClick={() => setPendingSave(null)}>Quay lại chỉnh sửa</button>
-              <button className="workspace-button workspace-button-danger" type="button" disabled={saveMutation.isPending || saveMutation.error?.code === "NETWORK_ERROR" || saveMutation.error?.status >= 500} onClick={confirmSave}>
+              {recovery.uncertain && (
+                <button className="workspace-button workspace-button-quiet" type="button" disabled={recovery.reading}
+                  onClick={() => setConfirmDiscard(true)}>Bỏ bản nháp</button>
+              )}
+              <button className="workspace-button workspace-button-quiet" type="button" disabled={saveMutation.isPending || recovery.uncertain} onClick={() => setPendingSave(null)}>Quay lại chỉnh sửa</button>
+              <button className="workspace-button workspace-button-danger" type="button" disabled={busy || recovery.uncertain} onClick={confirmSave}>
                 {saveMutation.isPending ? "Đang lưu…" : "Xác nhận lưu"}
               </button>
             </div>
@@ -429,7 +415,7 @@ export default function AdminCatalogPage({ kind }) {
             <p>Nội dung đang nhập sẽ bị xóa.</p>
             <div className="admin-dialog-actions">
               <button className="workspace-button workspace-button-quiet" type="button" onClick={() => setConfirmDiscard(false)}>Tiếp tục chỉnh sửa</button>
-              <button className="workspace-button workspace-button-danger" type="button" onClick={() => { setConfirmDiscard(false); setEditor(null); }}>Bỏ thay đổi</button>
+              <button className="workspace-button workspace-button-danger" type="button" onClick={() => { setConfirmDiscard(false); setPendingSave(null); setEditor(null); }}>Bỏ thay đổi</button>
             </div>
           </section>
         </div>

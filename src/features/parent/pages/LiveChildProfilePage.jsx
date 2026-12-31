@@ -37,7 +37,13 @@ function ProfileEditor({ child, userId }) {
   const [saved, setSaved] = useState(initial);
   const [values, setValues] = useState(initial);
   const [message, setMessage] = useState("");
-  const dirty = JSON.stringify(saved) !== JSON.stringify(values);
+  // UpdateChildProfileDto leaves omitted fields unchanged, including limits set in another tab.
+  const changes = {};
+  if (values.nickName.trim() !== saved.nickName.trim()) changes.nickName = values.nickName.trim();
+  for (const field of ["dailyTimeLimit", "dailyCharacterLimit"]) {
+    if (values[field] !== saved[field]) changes[field] = values[field];
+  }
+  const dirty = Object.keys(changes).length > 0;
   useEffect(() => {
     if (!dirty) return;
     const guard = (event) => {
@@ -48,32 +54,36 @@ function ProfileEditor({ child, userId }) {
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
   const [needsReadback, setNeedsReadback] = useState(false);
-  async function applyServerProfile(updated) {
-      setNeedsReadback(false);
-      setSaved({
-        nickName: updated.nickName,
-        dailyTimeLimit: updated.dailyTimeLimit ?? "",
-        dailyCharacterLimit: updated.dailyCharacterLimit ?? "",
-      });
-      setValues({
-        nickName: updated.nickName,
-        dailyTimeLimit: updated.dailyTimeLimit ?? "",
-        dailyCharacterLimit: updated.dailyCharacterLimit ?? "",
-      });
-      setMessage("Đã lưu hồ sơ và giới hạn sử dụng của bé.");
-      await Promise.all([
-        client.invalidateQueries({
-          queryKey: ["parent-live-profiles-v2", userId],
-        }),
-        client.invalidateQueries({
-          queryKey: ["parent-live-profile", userId, child.id],
-        }),
-      ]);
+  const [differentProfile, setDifferentProfile] = useState(null);
+
+  async function applyServerProfile(updated, useServerVersion = false) {
+    const received = {
+      nickName: updated.nickName,
+      dailyTimeLimit: updated.dailyTimeLimit ?? "",
+      dailyCharacterLimit: updated.dailyCharacterLimit ?? "",
+    };
+    const incomplete = !received.nickName.trim() || ["dailyTimeLimit", "dailyCharacterLimit"].some(field =>
+      received[field] === "" ? saved[field] !== "" : !Number.isInteger(received[field]) || received[field] < 0
+    );
+    if (!useServerVersion && (incomplete || Object.keys(changes).some(field => received[field] !== changes[field]))) {
+      setNeedsReadback(true);
+      setDifferentProfile(incomplete ? null : updated);
+      setMessage("");
+      return;
+    }
+    setNeedsReadback(false);
+    setDifferentProfile(null);
+    setSaved(received);
+    setValues(received);
+    setMessage(useServerVersion ? "Đã dùng thông tin từ máy chủ." : "Đã lưu hồ sơ và giới hạn sử dụng của bé.");
+    client.setQueryData(["parent-live-profile", userId, child.id], updated);
+    await client.invalidateQueries({ queryKey: ["parent-live-profiles-v2", userId] });
   }
+
   const mutation = useMutation({
     mutationFn: parentProfileService.update,
     retry: false,
-    onSuccess: applyServerProfile,
+    onSuccess: (updated) => applyServerProfile(updated),
     onError: (error) => {
       if (error.code === "PARENT_PROFILE_READ_AFTER_WRITE_FAILED") setNeedsReadback(true);
     },
@@ -105,17 +115,8 @@ function ProfileEditor({ child, userId }) {
         className="parent-pending-panel parent-live-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!values.nickName.trim() || mutation.isPending || needsReadback) return;
-          mutation.mutate({
-            childId: child.id,
-            nickName: values.nickName.trim(),
-            dailyTimeLimit:
-              values.dailyTimeLimit === "" ? null : values.dailyTimeLimit,
-            dailyCharacterLimit:
-              values.dailyCharacterLimit === ""
-                ? null
-                : values.dailyCharacterLimit,
-          });
+          if (!dirty || !values.nickName.trim() || mutation.isPending || needsReadback) return;
+          mutation.mutate({ childId: child.id, ...changes });
         }}
       >
         <h2>Thông tin và giới hạn sử dụng</h2>
@@ -136,6 +137,7 @@ function ProfileEditor({ child, userId }) {
               Thời gian sử dụng mỗi ngày (phút)
               <input
                 name="dailyTimeLimit"
+                required={saved.dailyTimeLimit !== ""}
                 type="number"
                 min="0"
                 max="2147483647"
@@ -148,6 +150,7 @@ function ProfileEditor({ child, userId }) {
               Số nhân vật mỗi ngày
               <input
                 name="dailyCharacterLimit"
+                required={saved.dailyCharacterLimit !== ""}
                 type="number"
                 min="0"
                 max="2147483647"
@@ -164,14 +167,23 @@ function ProfileEditor({ child, userId }) {
           </p>
         )}
         {needsReadback && <div role="status">
-          <p>Cập nhật đã được tiếp nhận. Tải lại dữ liệu trước khi sửa tiếp; thao tác này chỉ đọc hồ sơ.</p>
+          {differentProfile ? <>
+            <p role="alert">Dữ liệu máy chủ khác với nội dung vừa gửi. Bản bạn nhập vẫn còn trong biểu mẫu.</p>
+            <p>Máy chủ đang ghi nhận {differentProfile.nickName} · {differentProfile.dailyTimeLimit ?? "—"} phút/ngày · {differentProfile.dailyCharacterLimit ?? "—"} nhân vật/ngày.</p>
+            <p>Dùng dữ liệu máy chủ sẽ thay thế bản bạn vừa nhập.</p>
+            <button className="workspace-button workspace-button-quiet" type="button" disabled={recovery.isPending} onClick={() => {
+              mutation.reset();
+              recovery.reset();
+              void applyServerProfile(differentProfile, true);
+            }}>Dùng dữ liệu máy chủ</button>
+          </> : <p>Máy chủ đã nhận cập nhật. Hãy tải lại hồ sơ để kiểm tra trước khi sửa tiếp.</p>}
           <button className="workspace-button" type="button" disabled={recovery.isPending} onClick={() => recovery.mutate()}>Tải lại hồ sơ đã lưu</button>
           {recovery.isError && <p role="alert">{recovery.error.message}</p>}
         </div>}
         {message && <p role="status">{message}</p>}
         <div className="parent-form-actions">
           <span>
-            {dirty ? "Bạn có thay đổi chưa lưu" : "Thông tin hồ sơ hiện tại"}
+            {needsReadback ? "Chưa xác nhận được kết quả lưu" : dirty ? "Bạn có thay đổi chưa lưu" : "Thông tin hồ sơ hiện tại"}
           </span>
           <button
             className="workspace-button workspace-button-quiet"

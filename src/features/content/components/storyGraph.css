@@ -1,0 +1,43 @@
+.cm-graph {
+  width: min(1080px, 95vw); max-width: 96vw; max-height: 94dvh; padding: 0;
+  border: 1px solid #deded9; border-radius: 18px; color: #132848;
+  background: white; box-shadow: 0 18px 72px #0a1d3930; text-align: left;
+  font: 500 15px/1.45 "Nunito Variable", Nunito, sans-serif; white-space: normal;
+}
+.cm-graph::backdrop { background: #10223b75; }
+.cm-graph-content { display: flex; flex-direction: column; max-height: 92dvh; gap: 14px; padding: 22px; }
+.cm-graph :is(header, footer, .cm-graph-tools) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cm-graph header div { min-width: 0; }
+.cm-graph h2 { font: 850 22px/1.35 "Nunito Variable", Nunito, sans-serif; margin: 0; }
+.cm-graph :is(header,footer) span, .cm-graph-note { display: block; font-size: 13px; color: #52647a; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cm-graph button { background: white; color: #132848; border: 1px solid #ccd4de; padding: 8px 12px; font: inherit; font-weight: 750; border-radius: 9px; cursor: pointer; }
+.cm-graph button:disabled { cursor: default; opacity: .65; }
+.cm-graph button:focus-visible, .cm-graph button:enabled:hover { outline: 2px solid #a86905; outline-offset: 1px; }
+.cm-graph-tools strong, .cm-graph footer button, .cm-graph header button { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.cm-graph-tools { flex-wrap: wrap; }
+.cm-graph-tools .valid { color: #19624d; }
+.cm-graph-tools .invalid { color: #a12b23; }
+.cm-graph-tools [role=group] { display: flex; gap: 4px; background: #f2f3f5; padding: 3px; border-radius: 10px; }
+.cm-graph-tools button { background: transparent; border: none; font-size: 14px; }
+.cm-graph-tools button[aria-pressed=true] { background: #132848; color: white; }
+.cm-graph-warnings { max-height: 18dvh; overflow: auto; background: #fff4eb; border-radius: 10px; color: #8b361b; padding: 10px 12px 10px 30px; margin: 0; }
+.cm-graph-warnings button, .cm-graph-list button { background: transparent; text-decoration: underline; border: none; padding: 4px; }
+.cm-graph-body { overflow: auto; min-height: 130px; overscroll-behavior: contain; border-radius: 12px; border: 1px solid #e0e6e9; background: #f8fafc; }
+.cm-graph-map { position: relative; margin: auto; background: radial-gradient(#ced8e2 1px,transparent 1px) 0 0 / 18px 18px; }
+.cm-graph-map button { position: absolute; width: 152px; height: 86px; display: grid; align-content: center; justify-items: center; padding: 4px; line-height: 1.15; gap: 3px; border-radius: 12px; box-shadow: 0 3px 6px #273b5212; }
+.cm-graph-map img { width: 58px; height: 30px; object-fit: cover; border-radius: 4px; }
+.cm-graph-map small { font-size: 12px; }
+.cm-graph-map .start { background: #fff4c6; border-color: #c8971a; }
+.cm-graph-map .end { background: #e4f6ed; border-color: #32826a; }
+.cm-graph-map .problem { background: #fff2ee; border-color: #cd422c; color: #962916; }
+.cm-graph-list { margin: 0; padding: 10px; list-style: none; }
+.cm-graph-list li { padding: 10px; overflow-wrap: anywhere; }
+.cm-graph-list li + li { border-top: 1px solid #dfe5eb; }
+.cm-graph-list p { margin: 4px; }
+@media (max-width: 720px), (max-height: 600px) {
+  .cm-graph-content { padding: 12px; gap: 8px; }
+  .cm-graph-note { white-space: normal; }
+  .cm-graph footer span { white-space: normal; }
+  .cm-graph-content > * { flex-shrink: 0; }
+  .cm-graph-content > .cm-graph-body { flex-shrink: 1; }
+}

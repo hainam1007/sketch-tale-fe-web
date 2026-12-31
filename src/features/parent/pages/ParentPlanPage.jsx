@@ -1,6 +1,6 @@
 import { ArrowRight, ArrowSquareOut, CheckCircle, CreditCard, Package, X } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { moduleApiModes } from "../../../lib/api/featureApi";
@@ -27,6 +27,7 @@ export default function ParentPlanPage() {
     queryFn: ({ signal }) => parentSubscriptionService.listForCurrentParent({ user, signal }),
     enabled: moduleApiModes.parentSubscription === "real",
     staleTime: 60_000,
+    retry: false,
   });
   const checkoutMutation = useMutation({
     mutationFn: (plan) => parentPaymentService.createCheckout({ plan, user }),
@@ -38,10 +39,11 @@ export default function ParentPlanPage() {
   const plans = availability?.plans || [];
   const { id: currentPlanId, name: currentPlanName } = getCurrentParentPlan(user);
   const subscriptions = subscriptionsQuery.data || [];
-  const currentSubscription = [...subscriptions].sort((left, right) => {
-    const statusRank = { active: 0, pending_payment: 1, expired: 2, cancelled: 3 };
-    const rankDifference = (statusRank[left.status] ?? 4) - (statusRank[right.status] ?? 4);
-    if (rankDifference) return rankDifference;
+  const currentSubscription = subscriptions.filter((subscription) => {
+    if (subscription.status !== "active") return false;
+    if (currentPlanId) return String(subscription.subscriptionPlanId).toLowerCase() === String(currentPlanId).toLowerCase();
+    return Boolean(currentPlanName && String(subscription.planName).trim().toLowerCase() === String(currentPlanName).trim().toLowerCase());
+  }).sort((left, right) => {
     return new Date(right.startDate || 0).getTime() - new Date(left.startDate || 0).getTime();
   })[0] || null;
   const currentPlan = plans.find((plan) => {
@@ -57,6 +59,7 @@ export default function ParentPlanPage() {
       && Number(selectedPlan.price) > 0,
   );
 
+  const dismissFromKeyboard = useEffectEvent(() => closePlanToast());
   useEffect(() => {
     if (!selectedPlan) return undefined;
     const previousOverflow = document.body.style.overflow;
@@ -65,7 +68,7 @@ export default function ParentPlanPage() {
     function closeOnEscape(event) {
       if (event.key === "Escape" && !checkoutMutation.isPending) {
         event.preventDefault();
-        closePlanToast();
+        dismissFromKeyboard();
         return;
       }
       if (event.key !== "Tab") return;
@@ -122,13 +125,11 @@ export default function ParentPlanPage() {
         <span className="plan-subscription-icon" aria-hidden="true"><CreditCard size={28} weight="duotone" /></span>
         <dl className="plan-subscription-details">
           <div>
-            <dt>Trạng thái đăng ký</dt>
+            <dt>Gói đang sử dụng</dt>
             <dd>
-              {currentPlanName && (!currentSubscription || currentSubscription.status === "active")
-                ? currentPlanName
-                : currentSubscription
-                ? subscriptionStatusLabel(currentSubscription.status)
-                : currentPlanId || currentPlanName
+              {currentPlan.name
+                ? currentPlan.name
+                : currentPlanId
                   ? "Đang sử dụng"
                   : moduleApiModes.parentSubscription !== "real"
                     ? "Chưa khả dụng"
@@ -138,11 +139,9 @@ export default function ParentPlanPage() {
                         ? "Chưa tải được"
                         : "Chưa có đăng ký"}
             </dd>
+            {currentPlanName && currentSubscription?.status === "active" && <small>{subscriptionStatusLabel(currentSubscription.status)}</small>}
             {moduleApiModes.parentSubscription !== "real" && !(currentPlanId || currentPlanName) && <small>Chưa thể xem gói hiện tại. Vui lòng thử lại sau.</small>}
             {moduleApiModes.parentSubscription === "real" && subscriptionsQuery.isError && <small>{subscriptionsQuery.error.message}</small>}
-            {!currentSubscription && (currentPlanId || currentPlanName) && (
-              <small>Theo gói đang áp dụng trong hồ sơ phụ huynh.</small>
-            )}
           </div>
           {currentSubscription && (
             <div>

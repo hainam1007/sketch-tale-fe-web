@@ -114,7 +114,15 @@ export default function WorkspaceLayout() {
 
   async function handleLogout() {
     const dirty = isContentEditorDirty();
-    if (dirty && !await confirmToast({ title: "Đăng xuất?", message: "Bạn có thay đổi chưa lưu. Nếu rời trang, các thay đổi này sẽ bị bỏ.", confirmLabel: "Đăng xuất", cancelLabel: "Ở lại", tone: "danger" })) return;
+    if (!await confirmToast({
+      title: "Đăng xuất?",
+      message: dirty
+        ? "Bạn có thay đổi chưa lưu. Nếu đăng xuất, các thay đổi này sẽ bị bỏ."
+        : "Bạn có chắc chắn muốn đăng xuất khỏi tài khoản?",
+      confirmLabel: "Đăng xuất",
+      cancelLabel: "Ở lại",
+      tone: "danger",
+    })) return;
     if (dirty && isStoryEditorRoute) approveNextContentEditorNavigation();
     navigate("/", { replace: true, flushSync: true });
     await logout();

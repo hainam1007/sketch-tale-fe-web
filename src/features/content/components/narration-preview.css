@@ -1,0 +1,6 @@
+.narration-preview { display: grid; gap: 10px; margin-top: 10px; min-width: 0; font-size: 14px; }
+.narration-preview.is-open { padding: 12px; background: #fffaed; border: 1px solid #eadcb7; border-radius: 12px; }
+.narration-preview-text { margin: 0; max-height: 9em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.narration-preview audio { width: 100%; min-width: 0; height: 40px; }
+.narration-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.narration-preview .workspace-button { flex: auto; justify-content: center; min-height: 40px; padding: 8px; }

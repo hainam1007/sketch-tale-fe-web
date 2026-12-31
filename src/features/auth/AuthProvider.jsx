@@ -10,6 +10,9 @@ import { AuthContext } from "./AuthContext";
 
 export default function AuthProvider({ children }) {
   const queryClient = useQueryClient();
+  // A completed restore can replace the same account without rendering a loading screen.
+  // Keep this local generation separate from credentials and ordinary profile refreshes.
+  const generation = useRef(0);
   const restoreSessionRef = useRef(null);
   const cancelRestoreRef = useRef(null);
   const [session, setSession] = useState(() =>
@@ -34,7 +37,7 @@ export default function AuthProvider({ children }) {
       try {
         const user = await authService.restore();
         if (active && revision === restoreRevision && (!isRealApi || hasAccessToken())) {
-          setSession({ status: "authenticated", user });
+          setSession({ status: "authenticated", user, sessionGeneration: ++generation.current });
         }
       } catch (error) {
         if (active && revision === restoreRevision) {
@@ -43,7 +46,7 @@ export default function AuthProvider({ children }) {
           const isInvalidSession = error?.status === 423 || (isRealApi && !hasAccessToken());
           const cachedUser = isInvalidSession ? null : authService.getCachedUser();
           if (cachedUser) {
-            setSession({ status: "authenticated", user: cachedUser });
+            setSession({ status: "authenticated", user: cachedUser, sessionGeneration: ++generation.current });
           } else if (isInvalidSession || !isRealApi) {
             setSession({ status: "anonymous", user: null });
           } else {
@@ -122,7 +125,7 @@ export default function AuthProvider({ children }) {
         ? await authService.loginChild(credentials)
         : await authService.login(credentials);
       queryClient.clear();
-      setSession({ status: "authenticated", user });
+      setSession({ status: "authenticated", user, sessionGeneration: ++generation.current });
       return user;
     } catch (error) {
       const currentPair = getTokenPair();

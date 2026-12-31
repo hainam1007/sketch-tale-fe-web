@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { WarningCircle } from "@phosphor-icons/react";
 import { Link, useParams } from "react-router-dom";
 import DismissButton from "../../../components/feedback/DismissButton";
@@ -29,10 +29,10 @@ function issueTarget(field = "") {
   return { tab, hash, label: `Câu hỏi${indexLabel}` };
 }
 
-export default function PublishIssues({ error }) {
+export default function PublishIssues({ error, onPageIssue }) {
   const { storyId } = useParams();
   const [dismissedError, setDismissedError] = useState(null);
-  useEffect(() => setDismissedError(null), [error]);
+  if (dismissedError && dismissedError !== error) setDismissedError(null);
   if (!error || dismissedError === error) return null;
   const fieldErrors = Object.entries(error.fieldErrors || {});
   return <div className="story-action-message story-action-error" role="alert">
@@ -41,6 +41,8 @@ export default function PublishIssues({ error }) {
       <strong>{error.message}</strong>
       {(error.mutationAccepted || error.mutationOutcomeUnknown) && <button className="workspace-text-link" type="button" onClick={() => window.location.reload()}>Tải lại truyện để kiểm tra trạng thái</button>}
       {fieldErrors.length > 0 && <ul className="publish-issues-list">{fieldErrors.map(([field, message]) => {
+        const pageMatch = /^pages\.(\d+)(?:\.|$)/i.exec(field);
+        if(pageMatch && onPageIssue) return <li key={field}>Trang {Number(pageMatch[1])+1} · {message} <button type="button" className="workspace-text-link" onClick={()=>onPageIssue(Number(pageMatch[1]),field)}>Đi tới sửa</button></li>;
         const issue = issueTarget(field);
         const target = `/content/stories/${storyId}${issue.tab ? `/${issue.tab}` : ""}`;
         return <li key={field}><Link to={`${target}#${issue.hash}`}>{issue.label}: {message}</Link></li>;

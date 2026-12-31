@@ -22,18 +22,18 @@ function getBackgroundOverflow(imageWidth, imageHeight, stageWidth, stageHeight,
   };
 }
 
-function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionStart, onSlotPositionEnd, onSlotPositionChange, onSlotTransformChange, onBackgroundTransformChange, onBackgroundTransformStart, onBackgroundTransformEnd, selectedSlotId, onSlotContextMenu, isPlaying = false, playToken = 0, playheadMs, isDrawingPath = false, pathDrawingMode = "freehand", pathStartPoint, onPathCommit, onPathCancel, onPathPointChange, onPathPointStart, onPathPointEnd, onPathPointSelect, selectedPathPointIndex, selectedAnimationClipId, showPageText = true, stageSubtitle, showBranding = true, isThumbnail = false }) {
+function StoryPageRenderer({ quickActions, story, page, assets, onSlotSelect, onSlotPositionStart, onSlotPositionEnd, onSlotPositionChange, onSlotTransformChange, onBackgroundTransformChange, onBackgroundTransformStart, onBackgroundTransformEnd, selectedSlotId, onSlotContextMenu, isPlaying = false, playToken = 0, playheadMs, isDrawingPath = false, pathDrawingMode = "freehand", pathStartPoint, onPathCommit, onPathCancel, onPathPointChange, onPathPointStart, onPathPointEnd, onPathPointSelect, selectedPathPointIndex, selectedAnimationClipId, showPageText = true, stageSubtitle, showBranding = true, isThumbnail = false }) {
   const stageRef = useRef(null);
   const backgroundImageRef = useRef(null);
   const backgroundGestureRef = useRef(null);
   const [drawPoints, setDrawPoints] = useState([]);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
-  const [backgroundSize, setBackgroundSize] = useState({ width: 0, height: 0 });
-  const [backgroundFailed, setBackgroundFailed] = useState(false);
+  const [backgroundImage, setBackgroundImage] = useState(null);
   const [isDraggingBackground, setIsDraggingBackground] = useState(false);
   const drawingPointerRef = useRef(null);
   const canvasGestureRef = useRef(null);
-  useEffect(() => { if (!isDrawingPath) setDrawPoints([]); }, [isDrawingPath]);
+  const [guides,setGuides] = useState(null);
+  if (!isDrawingPath && drawPoints.length) setDrawPoints([]);
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || typeof ResizeObserver === "undefined") return undefined;
@@ -50,10 +50,10 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
     ? null
     : assetById.get(page?.backgroundAssetId)
       || (backgroundMode === "asset" ? null : page?.backgroundUrl ? { url: page.backgroundUrl } : null);
-  useEffect(() => setBackgroundFailed(false), [background?.url]);
-  useEffect(() => {
-    setBackgroundSize({ width: Number(background?.width) || 0, height: Number(background?.height) || 0 });
-  }, [background?.url, background?.width, background?.height]);
+  const backgroundSize = backgroundImage && backgroundImage.url === background?.url
+    ? backgroundImage
+    : { width: Number(background?.width) || 0, height: Number(background?.height) || 0 };
+  const backgroundFailed = Boolean(backgroundSize.failed);
   const placements = useMemo(() => !page ? [] : (story.roles || [])
     .flatMap((role) => (role.slots || [])
       .filter((slot) => slot.pageId === page.id)
@@ -61,6 +61,7 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
     .concat((page.imageObjects || []).map((slot) => ({ role: { id: slot.id, name: slot.name || "Ảnh phụ" }, slot })))
     .sort((left, right) => Number(left.slot.layer || 0) - Number(right.slot.layer || 0)), [story.roles, page]);
   // Keep subtitles above every character and image, including authored layers.
+  const picked = quickActions && placements.find(item => item.slot.id === selectedSlotId)?.slot;
   const subtitleLayer = placements.reduce((highest, { slot }) => Math.max(highest, (Number(slot.layer) || 0) + 2), 2);
   const clips = useMemo(() => pageAnimationClips(page), [page]);
   if (!page) return null;
@@ -115,9 +116,14 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
 
   return (
     <div ref={stageRef} className={`story-preview-stage${background?.url ? "" : " story-preview-stage-white"}${isThumbnail ? " story-preview-stage-thumbnail" : ""}${isPlaying ? " story-preview-stage-playing" : ""}${onSlotSelect || onSlotPositionChange || onSlotTransformChange ? " story-preview-stage-editable" : ""}${canTransformBackground ? " story-preview-stage-background-editable" : ""}${isDraggingBackground ? " story-preview-stage-background-dragging" : ""}`}>
+      {picked && <div className="studio-float" style={{zIndex:subtitleLayer+1,left:"clamp(137px,"+picked.x+"%,100% - 137px)",[picked.y>50?"top":"bottom"]:"8px"}}>{quickActions}</div>}
+      {guides && <>
+        {guides.x!=null && <i className="studio-guide" style={{left:guides.x+"%",top:0,bottom:0,width:1}}/>}
+        {guides.y!=null && <i className="studio-guide" style={{top:guides.y+"%",left:0,right:0,height:1}}/>}
+      </>}
       {background?.url && <div className="story-preview-background-viewport" role="presentation" onPointerDown={beginBackgroundGesture} onPointerMove={moveBackgroundGesture} onPointerUp={endBackgroundGesture} onPointerCancel={endBackgroundGesture} onLostPointerCapture={endBackgroundGesture}>
         <div className="story-preview-background-pan" style={{ transform: `translate(${backgroundTranslateX}%, ${backgroundTranslateY}%)` }}>
-          <img ref={backgroundImageRef} className={`story-preview-background-image${backgroundFailed ? " is-failed" : ""}`} src={background.url} alt="" loading={isThumbnail ? "lazy" : "eager"} decoding="async" draggable="false" onLoad={(event) => setBackgroundSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} onError={() => setBackgroundFailed(true)} style={{ transform: `scale(${backgroundScale})`, "--story-background-scale": backgroundScale }} />
+          <img key={background.url} ref={backgroundImageRef} className={`story-preview-background-image${backgroundFailed ? " is-failed" : ""}`} src={background.url} alt="" loading={isThumbnail ? "lazy" : "eager"} decoding="async" draggable="false" onLoad={(event) => setBackgroundImage({ url: background.url, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} onError={() => setBackgroundImage({ url: background.url, failed: true, width: 0, height: 0 })} style={{ transform: `scale(${backgroundScale})`, "--story-background-scale": backgroundScale }} />
         </div>
       </div>}
       {backgroundFailed && <div className="story-preview-background-error" role="status">Không tải được ảnh nền đã lưu</div>}
@@ -241,7 +247,10 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
               if (gesture.mode === "move") {
                 const nextX = Math.max(0, Math.min(100, gesture.startX + (event.clientX - gesture.startClientX) / gesture.stageWidth * 100));
                 const nextY = Math.max(0, Math.min(100, gesture.startY + (event.clientY - gesture.startClientY) / gesture.stageHeight * 100));
-                (onSlotTransformChange || ((id, patch) => onSlotPositionChange?.(id, patch.x, patch.y)))(slot.id, { x: Math.round(nextX * 2) / 2, y: Math.round(nextY * 2) / 2 });
+                const snap = (v,size) => event.altKey ? undefined : [0,50,100].find(mark=>Math.abs(mark-v)*size/100<=5);
+                const gx=snap(nextX,gesture.stageWidth), gy=snap(nextY,gesture.stageHeight);
+                setGuides({x:gx,y:gy});
+                (onSlotTransformChange || ((id, patch) => onSlotPositionChange?.(id, patch.x, patch.y)))(slot.id, { x: gx ?? Math.round(nextX * 2) / 2, y: gy ?? Math.round(nextY * 2) / 2 });
               } else if (gesture.mode === "scale") {
                 const resize = gesture.resize;
                 if (!resize) return;
@@ -270,14 +279,15 @@ function StoryPageRenderer({ story, page, assets, onSlotSelect, onSlotPositionSt
               const gesture = canvasGestureRef.current;
               if (gesture?.pointerId !== event.pointerId) return;
               canvasGestureRef.current = null;
+              setGuides(null);
               if (gesture.captureTarget?.hasPointerCapture(event.pointerId)) gesture.captureTarget.releasePointerCapture(event.pointerId);
               onSlotPositionEnd?.(slot.id);
             } : undefined}
-            onPointerCancel={canTransform ? (event) => { if (canvasGestureRef.current?.pointerId === event.pointerId) canvasGestureRef.current = null; onSlotPositionEnd?.(slot.id); } : undefined}
-            onLostPointerCapture={canTransform ? (event) => { if (canvasGestureRef.current?.pointerId === event.pointerId) { canvasGestureRef.current = null; onSlotPositionEnd?.(slot.id); } } : undefined}
+            onPointerCancel={canTransform ? (event) => { setGuides(null); if (canvasGestureRef.current?.pointerId === event.pointerId) canvasGestureRef.current = null; onSlotPositionEnd?.(slot.id); } : undefined}
+            onLostPointerCapture={canTransform ? (event) => { setGuides(null); if (canvasGestureRef.current?.pointerId === event.pointerId) { canvasGestureRef.current = null; onSlotPositionEnd?.(slot.id); } } : undefined}
             onKeyDown={onSlotSelect ? (event) => { if (onSlotContextMenu && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) { event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect(); onSlotContextMenu(slot.id, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2); return; } if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onSlotSelect(slot.id); } } : undefined}
           >
-            {(roleAsset?.url || !isThumbnail) && <span className="story-preview-slot-visual" style={{ transform: visualTransform }}>{roleAsset?.url ? <AssetImage src={roleAsset.url} alt={role.name} missingLabel={role.name} hideMissingLabel={isThumbnail} /> : <span>{role.name}<small>Thiếu ảnh</small></span>}</span>}
+            {(roleAsset?.url || !isThumbnail) && <span className="story-preview-slot-visual" style={{ transform: visualTransform }}>{roleAsset?.url ? <AssetImage key={roleAsset.url} src={roleAsset.url} alt={role.name} missingLabel={role.name} hideMissingLabel={isThumbnail} /> : <span>{role.name}<small>Thiếu ảnh</small></span>}</span>}
             {canTransform && selectedSlotId === slot.id && <>
               <button className="story-canvas-transform-handle story-canvas-rotate-handle" type="button" aria-label={`Xoay ${role.name}`} title="Kéo để xoay; dùng ← hoặc → để chỉnh chính xác" onKeyDown={(event) => handleKeyboardTransform(event, "rotate")} onPointerDown={(event) => beginGesture(event, "rotate")} />
               <button className="story-canvas-transform-handle story-canvas-scale-handle is-top-left" data-corner="top-left" type="button" aria-label={`Phóng to hoặc thu nhỏ ${role.name} từ góc trên trái`} title="Kéo góc hoặc dùng phím mũi tên để đổi kích thước" onKeyDown={(event) => handleKeyboardTransform(event, "scale")} onPointerDown={(event) => beginGesture(event, "scale")} />
@@ -345,7 +355,6 @@ function PathPointsRef({ points }) {
 
 function AssetImage({ src, alt, missingLabel, hideMissingLabel = false }) {
   const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
   if (failed) return hideMissingLabel ? null : <span>{missingLabel}<small>Không tải được ảnh nhân vật</small></span>;
   return <img src={src} alt={alt} onError={() => setFailed(true)} />;
 }

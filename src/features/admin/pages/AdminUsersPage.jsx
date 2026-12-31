@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
 import { adminService } from "../services/adminService";
+import { createSessionGuard } from "../../../lib/api/sessionGuard";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { ErrorState, LoadingState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
@@ -12,7 +13,12 @@ import { ADMIN_PAGE_SIZE, adminRoleLabels, normalizeAdminListResponse, normalize
 
 export default function AdminUsersPage() {
   const { user } = useAuth();
+  return <UserManagement key={user.id} user={user} />;
+}
+
+function UserManagement({ user }) {
   const queryClient = useQueryClient();
+  const [checkSession] = useState(() => createSessionGuard());
   const [searchParams, setSearchParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(false);
   const [createDraft, setCreateDraft] = useState({ username: "", password: "", email: "", role: "parent" });
@@ -36,7 +42,12 @@ export default function AdminUsersPage() {
   });
 
   const toggleStatusMutation = useMutation({
-    mutationFn: ({ userId, isLocked, reason }) => adminService.toggleUserStatus({ userId, isLocked, reason }),
+    mutationFn: async ({ userId, isLocked, reason }) => {
+      checkSession();
+      const result = await adminService.toggleUserStatus({ userId, isLocked, reason });
+      checkSession();
+      return result;
+    },
     onSuccess: async (_data, variables) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.adminUser(user.id, variables.userId) });
       setPendingStatus(null);
@@ -48,7 +59,12 @@ export default function AdminUsersPage() {
   });
 
   const createUserMutation = useMutation({
-    mutationFn: (payload) => adminService.createUser({ payload }),
+    mutationFn: async (payload) => {
+      checkSession();
+      const result = await adminService.createUser({ payload });
+      checkSession();
+      return result;
+    },
     onSuccess: async () => {
       setCreateDraft({ username: "", password: "", email: "", role: "parent" });
       setCreateOpen(false);

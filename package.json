@@ -10,8 +10,10 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "playwright test",
+    "test:node": "node --experimental-vm-modules --test \"tests/*.test.mjs\"",
     "test:ui": "playwright test --ui",
     "format": "prettier --write src tests playwright.config.js index.html",
+    "check:routes": "node scripts/check-backend-routes.mjs",
     "test:api": "playwright test --config playwright.api.config.js",
     "test:editor": "playwright test --config playwright.editor.config.js"
   },

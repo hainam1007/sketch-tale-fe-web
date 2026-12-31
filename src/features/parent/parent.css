@@ -2136,3 +2136,13 @@
     transition: none;
   }
 }
+
+/* Let the menu scroll away when the browser focuses an invalid field. */
+@media (max-width: 800px) {
+  .workspace-app-parent .workspace-content:has(.parent-account-create-stage) {
+    position: relative;
+  }
+  .workspace-app-parent .workspace-content:has(.parent-account-create-stage) > .workspace-mobile-menu {
+    position: absolute;
+  }
+}

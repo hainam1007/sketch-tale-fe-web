@@ -583,3 +583,10 @@
     font-size: 12px;
   }
 }
+
+.ao-data summary { cursor: pointer; color: #214968; font-weight: 800; padding-block: 10px; }
+.ao-data > div { overflow: auto; max-height: 18rem; }
+.ao-data table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.ao-data th, .ao-data td { padding: 8px; border-bottom: 1px solid #dde5ed; text-align: right; white-space: nowrap; }
+.ao-data th:first-child { text-align: left; }
+.ao-data thead th { position: sticky; top: 0; background: #f3f7fb; }

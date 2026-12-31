@@ -1,5 +1,171 @@
 # Parent — trạng thái và contract sử dụng
 
+**S179** · Khi đang nghe lại, nghe phát âm hoặc thao tác với điều khiển khác, chọn Bắt đầu ôn tập để mở bài khi sẵn sàng. Âm thanh dừng khi mở bài.
+
+**S178** · Khi dùng bàn phím thử lại, focus theo thông báo tải và trở về nút thử lại nếu tiếp tục lỗi. Khi thành công, focus về vùng đọc hoặc lời kể nếu người dùng chưa chuyển sang nút khác.
+
+**S177** · Khi không tải lại được câu hỏi hoặc từ vựng, người đọc vẫn có thể đọc tiếp hoặc thử lại riêng phần lỗi. Nếu chưa có mạng, yêu cầu thử lại sẽ chờ kết nối.
+
+**S176** · Trình đọc giữ câu đang làm khi thứ tự thay đổi. Câu đã sửa cần được làm lại. Nếu có câu mới sau khi hoàn thành, chọn Tiếp tục ôn tập để xem phần còn lại.
+
+**S175** · Esc chỉ tạm dừng hộp thoại ôn tập đang mở. Khi đóng giải nghĩa, focus trở lại đúng lần xuất hiện của từ. Nếu câu hỏi hoặc đáp án thay đổi trong lúc luyện tập, người đọc chọn lại.
+
+**S174** · Chuyển trang bằng bàn phím đưa focus vào vùng đọc. Nhấn Tab để tới nút Phát truyện. Khi thanh điều khiển hẹp, các nút chia thành hai hàng. Esc thu nhỏ phần đang mở rộng.
+
+**S173** · Khi trình duyệt từ chối lưu vị trí, Web hiện cảnh báo và vẫn cho đọc tiếp. Cảnh báo biến mất sau lần lưu thành công. Truyện chuyển sang tuyến tính chỉ giữ ID trang hiện tại.
+
+**S172** · F5 và Back/Forward giữ vị trí theo từng mục lịch sử của phiên đăng nhập. Mở URL mới bắt đầu từ đầu. Khi đường đi cũ không còn hợp lệ, chọn Đọc lại từ đầu.
+
+**S171** · Khi tải lại nội dung trong lúc đọc, Web theo dõi trang bằng ID. Nếu trang hoặc đường đi không còn hợp lệ, chọn Đọc lại từ đầu. Khi nguồn lời kể thay đổi, bấm Phát để nghe nội dung mới.
+
+**S170** · Khi Web kiểm tra lại quyền, nội dung cũ tạm ẩn. Nếu mất mạng khi mở truyện, Web chờ kết nối để tự tải tiếp. Khi được cấp lại quyền sau lỗi 403, phụ huynh có thể bấm Thử lại.
+
+**S169** · Liên kết đến truyện không còn sẽ hiện thông báo và cách về thư viện. Trục trặc tạm thời khi tải nội dung vẫn cho thử lại. Quay về từ chi tiết giữ từ khóa và kiểu hiển thị.
+
+**S168** · Phụ huynh đăng nhập qua biểu mẫu từ liên kết truyện mới có GUID hợp lệ sẽ trở về trình đọc hoặc trang chi tiết tương ứng.
+
+**S167** · Khi đổi tài khoản hoặc đăng nhập lại, quay về mục lịch sử của phiên trước sẽ mở thư viện mặc định. Back trong cùng phiên giữ bộ lọc. Liên kết mới chứa từ khóa vẫn tìm theo từ khóa đó.
+
+**S166** · Khi quay về từ trình đọc lúc mất mạng, Web báo chờ kết nối và tự tải lại khi có mạng. Nếu máy chủ trả lỗi 503, có thể chọn Thử lại. Back khôi phục nút đã dùng sau phiên đọc dài hoặc tải lại trình đọc.
+
+**S165** · Khi quay lại thư viện từ truyện mẫu, Web tìm nút vừa dùng theo ID truyện. Nếu truyện không còn trong kết quả, tiêu điểm chuyển về ô tìm kiếm. Khi đã nhập từ khóa trong lúc chờ, Web giữ nguyên thao tác đang làm.
+
+**S164** · Escape trong ô tìm kiếm xóa từ khóa và giữ chủ đề. Sau khi đặt lại bộ lọc từ nút biến mất, có thể nhập tiếp ngay. Khi quay về thư viện, thanh chủ đề cuộn ngang để hiện lựa chọn.
+
+**S163** · Bấm Xóa tìm kiếm để nhập tiếp ngay và giữ chủ đề. Tên chủ đề dài xuống dòng trong bộ lọc và kết quả. Nhãn trang trí trên bìa được rút gọn nếu quá dài.
+
+**S162** · Chủ đề trùng tên được đánh số để chọn riêng. Nếu chủ đề không còn, chọn Bỏ lọc chủ đề để giữ từ khóa. Xóa bộ lọc xóa cả chủ đề và từ khóa, vẫn giữ thứ tự và dạng lưới hoặc danh sách.
+
+**S161** · Khi chủ đề chưa tải được, có thể bấm Thử tải lại chủ đề hoặc chọn Tất cả truyện để bỏ lọc. Truyện vẫn mở được trong khi chờ nhãn. Bấm Đọc truyện ngay sau khi xem chi tiết sẽ dùng lại dữ liệu còn mới. Quay lại chi tiết sẽ tải lại dữ liệu để cập nhật kỹ năng.
+
+**S160** · Khi danh sách vai tải chậm, Web kiểm tra các trang đã nhận trước khi tải thêm. Nếu có lỗi, hãy bấm Thử lại để tải lại truyện. Phản hồi muộn từ lượt trước không làm thay đổi nội dung đang đọc trong các ca kiểm thử.
+
+**S159** · Khi phát hiện vị trí nhân vật sai, Web dừng tải các trang còn lại và cho thử lại. Sau khi dữ liệu được sửa, bấm Thử lại để mở truyện từ dữ liệu mới.
+
+**S158** · Nếu vị trí nhân vật thiếu trạng thái, có mã trang mâu thuẫn hoặc cờ lật ảnh sai kiểu, Web báo lỗi và cho thử lại. Trang không có nhân vật vẫn đọc được nếu bố cục không tham chiếu vị trí đã mất.
+
+**S157** · Web tải tối đa 4 yêu cầu vị trí nhân vật cùng lúc cho mỗi lượt mở truyện. Nếu một yêu cầu thất bại, Web dừng các yêu cầu còn lại và cho bấm Thử lại. Mã trang trống hoặc trùng sẽ được báo trước khi tải vị trí.
+
+**S156** · Khi mở lại truyện, Web chờ dữ liệu mới trước khi cho chọn nhánh. Nếu tải thất bại, bấm Thử lại. Khi thiếu vai chính hoặc có nhiều vai chính khác mã, các nhánh không yêu cầu kỹ năng vẫn dùng được. Nếu mã vai đang hoạt động trống hoặc trùng, Web báo lỗi để tránh gắn nhầm nhân vật.
+
+**S155** · Khi đọc truyện, nhánh yêu cầu bay hoặc bơi chỉ mở nếu kỹ năng tương ứng của nhân vật chính được xác nhận. Nếu thiếu hoặc sai kiểu dữ liệu, Web báo chưa rõ khả năng. Chế độ đọc thử vẫn cho xem các nhánh.
+
+**S154** · Lỗi âm thanh lời dẫn hoặc lựa chọn không chặn thao tác đi tiếp. Có thể thử lại từng tệp ngay ở vị trí báo lỗi. Đọc lại từ đầu dừng âm thanh và đặt lại tiến độ kể cả khi đang ở trang đầu.
+
+**S153** · Nếu không nghe được từ vựng hoặc câu hỏi, chọn Thử phát lại. Có thể tiếp tục trả lời trong khi tệp lỗi. Web giữ đáp án đã chọn khi thử lại và dừng tải tệp cũ khi chuyển câu.
+
+**S152** · Khi chọn Tiếp tục ôn tập, Web tạm dừng lời kể và âm thanh từ vựng. Dù hai câu hỏi dùng cùng tệp, câu tiếp theo vẫn chờ người đọc bấm phát từ đầu.
+
+**S150–S151** · Nếu chỉ một hiệu ứng lỗi, lời kể vẫn tiếp tục. Tạm dừng rồi bấm Phát để thử lại tệp lỗi. Nếu trình duyệt không thể tua tệp, có thể đưa thanh tiến độ về đầu hoặc tắt tiếng để đọc tiếp. Khi mọi tệp cùng lỗi, Reader hỗ trợ đọc im lặng và thử lại khi bật tiếng.
+
+**S149** · Khi tệp âm thanh lỗi, bấm Phát để thử lại. Có thể tắt tiếng hoặc giảm âm lượng về 0 rồi bấm Phát để đọc tiếp. Bật tiếng trở lại sẽ thử tải lại tệp. Nếu bố cục đã tắt lời kể của trang, Web vẫn giữ các hiệu ứng âm thanh riêng.
+
+**S148** · Với nền dùng ảnh bìa, Web ưu tiên ảnh bìa hiện tại của truyện. Khi mở lại trang, lời kể của đúng trang được đối chiếu theo ID không phân biệt hoa thường. Phụ đề có chữ page-audio: vẫn có thể sao chép. Nếu bố cục thực sự lưu liên kết lời kể theo ID trang cũ, Web chặn tạo bản riêng để tránh sai nội dung.
+
+**S147** · Nếu mã vị trí, ảnh hoặc câu hỏi trong bố cục chỉ khác chữ hoa, chữ thường, Web đối chiếu với mục tương ứng trên trang. Khi có nhiều đích phù hợp cho cùng chuyển động, Web báo lỗi thay vì tự chọn. Cần gỡ chuyển động liên quan trước khi xóa vị trí nhân vật.
+
+**S146** · Khi mã trang hoặc vai trong dữ liệu liên kết chỉ khác chữ hoa, chữ thường, Web vẫn hiển thị mục ở đúng trang và chọn đúng vai. Nếu hai mục cùng loại trong truyện có mã trùng nhau khi bỏ qua hoa thường, Web dừng mở trình sửa để tránh chọn nhầm.
+
+**S145** · Nếu truyện thay đổi trong lúc xác nhận xóa, hãy tải lại để xem liên kết mới. Cần gỡ các liên kết đang sử dụng mục trước khi xóa. Chữ trong phụ đề trùng với mã câu hỏi không ngăn việc xóa.
+
+**S144** · Nếu chưa xác nhận xóa hoặc đổi thứ tự trang, chọn Kiểm tra lại. Web chỉ đọc lại dữ liệu. Nếu mục vẫn còn ở trang khác hoặc số trang bị trùng, thiếu sau khi đổi thứ tự, Web tiếp tục giữ trạng thái chờ.
+
+**S143** · Khi tạo vai, vị trí hoặc từ vựng, nếu Web báo phản hồi không khớp, hãy kiểm tra danh sách trước khi tạo lại. Với vị trí nhân vật, số lẻ hiển thị sau khi lưu có thể thay đổi ở chữ số cuối do cách máy chủ lưu tọa độ và tỉ lệ.
+
+**S142** · Nếu Web báo phản hồi tạo trang, nhánh hoặc câu hỏi không khớp, hãy rà soát danh sách trước khi tạo lại. Kiểm tra lại chỉ đọc dữ liệu. Khi phản hồi ban đầu mâu thuẫn với yêu cầu, Web giữ cảnh báo kể cả sau khi tải lại trang. Bỏ bản tạm không hủy thao tác đã gửi.
+
+**S141** · Khi Web báo mã trả về đã tồn tại, hãy kiểm tra danh sách trước khi tạo lại. Chọn Bỏ bản tạm và tải lại chỉ xóa bản tạm của tab. Máy chủ vẫn có thể xử lý yêu cầu đã gửi. Nếu chọn hủy trong hộp thoại, bạn vẫn có thể kiểm tra lại.
+
+**S140** · Nếu mã mục mới chỉ còn trong bộ nhớ, hãy chọn Kiểm tra lại khi vẫn ở tab hiện tại. Bạn cũng có thể giải phóng dung lượng và chọn Thử lưu tạm lại trước khi tải lại trang. Khi Web chưa nhận được mã, đừng tạo lại mục chỉ vì chưa thấy thông báo thành công.
+
+**S139** · Nếu thấy cảnh báo không lưu được bản tạm, chọn Ở lại và sao chép nội dung cần giữ. Sau khi giải phóng dung lượng, chọn Thử lưu tạm lại. Nút này chỉ lưu trong tab hiện tại. Nếu trước đó đã gửi yêu cầu tạo mới, chọn Kiểm tra lại để xác nhận kết quả. Tệp đã chọn vẫn cần chọn lại sau khi tải lại trang nếu chưa gửi.
+
+**S138** · Nếu rời trình sửa khi yêu cầu lưu vẫn đang xếp hàng, Web không gửi lệnh đó nữa. Quay lại để xem bản tạm và chủ động lưu. Nếu đã gửi, hãy chọn Kiểm tra lại khi có mạng. Nội dung nhập sau khi kiểm tra được giữ riêng khỏi phản hồi cũ.
+
+**S137** · Nếu tab khác đang sửa cùng truyện hoặc chờ xác nhận lưu, hãy quay lại tab đó để xử lý trước khi xuất bản hoặc xóa. Web chỉ phát hiện trình sửa đang mở trong cùng hồ sơ trình duyệt có Web Locks. Khi đổi tài khoản sau khi gửi, quay về tài khoản ban đầu để kiểm tra kết quả trước khi lưu tiếp.
+
+**S136** · Nếu muốn tiếp tục chỉnh sửa, chọn Ở lại hoặc nhấn Escape để giữ tệp đã chọn. Sau khi rời trang, cần chọn lại tệp. Nếu tệp quá lớn hay sai định dạng, hãy chọn tệp khác rồi bấm lưu. Khi có hai tệp thay thế, chỉ xác nhận lưu sau khi đối chiếu đủ cả hai.
+
+**S135** · Sau khi tải lại trang, bản nháp của tab ghi nhớ ô nào từng có tệp thay thế. Chọn lại từng tệp hoặc bấm Bỏ thay đổi tệp để giữ tệp trên máy chủ. Các ô đã nhập chữ vẫn được giữ. Nếu kết quả lần lưu trước chưa rõ, dùng Kiểm tra lại. Không cần chọn lại tệp để đối soát.
+
+**S134** · Khi gặp xung đột lưu, sao chép phần văn bản cần giữ trước khi bỏ bản tạm và tải lại. Tệp cục bộ cần chọn lại sau khi tải lại trang. Nếu phát hiện audio còn tham chiếu trang gốc, Web chặn đọc hoặc sửa trang liên quan.
+
+**S133** · Sau khi tạo bản riêng, Web kiểm tra lại trang và nhánh trước khi hiện liên kết đọc thử. Nếu chưa xác nhận được, kiểm tra kệ truyện gia đình trước khi tạo lại. Khi gỡ xuất bản, nút Kiểm tra lại chỉ đọc trạng thái và thư viện.
+
+**30/12/2026 · S132** · Nếu thông tin trang hoặc nhánh khác lần mở truyện, Web yêu cầu tải lại trước khi tạo bản riêng. Khi chưa xác nhận được kết quả, kiểm tra kệ truyện gia đình để tránh tạo trùng.
+
+**30/12/2026** · [S131](../FRONTEND_AUDIT.md) · Mở truyện từ thư viện rồi chọn Đề xuất truyện. Khi API trả danh sách hồ sơ trống, Web không hiện nút gửi.
+
+**30/12/2026** · Đã kiểm tra lại luồng gia đình với API giả lập, gồm lưu sau mất mạng và đọc lại khi gỡ xuất bản. Phát hành có phí còn chờ BE-22. Xem [kết quả](../FRONTEND_AUDIT.md).
+
+**30/12/2026** · [Truyện gia đình](../plans/PARENT_CUSTOM_SYNC.md) đã bổ sung lưu nháp khi mất mạng, khôi phục ID sau POST, kiểm tra đáp án trùng và hiển thị giới hạn tệp. Khi có mạng trở lại, chủ động bấm lưu. Bản nháp tạm chỉ có trong tab hiện tại.
+
+**29/12/2026 · BE d5f7bed** · [Kế hoạch audio CM S1–S3](../plans/CM_AUDIO_SYNC.md). Azure giữ nguyên contract, Vbee đã tắt. Kiểm tra source khớp 200/200 thao tác Web trong 240 thao tác BE. Chưa kiểm tra runtime.
+
+**28/12/2026 · BE dee9623** · [Kế hoạch đồng bộ Parent và bảng API](../plans/PARENT_CUSTOM_SYNC.md). Web đã triển khai S1 cho Tủ truyện, quiz và tiến độ từ vựng, giữ bước Parent duyệt nhân vật. S2 đã nối hai danh sách truyện gia đình. S3 đã có đọc thử và sao chép giới hạn theo BE-21. S4 đã nối trình sửa bản nháp Parent. S5 đã có rà soát, xuất bản lại khi xác minh giao dịch cũ, gỡ xuất bản và xóa bản nháp. Lần xuất bản có phí còn khóa theo BE-22.
+
+## S33–S34 · 24/12/2026
+
+### Tủ truyện
+
+Truyện bé đã tạo và lịch sử đọc xong có thể tải lại riêng. Khi một phần gặp lỗi, phần kia vẫn xem được. Liên kết trên bìa mở truyện mẫu đang phát hành. Tên và bìa từ lịch sử chỉ gắn lên thẻ khi khớp hồ sơ, truyện đã tạo và mã truyện mẫu. Danh sách truyện bé đã tạo không hiển thị bản ghi Hidden. Lịch sử đọc là dữ liệu riêng và có thể có nhiều lượt đọc của một truyện.
+
+### Duyệt nhân vật
+
+Nếu liên kết cũ không còn trong danh sách, chọn lại nhân vật cần xem. Trước mỗi quyết định, Web kiểm tra lại chi tiết. Nếu tên, ảnh, loại nhân vật hoặc trạng thái thay đổi, xem lại bản mới. Chuyển hồ sơ trong khi đang kiểm tra sẽ hủy bước này. Yêu cầu quyết định đã gửi tới máy chủ không thể thu hồi bằng việc chuyển trang. Khi đổi tài khoản, tải lại màn hình theo thông báo.
+
+## S30–S32 · 24/12/2026
+
+Nếu tổng số lượt nghe hoặc thời gian không khớp với chi tiết, Web tạm ẩn phần bị lỗi. Thử lại chỉ tải dữ liệu của phần đó. Tổng thời gian được làm tròn sau khi cộng số giây của cả khoảng.
+
+Tại Tiến độ, xác nhận đúng tên bé khi khôi phục hạn mức. Đặt lại một từ sẽ đưa số lần nghe về 0 và trạng thái về chưa học. Khi hai từ có cùng mã tiến độ, Web chặn danh sách và cho tải lại.
+
+Sau khi gửi yêu cầu, Web đối chiếu phản hồi với dữ liệu vừa tải lại. Nếu dữ liệu khác nhau, kiểm tra số liệu trên trang. Nút Kiểm tra lại hạn mức hoặc Kiểm tra lại tiến độ chỉ đọc dữ liệu. Đóng cảnh báo không gửi yêu cầu và không xác nhận thành công. Nếu phản hồi gốc thuộc bé khác, đọc lại sẽ không hợp thức hóa phản hồi đó. Hạn mức thời gian có thể lệch sau khi khôi phục, xem [BE-13](../api/BACKEND_ISSUES.md).
+
+## S29 · 24/12/2026
+
+Ở Cài đặt và Hồ sơ, Web chỉ gửi trường bạn đã sửa. Nếu bạn chỉ đổi tên, Web lấy hạn mức mới nhất từ hồ sơ đọc lại. Nếu bạn chỉ chỉnh hạn mức, tên mới do phiên khác lưu cũng được giữ. Khoảng trắng ở hai đầu tên không tạo thay đổi riêng. Khi dữ liệu đọc lại thiếu hạn mức đã biết, Web khóa lưu và cho tải lại bằng GET. Nếu hai phiên cùng sửa một trường, máy chủ vẫn cần cơ chế kiểm tra phiên bản.
+
+## S21–S28 · 24/12/2026
+
+### Theo dõi hoạt động
+
+Khi nhật ký có dòng của bé khác, trùng ngày hoặc ngoài khoảng đã chọn, Web báo lỗi và cho thử lại. Khi đổi khoảng 30 ngày sang 7 ngày, chi tiết ngày cũ được đóng. Từ vựng sai hồ sơ hoặc sai mã không được dùng cho thao tác đặt lại.
+
+Điểm lịch sử dựa vào kết quả đã ghi. Nếu chỉ số đáp án hiện tại mâu thuẫn với kết quả, Web cảnh báo và ẩn lựa chọn không thể đối chiếu. Nếu số liệu tổng hợp không khớp, Web báo lỗi. Khi đọc truyện, có thể dùng Escape hoặc Để sau rồi chọn Tiếp tục ôn tập. Ôn tập trên Web không ghi điểm.
+
+### Cài đặt và đề xuất
+
+Chủ đề và truyện đề xuất dùng API theo hồ sơ. Khi lưu, Web chỉ áp dụng phần đã thay đổi lên danh sách vừa đọc. Nếu máy chủ đã có lựa chọn đó thì không gửi PUT. Nếu chỉ một bé gặp lỗi, kiểm tra lại các ô chọn trước khi thử lại. Bé đã xác nhận lưu được loại khỏi lượt thử lại. Mất kết nối rồi kết nối lại khi vẫn ở màn hình cài đặt không làm mất hai bản đang chỉnh. Rời trang không lưu bản nháp này.
+
+Sau khi đổi tài khoản giữa lúc lưu, tải lại màn hình theo thông báo. Không xác nhận thành công cho phiên cũ. Đọc thêm [BE-11 và BE-12](../api/BACKEND_ISSUES.md) về giới hạn khi hai phiên ghi đồng thời và khi tác giả sửa câu hỏi.
+
+## S20 · 24/12/2026
+
+Khi mở trang, Web giữ tiêu điểm nếu bạn đã chọn ô nhập liệu. Trong Cài đặt và Hồ sơ, dùng trường Tên hiển thị của bé để đổi tên. Nút đổi tên nhanh vẫn có ở tổng quan. Với giới hạn đã có giá trị, nhập số nguyên từ 0 trở lên. Nếu bỏ trống, Web chặn lưu vì BE bỏ qua null.
+
+Sau khi gửi cập nhật, Web kiểm tra tên và hai giới hạn với hồ sơ đọc lại. Nếu khác, biểu mẫu giữ bản đang nhập và hiển thị dữ liệu máy chủ. Tải lại hồ sơ đã lưu chỉ gửi GET. Dùng dữ liệu máy chủ thay bản đang nhập bằng kết quả đã đọc. Không có PUT thứ hai trong hai nhánh này. Nếu hai bên trùng nhau, Web xác nhận lưu và cập nhật bộ nhớ đệm chi tiết.
+
+## S19 · 24/12/2026
+
+Với hồ sơ Parent giả lập, /content/assets và /admin/users chuyển tới /403 mà không gửi yêu cầu dữ liệu cho hai màn hình đó. Đây là kiểm tra điều hướng FE. Quyền truy cập dữ liệu trên server cần nghiệm thu riêng.
+
+## S17 · 24/12/2026
+
+Đã dùng API interception trên Firefox và WebKit để thử sửa hồ sơ ở 390, 768, 1366 px, lưu lỗi giữ dữ liệu và phản hồi sai cấu trúc. Chạy playwright.roles-regression.config.js. Đây là fixture, chưa xác nhận dữ liệu trên staging.
+
+## S8–S15 · 24/12/2026
+
+Thông số PayOS trên URL không xác nhận giao dịch. Khách cần đăng nhập, Parent kiểm tra quyền ở /parent/plan. Khi đọc gói thất bại không thay bằng gói mẫu. Cần API riêng để đối soát đơn theo chủ sở hữu. Kiểm tra lỗi ngay tại trường tài khoản bé, năm sinh và nhóm tuổi. Khi đổi Parent loại bỏ phản hồi cũ. Đã kiểm thử bằng fixture, chưa thanh toán thật. Xem [BE-19 và BE-07](../api/BACKEND_ISSUES.md).
+
+## S7 · 23/12/2026
+
+Reader dùng pages/{storyId} và lọc Active. Bỏ cấu hình published cũ. Parent vẫn duyệt nhân vật của bé. Khi BE thiếu characterTypeName, giao diện bỏ dòng loại. Khi thay vai, BE có thể yêu cầu duyệt riêng nếu RequiresParentApproval bật. [Contract S7](../api/CONTRACTS.md) được ưu tiên.
+
+## Reader rẽ nhánh · 23/12/2026
+
+Reader dùng outgoingChoices từ danh sách trang Active, không gọi graph CM. Điều kiện bay/bơi theo vai chính Active của mẫu truyện. Thiếu khả năng hoặc không có đường tới kết thúc thì khóa nhánh. API pages có thể trả Draft trong response, cần BE lọc tại server. [Chi tiết S4](../plans/CM_BRANCHING.md).
+
 ## Đăng ký và hồ sơ bé — Backend `b9765c7`, 05/12/2026
 
 - Parent tự đăng ký: `username` trong `RegisterParentDto` nay optional; BE tự sinh từ phần trước `@` của email, lọc ký tự ngoài tập cho phép và thêm số khi trùng. Web đăng ký vẫn yêu cầu/gửi username; giá trị đó không còn quyết định username lưu trên server. Cần chỉnh form và xác minh response/đăng nhập sau đăng ký.
@@ -51,7 +217,6 @@ API quiz theo bé `GET /api/child-quiz-answers/child-profiles/{childProfileId}` 
 ## Delta WF-04 — báo cáo truyện, source local 26/11/2026
 
 - Reader có nút báo cáo truyện; lý do bắt buộc, trim, tối đa 1000 ký tự. Sau phản hồi thành công, Parent có thể mở trang `/parent/content-reports` để xem tên truyện, lý do, thời gian và trạng thái.
-- Catalog reader caller dùng source route `/storypage-template/published/{storyId}`, nơi BE kiểm tra truyện còn Active. Cần đồng bộ release route trước khi bật production capability.
 - FE caller `parentContentReportService` dùng `POST /content-reports` và `GET /content-reports/users/{authUserId}`. BE lấy reporter từ JWT và so userId route với JWT; Parent khác nhận 404/không được đọc report.
 - `.env.development` bật capability mới; `.env.production` để disabled tới khi BE deploy và quyền được xác minh. Source FE/BE chưa runtime-tested.
 
@@ -72,7 +237,6 @@ BE `main` 3c1e02f đã có API allowed themes và story recommendations trong so
 - ParentProfileDto/ChildProfileDto mới có id. Child vẫn có parentProfileId quan hệ. ParentProfileId field định danh cũ không còn là mục cần BE map; FE subscription cần ưu tiên profile.id thay fallback User.Id.
 - Source đã có ChildQuizAnswerController/ReadingLogController. Child viết, Parent/Child đọc; chưa đóng lỗi 403 cũ hoặc owner/scoring gaps. ReadDurationSeconds ở progress là delta cộng thêm, không tự retry.
 - Publish cascade và unpublish mới có trong source; runtime reader 14–15/11 chưa được tái kiểm tra. Không bật quiz/subscription production hay nới filter Active.
-- **PUB-01 recheck 26/11:** Parent FE source nay gọi `/storypage-template/published/{storyId}` theo BE local để server chặn story không Active. Snapshot Swagger/deploy chưa xác nhận route; source role/slot GET vẫn cần gate hierarchy Active. Intercept 18/11 không xác minh runtime/Child.
 - ParentProfile/credit/subscription/payment ownership và webhook entitlement chưa được sửa trong diff mới. Staged ChildProfileRepository vẫn tham chiếu parent.UserId không có trên entity; cần BE sửa, không được xem local là build-verified.
 
 Audit cập nhật 16/11/2026; `source-wired` không đồng nghĩa runtime verified. FE HEAD `59d1efb` + working tree; BE local HEAD `7849600` + các sửa đổi staged. UI theo từng bé. Đọc [backlog](../BACKLOG.md), [API](../api/CONTRACTS.md); đặc tả màn hình ở [Parent UI](../specs/PARENT_UI_UX.md).
@@ -123,8 +287,8 @@ Path dưới đây có prefix `/api`. Mode là `.env.production` trong repo, kh�
 | Tạo bé | NewChildPage → registerChildAccount | POST auth/register/child; GET `parent-profiles/child?parentId={authProfileId}` sau tạo | username/password/nickName → message, childProfileId ở local; đọc lại danh sách | Parent JWT; endpoint list chỉ lọc theo query parentId, chưa bind với JWT | real Auth | S, I; R GET theo hai Parent: đúng route trả đúng danh sách; chưa mutation runtime | BE cần owner gate | P0 | Gửi một lần; GET retry không POST lại; Parent B không đọc danh sách A |
 | Chọn/đổi bé, deep link | FamilyProfilesLive/ParentChildExperience → parentProfileService | `GET parent-profiles/child?parentId={authProfileId}`; detail `GET child-profiles/{id}` | ChildProfileDto[] / DTO; nickName, counters, age/level | Repository lọc parentId query, nhưng controller không xác minh query khớp JWT; detail phải owner-check | real | S, I; R: KietDangTest đúng route 200/1 kietlac; Parent mẫu đúng route 200/0; route cũ `/child-profiles` trả kietlac cho Parent mẫu | UI sau sửa chưa runtime recheck; BE owner gate còn thiếu | P0 | Parent A chỉ nhận A; A truyền ID B bị 403/404; Child chỉ own; list/detail không lộ profile khác |
 | Đổi nickname nhanh | EditableChildName → parentProfileService | PUT child-profiles/{id}; GET detail | Chỉ nickName, không gửi daily caps cũ → read-back DTO | Local Parent owner gate | real | S, I | Chưa runtime mutation, revision | P0 | Không ghi đè giới hạn từ form cũ; render server normalization |
-| Settings giới hạn | LiveChildProfilePage → parentProfileService | PUT child-profiles/{id}; GET detail | nickName/dailyTimeLimit/dailyCharacterLimit; không remaining counters | Local owner + allowlist editable fields | real | S, I readback recovery | Null = preserve ở BE, không clear; enforcement usage chưa đủ | P0 | PUT accepted/GET fail khóa form, chỉ GET recovery; 0 giữ nguyên; không tự claim unlimited |
-| Themes/reminder/sharing | LiveChildSection | Chưa API xác nhận | Không lưu thật | Cần owner + enforcement Mobile/catalog | unavailable; preview mock có nhãn | Chưa capability | Không thay bằng profile fields không có | P1 | Persist/read-back + policy server |
+| Settings giới hạn | LiveChildProfilePage → parentProfileService | PUT child-profiles/{id}; GET detail | Chỉ trường đã sửa trong nickName, dailyTimeLimit, dailyCharacterLimit. Không gửi bộ đếm còn lại | Local owner + allowlist editable fields | real | S, I readback recovery | Null = preserve ở BE, không clear; enforcement usage chưa đủ | P0 | PUT accepted/GET fail khóa form, chỉ GET recovery; 0 giữ nguyên; không tự claim unlimited |
+| Reminder/sharing | LiveChildSection | Chưa API xác nhận | Không lưu thật | Cần owner + enforcement Mobile/catalog | unavailable; preview mock có nhãn | Chưa capability | Không thay bằng profile fields không có | P1 | Persist/read-back + policy server |
 | Inbox Character | ParentApprovalsLive → parentApprovalService | GET characters/pending-approval; GET characters/{id} | array CharacterApprovalDto / DTO; FE chỉ lọc bé từ list đã scope Parent | Local Parent JWT; detail kiểm tra Child.ParentProfileId | real | S, I; R list 200 rỗng | History/pagination/reason/revision thiếu; ParentProfileId vs UserId legacy | P0 | Detail đúng character+child, lỗi detail chặn quyết định |
 | Approve/reject Character | ParentApprovalsLive → updateStatus | PUT characters/{id}/approve hoặc reject | Không body → message; invalidate list/detail | Pending-only + owner ở service; status enum Character | real | S, I approve/read failure | Runtime không có pending test; atomic stale decision thiếu | P0 | Khóa gửi lặp; read failure không gửi lại quyết định; không cấp vai nhạy cảm |
 | Mapping approval / sensitive role | Chưa nối UI thật | Local GET user-story-character-mappings/child/{id}; PATCH /{mappingId}; Swagger không có child inbox | ParentApprovalStatus trên mapping, không CharacterStatus | Local owner scope; deploy chưa đối chiếu service | unavailable | Có local endpoint, thiếu release/contract phù hợp UI | Không history/revision/permission riêng theo Character | P1 | Mapping ID riêng, Parent A/B; chốt permission độc lập, không mặc định approved Character = allowed role |
@@ -132,7 +296,7 @@ Path dưới đây có prefix `/api`. Mode là `.env.production` trong repo, kh�
 | Reader + preview | catalogStory → parentCatalogService/parentReaderModel | GET storypage-template/pages/{storyId}; story-template/{id}/roles; story-pages/{id}/slots | Page DTO + compositionJson string; role defaults, slot geometry → shared renderer | Runtime GET route trả 200 ngày 14/11; Swagger live recheck 18/11 timeout, source local khác route; role/slot read policy có gap | real | S, I v1/seek/version; R API 200 | Published hierarchy, composition runtime test data, quiz/vocab playback/logging chưa xong | P0 | Cùng bố cục preview/reader; không local overlay; missing targets/version báo lỗi; dispose âm thanh khi đổi trang/account |
 | Quiz history | LiveQuizHistory → parentQuizResultService | GET child-quiz-answers/child-profiles/{id} | ReadingLogQuizSummaryDto[]; answer/log/child IDs kiểm tra | Local route cũ có owner collection; deploy mới trả 403 own child | **disabled** | S, I; R blocked 403 | BE deploy quyền/ownership cần sửa | P0 | Own 200, foreign 403/404, malformed không thành empty; không dùng Child token |
 | Quiz submit / reading progress | Chưa caller Parent | Swagger POST child-quiz-answers; POST reading-logs; PUT reading-logs/{id}/progress và /complete; GET reading-logs/child-profiles/{id}/completed | Schema mới trong snapshot; readingLog != template | Source local có: Child write, Parent/Child read; chưa đối chiếu deploy/owner đầy đủ | unavailable | API mới tồn tại nhưng chưa đủ quyền/nghiệp vụ | Không gửi learning result khi chỉ đọc template; không giả phút đọc/từ vựng | P1 | BE xác nhận Parent read, Child write và owner; scoring đúng story/options |
-| Tủ truyện riêng/favorite/hide/delete | LiveChildSection; childrenService chỉ demo | GeneratedStory generate/detail/list đã có 18/11, chưa owner gate; favorite/hide chưa có | Catalog template không phải GeneratedStory của bé | Cần owner list/detail/mutation | unavailable / preview mock | Chưa capability UI contract | Không thay bằng list mapping/catalog | P1 | Resource child+story version, persist/read-back, policy delete |
+| Tủ truyện riêng | ChildStoryLibraryLive | GET generated-stories và reading-logs theo bé | Hiện danh sách và trạng thái yêu thích | Kiểm tra từng dòng | real | S33 | Chưa xác nhận API sửa yêu thích, ẩn hoặc xóa | P0 | Xác minh quyền chủ sở hữu trên staging |
 | Catalog gói | ParentPlanPage → publicService | GET subscription-plans | Plan DTO: price/limits/isActive → plan backendId | Catalog công bố; không chứng minh entitlement | real | S, R 200 (3 gói) | Currency/benefit semantics cần BE chốt nếu mở rộng | P1 | Giá từ server; không lấy giá lịch sử làm tổng giao dịch |
 | Entitlement/quota/subscription | Auth profile + parentSubscriptionService | GET auth/profile; development gọi GET subscriptions/parent-profile/{ParentProfileId}; production disabled | Auth profile có CurrentPlan; subscription DTO có status/date/plan; FE kiểm tra ParentProfileId phản hồi | Local SubscriptionController thiếu auth/owner; DTO 18/11 đã chuyển sang id; FE subscription còn field cũ/fallback | dev real theo yêu cầu; production disabled | Intercept status/error/mismatch/race qua, gồm fallback ID theo source relation; runtime subscription chưa xác minh | API BE không có auth/owner gate; webhook vẫn chưa đồng bộ ParentProfile.SubscriptionPlanId | P0 | FE đọc profile.id + BE owner gate + status/entitlement server; hai Parent không đọc chéo; webhook atomic/idempotent và read-back |
 | Checkout | ParentCheckoutPage → parentPaymentService | POST payments/create-checkout | subscriptionPlanId UUID + buyer/description → checkoutUrl PayOS HTTPS | Parent JWT; server lấy giá plan | real (`.env.production`) | S; không tạo giao dịch trong audit này | Status/idempotency/callback entitlement chưa đủ | P0 | Chặn pending/double-click; URL hợp lệ; không tự retry timeout; chưa được coi payment E2E |
@@ -163,18 +327,16 @@ Tất cả đường dẫn source dưới đây nằm ở **BE read-only**, khô
 
 | ID | Bằng chứng và ảnh hưởng | Điều đã xác nhận / còn phải xác minh | Yêu cầu BE / tiêu chí mở tích hợp |
 | --- | --- | --- | --- |
-| SEC-01 | `API/Controllers/{ParentProfile,Subscription,CreditTransactionLog}Controller.cs`, `Application/Services/{ParentProfile,Subscription}Service.cs`; collection Parent nhận `parentId` query nhưng chưa ràng buộc với JWT | Source local; runtime Parent mẫu nhận `kietlac` qua nhầm `/child-profiles`; chưa thử IDOR bằng cách đổi `parentId` trên route đúng | Auth mặc định, admin-only management, owner list/detail; A/B/anonymous/role khác phải bị chặn đúng |
-| PAY-01 | `PaymentController.cs`, `PaymentTransactionService.CancelPayment`, `Infrastructure/Services/PayOsService.cs` | Ảnh live cho thấy PayOS báo thành công nhưng KietDangTest vẫn Free. Local source webhook chỉ update transaction/subscription, không cập nhật ParentProfile plan; GET status/history không có trong controller. Chưa runtime xác minh webhook lần giao dịch này | Owner-bound status/cancel, kiểm tra amount/order/currency, atomic idempotency cập nhật transaction + subscription + ParentProfile entitlement; không xóa subscription gây late webhook lỗi; log/recovery rõ |
-| QUIZ-14 | Swagger 14/11 đổi sang `child-quiz-answers`; source local hiện có `ChildQuizAnswerController.cs` và `ChildQuizAnswerService.cs` | **Runtime own child GET mới 403**; local detail chỉ check Child, thiếu Parent gate; submit có fallback child từ DTO, chưa kiểm tra quiz thuộc story và upper bound option | Cung cấp source deploy; thống nhất role/owner collection+detail; fail closed khi JWT không map child; validate quiz/story/options; Parent đọc được, không dùng token Child thay |
+| PAY-01 | `PaymentController.cs`, `PaymentTransactionService.CancelPayment`, `Infrastructure/Services/PayOsService.cs` | Ảnh live cho thấy PayOS báo thành công nhưng KietDangTest vẫn Free. Local source webhook chỉ update transaction/subscription, không cập nhật ParentProfile plan; GET status/history không có trong controller. Chưa runtime xác minh webhook lần giao dịch này | Đối soát trạng thái và hủy đơn, kiểm tra amount/order/currency, atomic idempotency cập nhật transaction + subscription + ParentProfile entitlement; không xóa subscription gây late webhook lỗi; log/recovery rõ |
+| QUIZ-14 | Swagger 14/11 đổi sang `child-quiz-answers`; source local hiện có `ChildQuizAnswerController.cs` và `ChildQuizAnswerService.cs` | Chưa kiểm tra quiz thuộc truyện và giới hạn chỉ số đáp án | Xác nhận phiên bản triển khai, kiểm tra quan hệ giữa quiz và truyện, từ chối chỉ số ngoài phạm vi |
 | READ-14 | `StoryRoleTemplateController.cs`, `CharacterSlotTemplateController.cs`, repositories cùng resource | Local public read; repository `!= Inactive` gồm Draft/Archived, chưa parent-story Active gate; runtime Parent đọc active story được | Enforce published hierarchy ở server; reader không thấy draft qua deep link; xác nhận deploy route `/pages` và publish con |
 | PAR-02 | `AuthService.CreateChildAccountAsync`, `ChildProfileService.ApplyUpdateAsync` | Local có limit check nhưng chưa thấy atomic quota/Identity+profile transaction; nullable limits chỉ update HasValue; không endpoint themes | Transaction/concurrency/unique bảo vệ tạo bé, source entitlement thống nhất; định nghĩa 0/reset/enforcement/null clear; settings themes API nếu thuộc MVP |
-| PAR-03 | `CharacterController.cs`, `CharacterApprovalService.cs`, mapping controller/service/repository | Character owner dùng ParentProfileId so JWT ID; local mapping inbox có scope nhưng không có trên Swagger; decision check rồi write không revision | Map ParentProfile từ UserId đúng dữ liệu cũ; stale decision atomic; chốt mapping/sensitive permission/history/reason, không đồng nhất approval resources |
-| SEC-02 | `CharacterController` accept/cancel-preview và `CharacterApprovalService` | Local thiếu Authorize, client childProfileId, cancel cộng quota; chưa runtime Child theo yêu cầu người dùng | JWT owner, quota hoàn một lần, concurrency; FE Parent không gọi các endpoint này |
+| PAR-03 | `CharacterController.cs`, `CharacterApprovalService.cs`, mapping controller/service/repository | local mapping inbox có scope nhưng không có trên Swagger; decision check rồi write không revision | stale decision atomic; chốt mapping/history/reason, không đồng nhất approval resources |
 | AUTH-01 | `AuthService.RefreshTokenAsync`, `Program.cs` | Source cho access hết hạn vào refresh; thiếu body có nhánh dùng DB token; lookup fallback token không gắn rõ JWT user, rotation chưa chứng minh atomic | Bind refresh credential+JWT user; reject absent/reused/revoked theo policy, blacklist đa instance; test expired/multi-tab/runtime |
 | PUB-01 | `StoryTemplateService.PublishStoryAsync`, `StoryPageTemplateService`, `StoryPageTemplateController` | Theo lựa chọn người dùng, FE cho phép story Pending/Archived nếu child cần đọc Draft/Active; child Pending/Archived không cascade nên bị chặn. Parent source path `/published/{storyId}` khác snapshot Swagger/FE `/pages/{storyId}`. Live Swagger GET timeout 18/11; chưa runtime publish/read-back | Công bố policy đã chọn, thống nhất route/release, gate Active hierarchy ở mọi Parent/Child endpoint, công bố sửa published/snapshot và test truyện mới publish đọc đầy đủ |
-| PAR-04/05/PAY-02 | Controller inventory + Swagger | Dashboard totals, library operations, recommendations, payment history chưa contract phù hợp; completed-reading API mới không đủ để suy metrics/library | DTO owner-scoped theo resource, pagination/timezone; tách missing/0; supply source deploy và role matrix |
+| PAR-04/05/PAY-02 | Controller inventory + Swagger | Dashboard totals, library operations, recommendations, payment history chưa contract phù hợp; completed-reading API mới không đủ để suy metrics/library | DTO theo tài nguyên, pagination/timezone; tách missing/0; xác nhận phiên bản triển khai |
 
-Câu hỏi còn chờ: Parent B + bé/Character test cho mutation và ownership; source/version BE đang deploy; fix quiz 403; export/report/recommendations có giữ scope backlog ngoài MVP không. Người dùng đã chốt ưu tiên Swagger và không test Child runtime. Không tự suy quyền Parent trên reading-log write mới hoặc thay bằng credential Child.
+Câu hỏi còn chờ: source/version BE đang deploy; export/report/recommendations có giữ scope backlog ngoài MVP không. Người dùng đã chốt ưu tiên Swagger và không test Child runtime.
 
 ## Bằng chứng nghiệm thu
 

@@ -1,3 +1,4 @@
+import AddChildLink from "./AddChildLink";
 import { ArrowRight, Plus } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -176,11 +177,11 @@ export function FamilyProfileCard({ profile, index = 0, userId, liveUsage = fals
 
 export function FamilyAddProfileCard() {
   return (
-    <Link className="family-add-card family-child-add-card" to="/parent/children/new">
+    <AddChildLink className="family-add-card family-child-add-card">
       <span className="family-child-add-icon">
         <Plus size={26} aria-hidden="true" />
       </span>
       <strong>Thêm một bạn nhỏ</strong>
-    </Link>
+    </AddChildLink>
   );
 }

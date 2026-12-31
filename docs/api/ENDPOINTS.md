@@ -1,5 +1,17 @@
 # Endpoint BE local và Swagger live
 
+**S134 · 8bfa99d** · Khi tải toàn bộ bản nháp nhiều trang, Web gọi GET /story-custom/{storyCustomId}/quizzes sau các bước đọc theo trang có kiểm tra credit. Chỉ chấp nhận câu hỏi Active có ID duy nhất và storyPageCustomId trong bản nháp. Đối soát một trang vẫn dùng GET /story-pages-custom/{pageId}/quizzes. Xem [phép đo](../FRONTEND_AUDIT.md).
+
+**S133 · 8bfa99d** · GET /story-pages-custom/{pageId}/choices bổ sung lựa chọn khi danh sách trang trả rỗng hoặc thiếu nhánh trên trang có isEndingPage=false. Web kiểm tra sourcePageId và targetPageId trong truyện. Tối đa 4 GET lựa chọn cùng lúc. Xem [kết quả](../FRONTEND_AUDIT.md). Web có 201 thao tác, đều khớp phương thức và đường dẫn với source và bản Swagger ở S132.
+
+**29/12/2026 · BE d5f7bed** · [Kế hoạch audio CM S1–S3](../plans/CM_AUDIO_SYNC.md). Azure giữ nguyên contract, Vbee đã tắt. Kiểm tra source khớp 200/200 thao tác Web trong 240 thao tác BE. Chưa kiểm tra runtime.
+
+**28/12/2026 · BE dee9623** · [Kế hoạch đồng bộ Parent và bảng API](../plans/PARENT_CUSTOM_SYNC.md). Web đã triển khai S1 cho Tủ truyện, quiz và tiến độ từ vựng, giữ bước Parent duyệt nhân vật. S2 đã nối hai danh sách truyện gia đình. S3 đã có đọc thử và sao chép giới hạn theo BE-21. S4 đã nối trình sửa bản nháp Parent. S5 đã có rà soát, xuất bản lại khi xác minh giao dịch cũ, gỡ xuất bản và xóa bản nháp. Lần xuất bản có phí còn khóa theo BE-22.
+
+## 26/12/2026 · Delta source bd129b8
+
+Bỏ POST `/api/audio/gen-from-text`. Thêm POST `/api/audio/azure`, POST `/api/story-pages/{pageId}/vocabularies/with-audio` và PUT `/api/story-vocabulary/{id}/with-audio`. Route JSON từ vựng vẫn còn. [Request, response và hành vi lưu mới](CONTRACTS.md). Chưa đối chiếu Swagger sau lần pull này.
+
 ## Delta 13/12/2026 — main 0b3780c
 
 GET Swagger Render trong lượt này timeout sau 30 giây; chưa xác nhận schema/runtime ngày 13/12. Kết quả ngày 09/12 về endpoint audio chỉ là snapshot cũ.
@@ -323,7 +335,7 @@ Local có, live không công bố:
 | PUT `/api/story-template/{id}` | Update | JWT + ContentManager,content manager |
 | DELETE `/api/story-template/{id}` | Delete | JWT + ContentManager,content manager |
 | POST `/api/story-template/{id}/publish` | Publish | JWT + ContentManager,content manager |
-| POST `/api/story-template/{id}/unpublish` | Unpublish | JWT + ContentManager,content manager |
+| POST `/api/story-template/{id}/unpublish` | Unpublish | JWT + ContentManager,content manager,Admin,admin |
 
 ## [SubscriptionController](../../../SEP490Backend/sketch-tale-backend/sketch_tale.API/Controllers/SubscriptionController.cs)
 

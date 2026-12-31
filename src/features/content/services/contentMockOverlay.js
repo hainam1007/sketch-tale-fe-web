@@ -238,7 +238,7 @@ export function mergeContentMockOverlay(story, userId, storyId) {
   const overlay = readContentMockOverlay(userId, storyId);
   const localOnlyChanges = summarizeLocalOnlyChanges(userId, storyId);
   let pages = story.pages.map((page) => {
-    const draft = Object.fromEntries(Object.entries(overlay.pageDrafts[page.id] || {}).filter(([key]) => key !== "title"));
+    const draft = Object.fromEntries(Object.entries(overlay.pageDrafts[page.id] || {}).filter(([key]) => !["title", "isStartPage", "isEndingPage", "choicePromptText", "choicePromptAudioUrl", "outgoingChoices", "status", "id", "storyTemplateId"].includes(key)));
     return { ...page, ...draft };
   });
   if (overlay.pageOrder.length) {
@@ -258,6 +258,7 @@ export function mergeContentMockOverlay(story, userId, storyId) {
     const added = overlay.slots.filter((slot) => slot.roleId === role.id).map((slot) => ({
       ...slot,
       ...(overlay.slotDrafts[slot.id] || {}),
+      pageId: slot.pageId, roleId: slot.roleId, backendStatus: slot.backendStatus,
       x: Number(overlay.slotDrafts[slot.id]?.x ?? slot.x ?? 50),
       y: Number(overlay.slotDrafts[slot.id]?.y ?? slot.y ?? 50),
       scale: Number(overlay.slotDrafts[slot.id]?.scale ?? slot.scale ?? 1),
@@ -266,11 +267,12 @@ export function mergeContentMockOverlay(story, userId, storyId) {
     }));
     return { ...role, slots: [...existing, ...added] };
   });
-  const quizzes = story.quizzes.map((quiz) => ({ ...quiz, ...(overlay.quizDrafts[quiz.id] || {}) }));
+  const quizzes = story.quizzes.map((quiz) => ({ ...quiz, ...(overlay.quizDrafts[quiz.id] || {}), pageId: quiz.pageId, status: quiz.status }));
   const hasData = Object.keys(overlay.storyDraft).length > 0 || Object.keys(overlay.pageDrafts).length > 0 || Object.keys(overlay.slotDrafts).length > 0 || Object.keys(overlay.quizDrafts).length > 0 || overlay.slots.length > 0 || overlay.pageOrder.length > 0;
   return {
     ...story,
     ...overlay.storyDraft,
+    createBy: story.createBy, backendStatus: story.backendStatus,
     pages,
     roles,
     quizzes,

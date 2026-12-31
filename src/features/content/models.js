@@ -60,6 +60,11 @@ export function canContent(userOrRole, permission) {
 
 /**
  * @typedef {Object} PageDraft
+ * @property {boolean} [isStartPage]
+ * @property {boolean} [isEndingPage]
+ * @property {string|null} [choicePromptText]
+ * @property {string|null} [choicePromptAudioUrl]
+ * @property {object[]} [outgoingChoices]
  * @property {string} id
  * @property {number} order
  * @property {string} text

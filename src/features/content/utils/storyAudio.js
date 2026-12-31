@@ -35,6 +35,24 @@ export function compactAudioFilename(value, maxLength = 20) {
   return `${filename.slice(0, prefixLength)}...${suffix}`;
 }
 
+function reportAudioFailure(players, track, player, name, onError, reason) {
+  // A rejected play() may arrive after navigation or after a retry.
+  if (!onError || players.get(track.id) !== player) return;
+  players.delete(track.id);
+  releasePlayer(player);
+  onError(name || track.name || "Âm thanh", track.id, reason);
+}
+
+function seekAudio(player, seconds) {
+  if (!player.readyState) {
+    player.dataset.storySeek = String(seconds);
+    return;
+  }
+  const target = Number.isFinite(player.duration) ? Math.min(seconds, player.duration) : seconds;
+  if (Math.abs(player.currentTime - target) < 0.01) return;
+  try { player.currentTime = target; } catch { /* A later playback tick can retry. */ }
+}
+
 export function syncStoryAudio(players, tracks = [], assets = [], timeMs = 0, isPlaying = false, onError, onDuration, muted = false) {
   const assetById = new Map(assets.map((asset) => [asset.id, asset]));
   const liveIds = new Set(tracks.map((track) => track.id));
@@ -57,8 +75,12 @@ export function syncStoryAudio(players, tracks = [], assets = [], timeMs = 0, is
       player.dataset.storyAssetUrl = asset.url;
       player.dataset.storyDurationReported = "false";
       player.dataset.storyPendingPlay = "false";
-      player.onerror = () => onError?.(asset.name || track.name || "Âm thanh");
+      player.onerror = () => reportAudioFailure(players, track, player, asset.name, onError);
       player.onloadedmetadata = () => {
+        if (player.dataset.storySeek != null) {
+          seekAudio(player, Number(player.dataset.storySeek));
+          delete player.dataset.storySeek;
+        }
         if (Number.isFinite(player.duration) && player.duration > 0 && player.dataset.storyDurationReported !== "true") {
           player.dataset.storyDurationReported = "true";
           onDuration?.(track.id, Math.round(player.duration * 1000));
@@ -70,7 +92,10 @@ export function syncStoryAudio(players, tracks = [], assets = [], timeMs = 0, is
     const startMs = Math.max(0, Number(track.startMs) || 0);
     const sourceDurationMs = Number(asset.duration) > 0 ? Number(asset.duration) * 1000 : Number(player.duration) > 0 ? player.duration * 1000 : 0;
     const requestedDurationMs = Number(track.durationMs) > 0 ? Number(track.durationMs) : sourceDurationMs;
-    const endMs = requestedDurationMs > 0 ? startMs + requestedDurationMs : Infinity;
+    const endMs = startMs + Math.min(
+      requestedDurationMs > 0 ? requestedDurationMs : Infinity,
+      player.duration > 0 ? player.duration * 1000 : Infinity,
+    );
     const beforeTrack = timeMs < startMs;
     const afterTrack = timeMs >= endMs;
     const expectedSeconds = Math.max(0, timeMs - startMs) / 1000;
@@ -80,25 +105,32 @@ export function syncStoryAudio(players, tracks = [], assets = [], timeMs = 0, is
     if (!isPlaying || beforeTrack || afterTrack) {
       player.pause();
       player.dataset.storyPendingPlay = "false";
-      if (beforeTrack && player.readyState >= 1 && Math.abs(player.currentTime) > 0.25) {
-        try { player.currentTime = 0; } catch { /* metadata can still be settling */ }
+      if (!isPlaying || beforeTrack) {
+        const target = Math.min(expectedSeconds, (endMs - startMs) / 1000);
+        player.dataset.storyNeedsSeek = String(Math.abs(player.currentTime - target) > 0.4);
+        seekAudio(player, target);
       }
       continue;
     }
-    if (player.ended && player.readyState >= 1) {
-      try { player.currentTime = Math.min(expectedSeconds, Math.max(0, player.duration - 0.02)); } catch { /* metadata can still be settling */ }
+    // Some servers return the full file for every range. Do not keep restarting at zero.
+    const noRange = player.readyState >= 3 &&
+      (!player.seekable.length || player.seekable.end(player.seekable.length - 1) === 0);
+    if (onError && player.readyState >= 3 && !player.seeking && player.dataset.storyNeedsSeek === "true") {
+      delete player.dataset.storyNeedsSeek;
+      if (noRange && Math.abs(player.currentTime - expectedSeconds) > 0.4) {
+        reportAudioFailure(players, track, player, asset.name, onError, "unseekable");
+        continue;
+      }
     }
     if (player.paused && player.dataset.storyPendingPlay !== "true") {
-      if (player.readyState >= 1) {
-        try { player.currentTime = Math.min(expectedSeconds, Math.max(0, player.duration - 0.02)); } catch { /* wait for the next clock tick */ }
-      }
+      seekAudio(player, expectedSeconds);
       player.dataset.storyPendingPlay = "true";
       player.play().then(() => { player.dataset.storyPendingPlay = "false"; }).catch((error) => {
         player.dataset.storyPendingPlay = "false";
-        if (error?.name !== "AbortError") onError?.(asset.name || track.name || "Âm thanh");
+        if (error?.name !== "AbortError") reportAudioFailure(players, track, player, asset.name, onError);
       });
-    } else if (!player.paused && player.readyState >= 1 && Math.abs(player.currentTime - expectedSeconds) > 0.4) {
-      try { player.currentTime = Math.min(expectedSeconds, Math.max(0, player.duration - 0.02)); } catch { /* wait for the next clock tick */ }
+    } else if (!player.paused && !noRange && player.readyState && Math.abs(player.currentTime - expectedSeconds) > 0.4) {
+      seekAudio(player, expectedSeconds);
     }
   }
 }

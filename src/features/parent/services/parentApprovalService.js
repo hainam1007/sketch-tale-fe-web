@@ -8,7 +8,7 @@ function read(value, camel, pascal = `${camel[0].toUpperCase()}${camel.slice(1)}
 function mapCharacter(value) {
   const id = read(value, "characterId") ?? read(value, "id");
   const childId = read(value, "childProfileId");
-  if (typeof id !== "string" || typeof childId !== "string") {
+  if (typeof id !== "string" || !id.trim() || id.trim() !== id || typeof childId !== "string" || !childId.trim()) {
     throw new ApiError({ status: 502, code: "PARENT_APPROVAL_RESPONSE_INVALID", message: "Chưa thể tải yêu cầu phê duyệt. Vui lòng thử lại." });
   }
   return {
@@ -26,6 +26,14 @@ function mapCharacter(value) {
   };
 }
 
+function mapCharacters(rows) {
+  const items = rows.map(mapCharacter);
+  if (new Set(items.map(item => item.id.toLowerCase())).size !== items.length) {
+    throw new ApiError({ status: 502, code: "PARENT_CHARACTER_DUPLICATE", message: "Danh sách có mã nhân vật bị trùng. Hãy tải lại trước khi quyết định." });
+  }
+  return items;
+}
+
 export const parentApprovalService = {
   async listCharactersForChild({ childId, signal }) {
     if (typeof childId !== "string" || !childId) {
@@ -38,7 +46,7 @@ export const parentApprovalService = {
     if (!Array.isArray(response)) {
       throw new ApiError({ status: 502, code: "PARENT_CHARACTERS_RESPONSE_INVALID", message: "Chưa thể tải danh sách nhân vật. Vui lòng thử lại." });
     }
-    const items = response.map(mapCharacter);
+    const items = mapCharacters(response);
     if (items.some((item) => item.childProfileId.toLowerCase() !== childId.toLowerCase())) {
       throw new ApiError({ status: 502, code: "PARENT_CHARACTERS_CHILD_MISMATCH", message: "Danh sách nhân vật không khớp hồ sơ bé đang xem." });
     }
@@ -50,7 +58,7 @@ export const parentApprovalService = {
     if (!Array.isArray(response)) {
       throw new ApiError({ status: 502, code: "PARENT_APPROVAL_RESPONSE_INVALID", message: "Dữ liệu phê duyệt chưa đúng định dạng. Vui lòng tải lại." });
     }
-    const items = response.map(mapCharacter).filter((item) => item.childProfileId.toLowerCase() === childId.toLowerCase());
+    const items = mapCharacters(response).filter((item) => item.childProfileId.toLowerCase() === childId.toLowerCase());
     return { items, total: items.length };
   },
 

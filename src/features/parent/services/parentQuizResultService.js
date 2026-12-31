@@ -21,7 +21,10 @@ function mapAnswer(answer, childProfileId) {
   const id = read(answer, "id");
   const answerChildId = read(answer, "childProfileId");
   const readingLogId = read(answer, "readingLogId");
-  const questionId = read(answer, "storyQuizTemplateId");
+  // GET history aliases custom question ids to storyQuizTemplateId.
+  // A removed question can leave only the recorded answer and an empty GUID.
+  const rawId = read(answer, "storyQuizTemplateId");
+  const questionId = rawId === "00000000-0000-0000-0000-000000000000" ? null : rawId;
   const selectedOptionIndex = read(answer, "selectedOptionIndex");
   const correctOptionIndex = read(answer, "correctOptionIndex");
   const responseTimeSeconds = read(answer, "responseTimeSeconds");
@@ -29,12 +32,13 @@ function mapAnswer(answer, childProfileId) {
   const questionText = read(answer, "questionText");
   const questionPicUrl = read(answer, "questionPicUrl");
   const isCorrect = read(answer, "isCorrect");
+  const missingQuestion = Array.isArray(options) && !options.length && !questionText;
   if (
-    typeof id !== "string" ||
+    typeof id !== "string" || !id.trim() ||
     typeof answerChildId !== "string" ||
     answerChildId.toLowerCase() !== childProfileId.toLowerCase() ||
-    typeof readingLogId !== "string" ||
-    typeof questionId !== "string" ||
+    typeof readingLogId !== "string" || !readingLogId.trim() ||
+    (!(missingQuestion && questionId == null) && (typeof questionId !== "string" || !questionId.trim())) ||
     !Number.isInteger(selectedOptionIndex) ||
     !Number.isInteger(correctOptionIndex) ||
     selectedOptionIndex < 0 ||
@@ -46,7 +50,7 @@ function mapAnswer(answer, childProfileId) {
     typeof isCorrect !== "boolean" ||
     !Array.isArray(options) ||
     options.some((option) => typeof option !== "string") ||
-    selectedOptionIndex >= options.length || correctOptionIndex >= options.length
+    (!missingQuestion && (selectedOptionIndex >= options.length || correctOptionIndex >= options.length))
   ) {
     throw invalidResponse();
   }
@@ -54,6 +58,8 @@ function mapAnswer(answer, childProfileId) {
   return {
     id,
     readingLogId,
+    questionId,
+    optionsMatchResult: !missingQuestion && (selectedOptionIndex === correctOptionIndex) === isCorrect,
     questionText: questionText ?? "",
     questionPicUrl: questionPicUrl ?? "",
     options,
@@ -62,6 +68,11 @@ function mapAnswer(answer, childProfileId) {
     isCorrect,
     responseTimeSeconds,
   };
+}
+
+// The API rounds to one decimal place. Allow both midpoint conventions.
+function matchesPercent(value, count, total) {
+  return Math.abs(value - (total ? count * 100 / total : 0)) <= 0.05000001;
 }
 
 function mapSummary(summary, childProfileId) {
@@ -75,7 +86,7 @@ function mapSummary(summary, childProfileId) {
   const stars = read(summary, "stars");
   const rawAnswers = read(summary, "answers");
   if (
-    typeof readingLogId !== "string" ||
+    typeof readingLogId !== "string" || !readingLogId.trim() ||
     typeof responseChildId !== "string" ||
     responseChildId.toLowerCase() !== childProfileId.toLowerCase() ||
     !Number.isInteger(totalQuestions) ||
@@ -102,7 +113,17 @@ function mapSummary(summary, childProfileId) {
   }
 
   const answers = rawAnswers.map((answer) => mapAnswer(answer, childProfileId));
-  if (answers.some((answer) => answer.readingLogId.toLowerCase() !== readingLogId.toLowerCase()) || new Set(answers.map((answer) => answer.id.toLowerCase())).size !== answers.length) throw invalidResponse();
+  const questionIds = answers.filter(answer => answer.questionId).map(answer => answer.questionId.toLowerCase());
+  if (
+    answers.length !== totalAnswered ||
+    answers.filter(answer => answer.isCorrect).length !== totalCorrectAnswers ||
+    answers.some(answer => answer.readingLogId.toLowerCase() !== readingLogId.toLowerCase()) ||
+    new Set(answers.map(answer => answer.id.toLowerCase())).size !== answers.length ||
+    new Set(questionIds).size !== questionIds.length ||
+    !matchesPercent(accuracyPercentage, totalCorrectAnswers, totalAnswered) ||
+    !matchesPercent(completionPercentage, totalAnswered, totalQuestions) ||
+    read(summary, "isQuizCompleted") !== (totalQuestions > 0 && totalAnswered === totalQuestions)
+  ) throw invalidResponse();
   return {
     readingLogId,
     totalQuestions,
@@ -134,6 +155,8 @@ export const parentQuizResultService = {
       signal,
     });
     if (!Array.isArray(response)) throw invalidResponse();
-    return response.map((summary) => mapSummary(summary, childProfileId));
+    const summaries = response.map(summary => mapSummary(summary, childProfileId));
+    if (new Set(summaries.map(item => item.readingLogId.toLowerCase())).size !== summaries.length) throw invalidResponse();
+    return summaries;
   },
 };

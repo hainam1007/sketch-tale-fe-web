@@ -16,6 +16,9 @@ export class ApiError extends Error {
 
 export function normalizeApiError(error) {
   if (error instanceof ApiError) return error;
+  if (error?.name === "TimeoutError") {
+    return new ApiError({ status: 504, code: "REQUEST_TIMEOUT", message: "Phản hồi quá chậm. Hãy kiểm tra kết nối và dữ liệu trước khi thử lại." });
+  }
   if (error?.name === "AbortError") return error;
   return new ApiError({
     status: error?.status || 500,

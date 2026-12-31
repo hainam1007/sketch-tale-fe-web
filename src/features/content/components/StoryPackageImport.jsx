@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { parseSrtSubtitles, readSrtFile } from "../utils/parseSrt";
 import { serializeCompositionString } from "../services/storyComposition";
 import { readStoryPackageManifest } from "../services/storyPackageManifest";
-import { useHostedStoryAssets } from "../services/hostedStoryPackage";
+import { useHostedStoryAssets as resolveHostedStoryAssets } from "../services/hostedStoryPackage";
 import demoHostedAssets from "../services/demoHostedAssets.json";
 
 const types = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", srt: "text/plain", txt: "text/plain" };
@@ -36,7 +36,7 @@ export default function StoryPackageImport({ disabled, onImport, onBeforeImport,
       let bundle = await readStoryPackageManifest(files);
       if (bundle) {
         setMessage("Đang kiểm tra tài nguyên đã có trên server…");
-        bundle = await useHostedStoryAssets(bundle, demoHostedAssets);
+        bundle = await resolveHostedStoryAssets(bundle, demoHostedAssets);
         setPages(bundle.pages);
         setRoles(bundle.roles);
         setMessage(`Đã đọc ${bundle.pages.length} trang và ${bundle.roles.length} nhân vật, kèm bố cục và animation.`);

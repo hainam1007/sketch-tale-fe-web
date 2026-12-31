@@ -91,7 +91,7 @@ export function LiveQuizHistory({ child, userId }) {
           <div>
             <p className="workspace-eyebrow">LỊCH SỬ CÂU HỎI</p>
             <h3 id="quiz-history-title">Các lượt làm quiz</h3>
-            <p>Thông tin câu hỏi và đáp án được giữ theo đúng dữ liệu của từng lượt đọc.</p>
+            <p>Điểm theo từng lượt đọc. Nội dung câu hỏi có thể đã thay đổi từ khi bé làm bài.</p>
           </div>
         </div>
         {!hasLiveQuizResults ? (
@@ -127,14 +127,14 @@ export function LiveQuizHistory({ child, userId }) {
                           <strong>{answer.questionText || `Câu ${answerIndex + 1}`}</strong>
                           <span className={answer.isCorrect ? "quiz-answer-correct" : "quiz-answer-incorrect"}>{answer.isCorrect ? "Đúng" : "Chưa đúng"}</span>
                         </div>
-                        {answer.questionPicUrl && <img className="quiz-question-image" src={answer.questionPicUrl} alt="Hình minh họa câu hỏi" />}
-                        <ul className="quiz-answer-options">
+                        {answer.optionsMatchResult && answer.questionPicUrl && <img className="quiz-question-image" src={answer.questionPicUrl} alt="Hình minh họa câu hỏi" />}
+                        {!answer.optionsMatchResult ? <p role="note">Không thể đối chiếu lựa chọn hiện tại với kết quả đã lưu của bé.</p> : <ul className="quiz-answer-options">
                           {answer.options.map((option, optionIndex) => {
                             const isSelected = optionIndex === answer.selectedOptionIndex;
                             const isCorrect = optionIndex === answer.correctOptionIndex;
                             return <li className={`${isSelected ? "is-selected" : ""} ${isCorrect ? "is-correct" : ""}`} key={`${answer.id}-${optionIndex}`}><span>{option}</span>{isSelected && <small>Bé chọn</small>}{isCorrect && <small>Đáp án đúng</small>}</li>;
                           })}
-                        </ul>
+                        </ul>}
                         <p className="quiz-answer-time">Thời gian trả lời: {answer.responseTimeSeconds} giây</p>
                       </li>
                     ))}

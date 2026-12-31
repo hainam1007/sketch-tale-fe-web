@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   BookOpen,
@@ -14,7 +14,15 @@ import "./auth.css";
 import { useAuth } from "../useAuth";
 import { authService, isRealApi } from "../authService";
 import BrandLogo from "../../../components/branding/BrandLogo";
-import { roleHome } from "../../../lib/permissions/roles";
+import { ROLES, roleHome } from "../../../lib/permissions/roles";
+function loginDestination(role, state) {
+  const id = state?.readerId ?? state?.previewId;
+  if (role !== ROLES.PARENT || typeof id !== "string" ||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id) ||
+      id === "00000000-0000-0000-0000-000000000000") return roleHome(role);
+  return state.readerId ? `/parent/library/${id}/read` : `/parent/library?story=${id}`;
+}
+
 const content = {
   login: {
     title: "Đăng nhập",
@@ -32,6 +40,8 @@ const content = {
 export default function AuthPage({ mode }) {
   const { login, status, user } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const formLogin = useRef(false);
   const [searchParams] = useSearchParams();
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(() => mode === "login" && searchParams.get("passwordChanged") === "1" ? "Mật khẩu đã được cập nhật. Đăng nhập lại bằng mật khẩu mới." : "");
@@ -44,9 +54,9 @@ export default function AuthPage({ mode }) {
 
   useEffect(() => {
     if (mode === "login" && status === "authenticated" && user) {
-      navigate(roleHome(user.role), { replace: true });
+      navigate(loginDestination(user.role, formLogin.current ? state : null), { replace: true });
     }
-  }, [mode, navigate, status, user]);
+  }, [mode, navigate, state, status, user]);
 
   async function submit(event) {
     event.preventDefault();
@@ -72,12 +82,13 @@ export default function AuthPage({ mode }) {
     else if (mode === "login") {
       setSubmitting(true);
       try {
-        const user = await login({
+        formLogin.current = true;
+        await login({
           email: values.identifier.trim(),
           password: values.password,
         });
-        navigate(roleHome(user.role), { replace: true });
       } catch (error) {
+        formLogin.current = false;
         setMessageType("error");
         setMessage(error.message);
       } finally {

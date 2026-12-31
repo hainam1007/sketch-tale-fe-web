@@ -1,3 +1,9 @@
+import { adminRuleQuery } from "../services/adminRuleQueries";
+import { useCatalogActions, useCatalogQuery, useCatalogRecovery } from "../useCatalogActions";
+import AdminDialog from "../components/AdminDialog";
+import { moderationStatus } from "../../moderation/services/moderationRuleService";
+import { findModerationDuplicate } from "../../moderation/services/moderationDuplicates";
+import AdminCatalogWarning from "../components/AdminCatalogWarning";
 import AdminStatusButton from "../components/AdminStatusButton";
 import { useState } from "react";
 import {
@@ -24,12 +30,12 @@ const numericValues = {
   status: [0, 1, 2, 3, 4],
   matchType: [0, 1, 2],
   severityLevel: [0, 1, 2, 3],
-  action: [0, 1, 2],
+  action: [0, 1],
 };
 const titles = { charTypes: "Loại nhân vật", prohibitedThemes: "Chủ đề cấm" };
 const fields = {
   charTypes: ["nameVi", "nameEn", "category", "canFly", "canSwim", "imageUrl", "status"],
-  prohibitedThemes: ["name", "description"],
+  prohibitedThemes: ["name", "description", "action"],
 };
 const labels = {
   nameVi: "Tên tiếng Việt", nameEn: "Tên tiếng Anh", category: "Nhóm nhân vật", canFly: "Có thể bay", canSwim: "Có thể bơi", imageUrl: "URL hình ảnh",
@@ -63,12 +69,16 @@ const enumLabels = {
   action: {
     0: "Từ chối nội dung",
     1: "Chuyển kiểm duyệt",
-    2: "Che nội dung",
+
   },
 };
 
+function editLabel(item) {
+  return item.nameVi ? "Sửa mục " + item.nameVi : "Sửa " + (item.name || "mục");
+}
+
 function emptyValues(kind) {
-  return Object.fromEntries(fields[kind].map((field) => [field, ["canFly", "canSwim"].includes(field) ? "false" : ""]));
+  return Object.fromEntries(fields[kind].map((field) => [field, ["canFly", "canSwim"].includes(field) ? "false" : field === "action" ? "0" : ""]));
 }
 
 function valuesFrom(kind, item) {
@@ -79,91 +89,82 @@ function valuesFrom(kind, item) {
 }
 
 export default function AdminModerationCatalogPage({ kind, embedded = false }) {
-  const { user } = useAuth();
+  const { user, sessionGeneration } = useAuth();
+  return <ModerationCatalog key={sessionGeneration + ":" + user.id + ":" + kind} user={user} kind={kind} embedded={embedded} />;
+}
+
+function ModerationCatalog({ user, kind, embedded }) {
   const client = useQueryClient();
-  const queryKey = ["admin-moderation-catalog", user.id, kind];
-  const query = useQuery({
-    queryKey,
-    queryFn: ({ signal }) =>
-      adminModerationCatalogService.list({ kind, signal }),
-  });
+  const options = adminRuleQuery(user.id, kind);
+  const catalog = useCatalogQuery(options);
+  const { query, queryKey } = catalog;
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState(null);
   const [draftOverride, setDraftOverride] = useState(() => emptyValues(kind));
   const [hasDraftEdits, setHasDraftEdits] = useState(false);
-  const [pendingIds, setPendingIds] = useState(() => new Set());
   const [formError, setFormError] = useState("");
   const detail = useQuery({
     queryKey: ["admin-moderation-catalog-item", user.id, kind, editor?.id],
-    queryFn: ({ signal }) =>
-      adminModerationCatalogService.get({ kind, id: editor.id, signal }),
+    queryFn: ({ signal }) => {
+      catalog.checkSession();
+      return adminModerationCatalogService.get({ kind, id: editor.id, signal });
+    },
     enabled: Boolean(editor?.id),
+    ...(options.mock && { networkMode: "always" }),
+    staleTime: 0,
   });
 
-  const draft =
-    editor?.id && detail.data && !hasDraftEdits
-      ? valuesFrom(kind, detail.data)
-      : draftOverride;
+  // A cached result may belong to a previous opening. Preserve only edits from this dialog.
+  const waitingForDetail = Boolean(editor?.id && (!detail.isSuccess || detail.fetchStatus !== "idle"));
+  const draft = editor?.id && !hasDraftEdits
+    ? valuesFrom(kind, waitingForDetail ? null : detail.data)
+    : draftOverride;
   function setDraft(update) {
+    if (!hasDraftEdits && editor.id) setEditor({ ...editor, original: detail.data });
     setHasDraftEdits(true);
     setDraftOverride(typeof update === "function" ? update(draft) : update);
   }
 
-  const toggleMutation = useMutation({
-    mutationFn: ({ item, nextStatus }) =>
-      adminModerationCatalogService.update({
-        kind,
-        id: item.id,
-        payload: {
-          ...item,
-          status: nextStatus === "active" ? 2 : 3,
-        },
-      }),
-    onMutate: ({ item }) =>
-      setPendingIds((current) => new Set(current).add(item.id)),
-    onSettled: (_data, _error, variables) =>
-      setPendingIds((current) => {
-        const next = new Set(current);
-        next.delete(variables.item.id);
-        return next;
-      }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey });
-      await client.invalidateQueries({ queryKey: ["admin-audit", user.id] });
-      client.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
-    },
-  });
+  async function refresh() {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ["admin-moderation-catalog-item", user.id, kind], refetchType: "none" }),
+      client.invalidateQueries({ queryKey }),
+      client.invalidateQueries({ queryKey: ["admin-audit", user.id] }),
+      client.invalidateQueries({ queryKey: ["admin-overview", user.id] }),
+    ]);
+  }
 
+  const {
+    checkRecovery, saveOptions, refreshWrite, toggleConfirmed, acceptCurrent,
+    reload, toggle: toggleMutation, warning, blocked, isActive, canToggle,
+  } = useCatalogActions({
+    ...catalog, kind, service: adminModerationCatalogService, refresh,
+  });
   const save = useMutation({
-    mutationFn: (status) =>
-      editor?.id
-        ? adminModerationCatalogService.update({
-            kind,
-            id: editor.id,
-            payload: { ...toPayload(draft), ...(kind === "prohibitedThemes" ? { status } : {}) },
-          })
-        : adminModerationCatalogService.create({
-            kind,
-            payload: { ...toPayload(draft), ...(kind === "prohibitedThemes" ? { status } : {}) },
-          }),
-    onSuccess: async () => {
+    ...saveOptions,
+    onSuccess: async (result) => {
       setEditor(null);
-      await client.invalidateQueries({ queryKey });
-      await client.invalidateQueries({ queryKey: ["admin-audit", user.id] });
-      client.invalidateQueries({ queryKey: ["wf05-moderation-rules", user.id] });
+      await refreshWrite(result);
     },
   });
+  const recovery = useCatalogRecovery(save, query, checkRecovery);
+  const busy = blocked || save.isPending;
+  const duplicate = Boolean(kind === "prohibitedThemes" && recovery.checkedCreation &&
+    editor && !editor.id && findModerationDuplicate(query.data || [], kind, draft.name));
+
   function openEditor(item) {
+    recovery.clear();
+    toggleMutation.reset();
     setFormError("");
-    setDraftOverride(valuesFrom(kind, item));
+    setDraftOverride(valuesFrom(kind, null));
     setHasDraftEdits(false);
-    setEditor(item || { id: null });
+    setEditor({ id: item?.id ?? null });
     save.reset();
   }
 
   function submit(event) {
     event.preventDefault();
-    if (save.isPending) return;
+    if (busy || duplicate || recovery.uncertain || waitingForDetail) return;
     if ((kind === "charTypes" ? ["nameVi", "nameEn"] : ["name"]).some((field) => !draft[field]?.trim())) {
       setFormError("Nhập tên trước khi lưu.");
       return;
@@ -173,7 +174,7 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
         (field) => enumFields.includes(field) && draft[field] === "",
       )
     ) {
-      setFormError("Chọn giá trị enum cho tất cả các trường bắt buộc.");
+      setFormError("Chọn đầy đủ các mục bắt buộc.");
       return;
     }
     if (
@@ -188,7 +189,13 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
       return;
     }
     setFormError("");
-    save.mutate(event.nativeEvent.submitter?.value === "draft" ? 0 : 2);
+    recovery.clear();
+    const status = event.nativeEvent.submitter?.value === "draft" ? 0 : 2;
+    save.mutate({
+      id: editor.id,
+      original: editor.original ?? detail.data,
+      payload: { ...toPayload(draft), ...(kind === "prohibitedThemes" ? { status } : {}) },
+    });
   }
 
   if (query.isLoading)
@@ -219,11 +226,15 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
           <h1>{titles[kind]}</h1>
         </div>
         <div className="admin-page-heading-actions">
-          <AdminRefreshButton onClick={() => query.refetch()} isRefreshing={query.isFetching} />
+          <AdminRefreshButton onClick={reload} isRefreshing={query.isFetching} disabled={query.isPaused || save.isPending || toggleMutation.isPending} />
         </div>
       </div>
       )}
 
+      {options.mock && (
+        <p className="workspace-muted">Danh mục dùng dữ liệu mẫu. Thay đổi chỉ lưu trên trình duyệt này.</p>
+      )}
+      <AdminCatalogWarning warning={warning} retry={embedded ? reload : null} reading={query.fetchStatus !== "idle"} acceptCurrent={acceptCurrent} />
       <section className="admin-filter-panel">
         <div className="admin-filter-title">
           <label className="admin-search">
@@ -234,17 +245,18 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
-          <strong>{items.length} mục</strong>
+          {query.data && <strong>{items.length} mục</strong>}
           <button
             className="workspace-button"
             type="button"
+            disabled={busy}
             onClick={() => openEditor(null)}
           >
             <Plus size={16} aria-hidden="true" /> Thêm mục
           </button>
         </div>
       </section>
-      {items.length ? (
+      {query.isPaused && !query.data ? null : items.length ? (
         <div className="admin-users-table-wrap">
           <table className="admin-users-table">
             <caption className="sr-only">Danh sách {titles[kind]}</caption>
@@ -260,7 +272,12 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
               {items.map((item) => (
                 <tr key={item.id}>
                   <td>
-                    <strong className="admin-catalog-primary">{item.nameVi || item.name || "Chưa đặt tên"}</strong>
+                    <div className="admin-keyword-cell">
+                      <strong className="admin-catalog-primary">{item.nameVi || item.name || "Chưa đặt tên"}</strong>
+                      {kind === "prohibitedThemes" && (
+                        <small>{[0, 1].includes(item.action) ? enumLabels.action[item.action] : "Chưa xác định cách xử lý"}</small>
+                      )}
+                    </div>
                   </td>
                   <td>
                     <span className="admin-table-desc" title={item.description}>
@@ -285,18 +302,20 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
                       <button
                         className="admin-icon-btn"
                         type="button"
-                        title={`Sửa ${item.name || "mục"}`}
-                        aria-label={`Sửa ${item.name || "mục"}`}
+                        title={editLabel(item)}
+                        aria-label={editLabel(item)}
                         onClick={() => openEditor(item)}
-                        disabled={item.status === 1}
+                        disabled={busy || Number(item.status) === 1 ||
+                          (kind === "prohibitedThemes" && (moderationStatus(item) === null || ![0, 1].includes(item.action)))}
                       >
                         <PencilSimple size={16} aria-hidden="true" />
                       </button>
                       <AdminStatusButton
-                        active={item.status === 2}
+                        active={isActive(item)}
                         name={item.nameVi || item.name || "mục"}
-                        disabled={pendingIds.has(item.id) || ![2, 3].includes(Number(item.status))}
-                        onChange={() => toggleMutation.mutate({ item, nextStatus: item.status === 2 ? "disabled" : "active" })}
+                        disabled={busy || !canToggle(item) ||
+                          (kind === "prohibitedThemes" && (moderationStatus(item) === null || ![0, 1].includes(item.action)))}
+                        onChange={() => toggleMutation.mutate(item)}
                       />
                     </div>
                   </td>
@@ -319,13 +338,13 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
           }
         />
       )}
-      {(toggleMutation.isError || save.isError) && (
+      {toggleMutation.isError && !warning && (
         <p className="admin-mutation-error" role="alert">
           <WarningCircle size={16} aria-hidden="true" />{" "}
-          {(toggleMutation.error || save.error).message}
+          {toggleMutation.error.message}
         </p>
       )}
-      {toggleMutation.isSuccess && (
+      {toggleConfirmed && !warning && !query.isFetching && (
         <p className="workspace-inline-success" role="status">
           Đã cập nhật trạng thái mục.
         </p>
@@ -335,9 +354,13 @@ export default function AdminModerationCatalogPage({ kind, embedded = false }) {
           kind={kind}
           editor={editor}
           detail={detail}
+          detailUnavailable={waitingForDetail}
           draft={draft}
           setDraft={setDraft}
           save={save}
+          recovery={recovery}
+          duplicate={duplicate}
+          busy={busy}
           formError={formError}
           onClose={() => setEditor(null)}
           onSubmit={submit}
@@ -352,139 +375,156 @@ function ModerationCatalogEditor({
   kind,
   editor,
   detail,
+  detailUnavailable,
   draft,
   setDraft,
   save,
+  recovery,
+  duplicate,
+  busy,
   formError,
   onClose,
   onSubmit,
 }) {
-  const detailUnavailable = Boolean(
-    editor.id && (!detail.isSuccess || detail.isFetching),
-  );
   return (
-    <div className="admin-overlay" role="presentation">
-      <section
-        className="admin-editor-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="moderation-editor-title"
-      >
-        <div className="admin-dialog-heading">
-          <div>
-            <h2 id="moderation-editor-title">
-              {editor.id ? "S\u1eeda m\u1ee5c" : "Th\u00eam m\u1ee5c"}
-            </h2>
-          </div>
-          <button
-            className="icon-button"
-            type="button"
-            aria-label="Đóng biểu mẫu"
-            onClick={onClose}
-            disabled={save.isPending}
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+    <AdminDialog
+      className="admin-editor-panel"
+      labelledBy="moderation-editor-title"
+      onClose={() => { if (!save.isPending && !recovery.reading) onClose(); }}
+    >
+      <div className="admin-dialog-heading">
+        <div>
+          <h2 id="moderation-editor-title">
+            {editor.id ? "S\u1eeda m\u1ee5c" : "Th\u00eam m\u1ee5c"}
+          </h2>
         </div>
-        {editor.id && detail.isFetching && (
-          <p role="status">Đang tải bản ghi mới nhất…</p>
-        )}
-        {editor.id && detail.isError && (
-          <p className="admin-mutation-error" role="alert">
-            Không tải được bản ghi mới nhất: {detail.error.message}{" "}
-            <button
-              type="button"
-              className="workspace-button workspace-button-quiet"
-              onClick={() => detail.refetch()}
-            >
-              Thử lại
+        <button
+          className="icon-button"
+          type="button"
+          aria-label="Đóng biểu mẫu"
+          onClick={onClose}
+          disabled={save.isPending || recovery.reading}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
+      {editor.id && detail.isPaused && (
+        <p role="status">Đang chờ kết nối để tải bản ghi mới nhất…</p>
+      )}
+      {editor.id && detail.isFetching && (
+        <p role="status">Đang tải bản ghi mới nhất…</p>
+      )}
+      {editor.id && detail.isError && (
+        <p className="admin-mutation-error" role="alert">
+          Không tải được bản ghi mới nhất: {detail.error.message}{" "}
+          <button
+            type="button"
+            className="workspace-button workspace-button-quiet"
+            onClick={() => detail.refetch()}
+          >
+            Thử lại
+          </button>
+        </p>
+      )}
+      <form onSubmit={onSubmit}>
+        <fieldset
+          className="admin-editor-fields"
+          disabled={busy || recovery.uncertain || detailUnavailable}
+        >
+          <legend className="sr-only">{titles[kind]}</legend>
+          {fields[kind].map((field) => (
+            <label className="admin-catalog-field" key={field}>
+              <span>
+                {labels[field]}
+                {(field === "name" || enumFields.includes(field)) && " *"}
+              </span>
+              {["canFly", "canSwim"].includes(field) ? (
+                <select value={draft[field]} onChange={(event) => setDraft((current) => ({ ...current, [field]: event.target.value }))}>
+                  {editor.id && draft[field] === "" && <option value="">Chưa xác định</option>}
+                  <option value="false">Không</option><option value="true">Có</option>
+                </select>
+              ) : field === "description" ? (
+                <textarea
+                  value={draft[field]}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      [field]: event.target.value,
+                    }))
+                  }
+                />
+              ) : enumFields.includes(field) ? (
+                <select
+                  value={draft[field]}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      [field]: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="">Chọn {labels[field].toLowerCase()}</option>
+                  {numericValues[field].map((code) => (
+                    <option value={code} key={code}>
+                      {enumLabels[field]?.[code] || code}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  required={field === "name"}
+                  value={draft[field]}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      [field]: event.target.value,
+                    }))
+                  }
+                />
+              )}
+            </label>
+          ))}
+        </fieldset>
+        {save.isError && <p className="admin-mutation-error" role="alert">{save.error.message}</p>}
+        {duplicate ? (
+          <p className="admin-field-error" role="alert">
+            Chủ đề đã có trong danh sách. Hãy đóng biểu mẫu để kiểm tra mục đó hoặc nhập tên khác.
+          </p>
+        ) : recovery.message && <p role="status">{recovery.message}</p>}
+        {recovery.uncertain && (
+          <>
+            <p>Kết quả chưa xác định. Hãy tải lại danh sách để tránh ghi trùng.</p>
+            <button type="button" className="workspace-button workspace-button-quiet"
+              disabled={recovery.reading} onClick={recovery.reconcile}>
+              Tải danh sách để đối chiếu
             </button>
+          </>
+        )}
+        {formError && (
+          <p className="admin-field-error" role="alert">
+            {formError}
           </p>
         )}
-        <form onSubmit={onSubmit}>
-          <fieldset
-            className="admin-editor-fields"
-            disabled={save.isPending || detailUnavailable}
+        <div className="admin-dialog-actions">
+          {kind !== "prohibitedThemes" && <button
+            className="workspace-button workspace-button-quiet"
+            type="button"
+            onClick={onClose}
+            disabled={save.isPending || recovery.reading}
           >
-            <legend className="sr-only">{titles[kind]}</legend>
-            {fields[kind].map((field) => (
-              <label className="admin-catalog-field" key={field}>
-                <span>
-                  {labels[field]}
-                  {(field === "name" || enumFields.includes(field)) && " *"}
-                </span>
-                {["canFly", "canSwim"].includes(field) ? (
-                  <select value={draft[field]} onChange={(event) => setDraft((current) => ({ ...current, [field]: event.target.value }))}>
-                    <option value="false">Không</option><option value="true">Có</option>
-                  </select>
-                ) : field === "description" ? (
-                  <textarea
-                    value={draft[field]}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        [field]: event.target.value,
-                      }))
-                    }
-                  />
-                ) : enumFields.includes(field) ? (
-                  <select
-                    value={draft[field]}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        [field]: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">Chọn {labels[field].toLowerCase()}</option>
-                    {numericValues[field].map((code) => (
-                      <option value={code} key={code}>
-                        {enumLabels[field]?.[code] || code}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    required={field === "name"}
-                    value={draft[field]}
-                    onChange={(event) =>
-                      setDraft((current) => ({
-                        ...current,
-                        [field]: event.target.value,
-                      }))
-                    }
-                  />
-                )}
-              </label>
-            ))}
-          </fieldset>
-          {formError && (
-            <p className="admin-field-error" role="alert">
-              {formError}
-            </p>
-          )}
-          <div className="admin-dialog-actions">
-            {kind !== "prohibitedThemes" && <button
-              className="workspace-button workspace-button-quiet"
-              type="button"
-              onClick={onClose}
-              disabled={save.isPending}
-            >
-              Hủy
-            </button>}
-            {kind === "prohibitedThemes" && <button className="workspace-button workspace-button-quiet" type="submit" value="draft" disabled={save.isPending || detailUnavailable}>Lưu nháp</button>}
-            <button
-              className="workspace-button"
-              type="submit"
-              disabled={save.isPending || detailUnavailable}
-            >
-              {save.isPending ? "Đang lưu…" : kind === "prohibitedThemes" ? "Áp dụng" : "Lưu"}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+            Hủy
+          </button>}
+          {kind === "prohibitedThemes" && <button className="workspace-button workspace-button-quiet" type="submit" value="draft" disabled={busy || duplicate || recovery.uncertain || detailUnavailable}>Lưu nháp</button>}
+          <button
+            className="workspace-button"
+            type="submit"
+            disabled={busy || duplicate || recovery.uncertain || detailUnavailable}
+          >
+            {save.isPending ? "Đang lưu…" : kind === "prohibitedThemes" ? "Áp dụng" : "Lưu"}
+          </button>
+        </div>
+      </form>
+    </AdminDialog>
   );
 }
 

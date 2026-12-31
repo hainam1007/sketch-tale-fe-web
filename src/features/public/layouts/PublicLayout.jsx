@@ -74,6 +74,9 @@ export default function PublicLayout() {
           hidden={!open}
         >
           {[
+            [landing ? "#features" : "/#features", "Cách hoạt động"],
+            [landing ? "#stories" : "/#stories", "Kệ truyện"],
+            [landing ? "#pricing" : "/#pricing", "Gói sử dụng"],
             [authLink, authLabel],
           ].map(([to, label]) =>
             landing && to.startsWith("#") ? (

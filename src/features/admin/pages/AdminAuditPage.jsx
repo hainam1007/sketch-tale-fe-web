@@ -3,7 +3,7 @@ import {
   ShieldCheck,
   X,
 } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
@@ -19,6 +19,10 @@ const ranges = [
   ["30d", "30 ngày gần đây"],
   ["all", "Tất cả thời gian"],
 ];
+
+const vietnamDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit",
+});
 
 function parseAuditTime(value) {
   if (!value) return 0;
@@ -62,13 +66,18 @@ function normalizeRoleForFilter(role) {
 
 export default function AdminAuditPage() {
   const { user } = useAuth();
+  return <AuditResults key={user.id} user={user} />;
+}
+
+function AuditResults({ user }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selected, setSelected] = useState(null);
   const activeSearch = searchParams.get("search") || searchParams.get("value") || "";
-  const [searchDraft, setSearchDraft] = useState(activeSearch);
-  useEffect(() => setSearchDraft(activeSearch), [activeSearch]);
+
   const rawPage = Number(searchParams.get("page"));
   const requestedRange = searchParams.get("range");
+  const day = searchParams.get("day") || "";
+  const keyword = searchParams.get("keyword") || "";
   const filters = {
     role: searchParams.get("role") || "all",
     range: ranges.some(([value]) => value === requestedRange)
@@ -96,6 +105,7 @@ export default function AdminAuditPage() {
   function updateFilter(key, value) {
     const next = new URLSearchParams(searchParams);
     next.delete("pageSize");
+    if (key === "range") next.delete("day");
     const isDefault =
       (key === "role" && value === "all") ||
       (key === "range" && value === "30d") ||
@@ -117,16 +127,17 @@ export default function AdminAuditPage() {
       />
     );
 
-  const rows = Array.isArray(auditQuery.data) ? auditQuery.data : [];
+  const rows = auditQuery.data?.items ?? [];
+  const partial = auditQuery.data?.partial;
   const cutoff =
     filters.range === "all"
       ? 0
-      : Date.now() - (filters.range === "7d" ? 7 : 30) * 24 * 60 * 60 * 1000;
+      : auditQuery.dataUpdatedAt - (filters.range === "7d" ? 7 : 30) * 24 * 60 * 60 * 1000;
 
   const filtered = rows.filter((item) => {
     const createdAt = parseAuditTime(item.createdAt);
     const searchTarget = `${item.actorName || ""} ${item.actorEmail || ""} ${item.createBy || ""} ${item.action || ""} ${item.entityName || ""} ${item.primaryKey || ""}`.toLowerCase();
-    const q = filters.search.trim().toLowerCase();
+    const q = keyword.trim().toLowerCase();
 
     const matchesRole =
       filters.role === "all" || normalizeRoleForFilter(item.actorRole) === filters.role;
@@ -134,7 +145,8 @@ export default function AdminAuditPage() {
     const matchesRange = filters.range === "all" || (Number.isFinite(createdAt) && createdAt >= cutoff);
     const matchesSearch = !q || searchTarget.includes(q);
 
-    return matchesRole && matchesRange && matchesSearch;
+    const matchesDay = !day || (createdAt > 0 && vietnamDate.format(createdAt) === day);
+    return matchesRole && matchesRange && matchesSearch && matchesDay;
   });
 
   const total = filtered.length;
@@ -149,8 +161,11 @@ export default function AdminAuditPage() {
       currentPage * filters.pageSize,
     );
 
-  const detail = detailQuery.data
-    ? { ...selected, ...detailQuery.data }
+  const record = detailQuery.isError ? null : detailQuery.data;
+  const actorChanged = record && selected &&
+    String(record.createBy ?? "").toLowerCase() !== String(selected.createBy ?? "").toLowerCase();
+  const detail = record && !actorChanged
+    ? { ...record, actorName: selected?.actorName, actorEmail: selected?.actorEmail, actorRole: selected?.actorRole }
     : selected;
 
   return (
@@ -170,12 +185,14 @@ export default function AdminAuditPage() {
       </div>
 
       <form
+        id="audit-filters"
         className="audit-filter-panel audit-filter-panel-search"
         aria-label="Bộ lọc nhật ký thao tác"
         onSubmit={(event) => {
           event.preventDefault();
-          const term = searchDraft.trim();
+          const term = event.currentTarget.elements.namedItem("term").value.trim();
           const next = new URLSearchParams(searchParams);
+          next.delete("keyword");
           next.delete("scope");
           next.delete("value");
           next.delete("page");
@@ -190,8 +207,9 @@ export default function AdminAuditPage() {
             <MagnifyingGlass size={17} aria-hidden="true" />
             <input
               aria-label="Tìm theo tên, email hoặc đối tượng"
-              value={searchDraft}
-              onChange={(event) => setSearchDraft(event.target.value)}
+              name="term"
+              key={activeSearch}
+              defaultValue={activeSearch}
               placeholder="Tìm theo tên, email hoặc đối tượng..."
             />
           </div>
@@ -200,6 +218,23 @@ export default function AdminAuditPage() {
           Tìm kiếm
         </button>
         <div className="audit-filter-secondary">
+          <label>
+            <span>Ngày cụ thể (giờ Việt Nam)</span>
+            <input type="date" aria-label="Ngày cụ thể audit" value={day} onChange={event => {
+              const next = new URLSearchParams(searchParams);
+              next.delete("page");
+              if (event.target.value) {
+                next.set("day", event.target.value);
+                next.set("range", "all");
+              } else next.delete("day");
+              setSearchParams(next, { replace: true });
+            }} />
+          </label>
+          <label>
+            <span>Tìm trong kết quả</span>
+            <input type="search" aria-label="Tìm trong kết quả" disabled={!activeSearch} value={keyword}
+              onChange={event => updateFilter("keyword", event.target.value)} />
+          </label>
           <label>
             <span>Vai trò người thực hiện</span>
             <select
@@ -241,13 +276,18 @@ export default function AdminAuditPage() {
               className="workspace-button workspace-button-quiet"
               type="button"
               onClick={() => {
-                setSearchDraft("");
+                document.getElementById("audit-filters")?.reset();
                 setSearchParams({});
               }}
             >
               Xóa bộ lọc
             </button>
         </div>
+        {auditQuery.isError ? (
+          <p role="alert">Làm mới thất bại. Đang hiển thị kết quả đã tải trước đó.</p>
+        ) : partial && (
+          <p role="alert">Kết quả chưa đầy đủ vì một số nguồn dữ liệu không tải được. Hãy làm mới để thử lại.</p>
+        )}
         {items.length ? (
           <>
             <div className="admin-users-table-wrap">
@@ -297,7 +337,7 @@ export default function AdminAuditPage() {
                           {item.entityName || "Dữ liệu hệ thống"}
                         </strong>
                       </td>
-                    <td><button type="button" className="workspace-button workspace-button-quiet" onClick={() => setSelected(item)}>Xem</button></td>
+                    <td><button type="button" className="workspace-button workspace-button-quiet" onClick={event => { event.currentTarget.focus(); setSelected(item); }}>Xem</button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -335,8 +375,8 @@ export default function AdminAuditPage() {
         ) : (
           <div className="workspace-state workspace-state-empty">
             <ShieldCheck size={29} aria-hidden="true" />
-            <strong>{filters.search ? "Không có thao tác phù hợp" : "Tra cứu nhật ký thao tác"}</strong>
-            <p>{filters.search ? "Thử đổi vai trò, khoảng thời gian hoặc nội dung tìm kiếm." : "Nhập tên, email hoặc đối tượng để tìm nhật ký. Chưa tải nhật ký nào."}</p>
+            <strong>{partial ? "Chưa thể xác nhận kết quả" : filters.search ? "Không có thao tác phù hợp" : "Tra cứu nhật ký theo phạm vi"}</strong>
+            <p>{partial ? "Hãy thử tải lại nhật ký." : filters.search ? "Thử đổi vai trò, khoảng thời gian hoặc nội dung tìm kiếm." : "Nhập tên, email hoặc đối tượng để tìm nhật ký. Chưa tải nhật ký nào."}</p>
           </div>
         )}
       </section>
@@ -361,8 +401,9 @@ export default function AdminAuditPage() {
             </button>
           </div>
           {detailQuery.isFetching && <p role="status">Đang tải chi tiết…</p>}
+          {actorChanged && <p role="alert">Người thực hiện không khớp. Đang hiển thị dữ liệu từ danh sách.</p>}
           {detailQuery.isError && (
-            <p role="alert">{detailQuery.error.message}</p>
+            <p role="alert">{detailQuery.error.message} Đang hiển thị dữ liệu từ danh sách.</p>
           )}
           <dl className="audit-detail-meta">
             <div>

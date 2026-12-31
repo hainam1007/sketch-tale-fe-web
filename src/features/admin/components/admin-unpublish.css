@@ -1,0 +1,77 @@
+.admin-unpublish {
+  max-width: 100%;
+  min-width: 0;
+}
+.admin-unpublish > [role="alert"] {
+  max-width: 30ch;
+  color: #9b2525;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.admin-unpublish dialog {
+  margin: auto;
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid #e6dfd3;
+  border-radius: 20px;
+  color: #14294a;
+  background: white;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: 0 20px 80px #071a3633;
+}
+.admin-unpublish dialog::backdrop {
+  background: #09183385;
+}
+.admin-unpublish dialog h2 {
+  margin: 0 0 12px;
+  font-size: 1.35rem;
+}
+.admin-unpublish dialog p {
+  margin: 12px 0;
+  line-height: 1.55;
+  color: #465570;
+}
+.admin-unpublish dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.admin-report-unpublish {
+  padding: 16px;
+  border: 1px solid #eadfd8;
+  border-radius: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.admin-report-unpublish strong {
+  overflow-wrap: anywhere;
+}
+.content-story-actions:has(.admin-unpublish) {
+  flex-wrap: wrap;
+}
+
+.admin-unpublish .workspace-button-danger {
+  color: #a02236;
+  background: #fff5f5;
+  border: 1px solid #e5a9b0;
+  box-shadow: none;
+}
+.admin-unpublish dialog .workspace-button-danger,
+.admin-unpublish .workspace-button-danger:hover:not(:disabled) {
+  color: white;
+  background: #ad293b;
+  border-color: #ad293b;
+}
+.admin-unpublish button:focus-visible {
+  outline: 3px solid #1b678a;
+  outline-offset: 3px;
+}

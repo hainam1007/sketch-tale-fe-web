@@ -2,6 +2,12 @@
 
 # Story editor — Đặc tả UI/UX và tiêu chí nghiệm thu
 
+## 30/12/2026 · Chế độ Rẽ nhánh
+
+Giữ header, rail và trang đang chọn. Tạm dừng phát, ẩn timeline và dải trang. Vùng giữa hiển thị bản đồ trái sang phải hoặc danh sách. Bảng bên phải rộng 340–394 px, chuyển thành ngăn nổi khi vùng làm việc hẹp. Thẻ có ảnh dựng từ trang, cờ, kết thúc, số lựa chọn, dấu cảnh báo, viền vàng khi chọn và viền đứt khi chưa kết nối. Dấu cộng hỗ trợ kéo hoặc nhấn. Vị trí thủ công chỉ nằm trong localStorage theo tài khoản và truyện.
+
+Nối nhanh liệt kê thay đổi và phần giữ nguyên trước khi ghi. Luồng thử đọc không lưu tiến độ. Cảnh báo đường đi theo kỹ năng tách khỏi kiểm tra xuất bản. Máy chủ vẫn kiểm tra lại khi phát hành.
+
 Ngày cập nhật: 19/10/2026. Trạng thái: đặc tả đề xuất còn backlog; một phần editor đã được triển khai nhưng chưa nghiệm thu giao diện chạy thật. API slot chỉ lưu field được backend hỗ trợ; timeline, animation và field mở rộng tiếp tục dùng mock/overlay. Xem [báo cáo tích hợp](../api/CONTRACTS.md).
 
 Tài liệu chi tiết cho [kế hoạch Canva + animation](STORY_EDITOR_ANIMATION.md). Khi khác nhau về tương tác editor, dùng tài liệu này; yêu cầu nghiệp vụ/quyền/API vẫn theo contract hiện có. Các chức năng và thông số dưới đây là mục tiêu, không phải mô tả những gì code đã hỗ trợ.
@@ -379,3 +385,27 @@ Biên bản mỗi lỗi: ID, viewport/browser, fixture, bước tái hiện, mon
 - CSS editor có scope riêng; gom token/rule có chủ đích, kiểm tra computed styles thay vì thêm override cuối file mãi.
 
 Chỉ cập nhật tài liệu trong lần này. Các màn hình thiết kế, code và bằng chứng kiểm thử kể trên là đầu ra phải làm ở giai đoạn triển khai, chưa được tạo hoặc nghiệm thu bởi việc viết đặc tả.
+
+## 30/12/2026 · Kiểm tra workspace dựng truyện
+
+Đối chiếu mã FE đang làm việc với fixture Chromium. Đây là đánh giá giao diện và hành vi kỹ thuật, chưa phải kết quả phỏng vấn tác giả hoặc thử nghiệm với trẻ.
+
+| Ưu tiên | Quan sát ban đầu | Cách xử lý và tiêu chí bảo toàn |
+|---|---|---|
+| P0 | Đổi sang sơ đồ tháo toàn bộ inspector, có thể mất bản nháp từ vựng hoặc câu hỏi. Lưu thay đổi lời kể có thể thay bản thu. | Giữ inspector trong cây React, ẩn khi rẽ nhánh. Dừng phát và giữ lựa chọn trang. Giữ cảnh báo trước khi thay lời kể, kiểm tra xung đột và đọc lại. Không tự gửi lại mutation chưa rõ kết quả. |
+| P1 | 1366 × 768, timeline cố định 216 px. Cảnh 16:9 chỉ cao khoảng 318 px với một track. Thuộc tính nhân vật nằm dưới kho ảnh. | Mặc định 156 px trên desktop, kéo thay đổi, hỗ trợ bàn phím và chế độ tập trung. Ảnh cùng fixture cho cảnh cao khoảng 378 px. Đưa thuộc tính lên đầu, giữ kéo, xoay, đổi lớp, lật và menu chuột phải. |
+| P1 | Dải trang thiếu số trực quan. Tác giả truyện dài phải cuộn nhiều. | Đánh số, mở lưới theo yêu cầu, tự cuộn tới trang hiện hành, giữ reorder theo ID kể cả trang ẩn. Tạo và xếp lại là hai lần ghi độc lập, không hứa hoàn tác. |
+| P1 | Chọn clip phụ đề khi đang mở Từ vựng có thể vẫn thấy form từ vựng. Dữ liệu chọn từ cũ có thể đi theo sang trang khác. | Chuyển đúng tab khi chọn clip, xóa vùng chọn tạm khi chuyển trang. Kiểm tra cụm từ trong RawText theo contract cũ. Không tự gán occurrence cho từ lặp. |
+| P1 | Một thay đổi đồng hồ phát làm component cha chạy lại. | Đồng hồ phát chỉ báo cho renderer, timeline, bảng chuyển động và câu đang chạy. Giữ dọn audio khi dừng, đổi trang và mở sơ đồ. |
+| P2 | Demo ngang hàng xuất bản, thiếu phím tắt, trạng thái mất kết nối và tóm tắt xuất bản. | Gom thao tác phụ, báo trạng thái trình duyệt, tóm tắt sau khi lưu và giữ preflight graph. Không dùng bộ kiểm tra cục bộ thay kết quả Backend. |
+
+Cần giữ các luồng chọn và tải ảnh, thay lời kể, nhập SRT, nghe thử TTS theo yêu cầu, tạo vai, gắn slot, sửa đường đi, quiz, từ vựng, mô phỏng nhánh, xem thử chỉ đọc, khôi phục draft và xuất bản. Kiểm tra bằng tests/content-integration.spec.js với playwright.studio.config.js. Ảnh đặt tại artifacts/studio. Tách biệt fixture ảnh thật từ public/images với benchmark dùng URL media bị chặn.
+
+Giới hạn còn lại gồm chưa có nhân bản trang kèm ID mới cho slot, quiz và lựa chọn, chưa có khóa đối tượng liên phiên, chưa đo tải media qua mạng thực và chưa xác minh tương đương Mobile bằng thiết bị. Thời gian phụ đề là gợi ý và không phải timestamp Azure.
+
+### Kiểm thử bổ sung ngày 30/12
+
+- Ảnh phụ dùng imageObjects của Composition v1. Kiểm tra thêm từ kho, tải tệp, di chuyển, lưu, tải lại, nhân bản và xóa. Khi kiểm thử phím tắt sau khi tải lại, chờ giao diện xác nhận chọn ảnh bằng nút Nhân bản.
+- Phụ đề trên cảnh ưu tiên trường đang sửa. null dùng lời kể gốc, mảng rỗng ẩn phụ đề, trường không có thì đọc composition. Kiểm tra ranh giới hai câu và dữ liệu cũ bằng Node và Chromium.
+- Bộ lọc hiệu ứng dùng các thuộc tính của 20 preset hiện có. Chọn clip trên dòng thời gian cập nhật đối tượng trước khi đặt clip đang sửa. Mở trang thiếu lời đọc từ hộp xác nhận là thao tác quay về chỉnh sửa.
+- Dùng playwright.studio-mock.config.js cho hành trình từ tạo đến xuất bản giả lập và media. Dùng playwright.studio.config.js cho adapter thật với API chặn bằng fixture. Ảnh xem trước quiz và hộp xác nhận ở 1366 × 768 cho thấy câu hỏi, đáp án và các nút đều nằm trong khung. Mock không thu thập nhóm tuổi nên hiển thị Chưa rõ nhóm tuổi.

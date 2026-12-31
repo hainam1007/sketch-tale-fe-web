@@ -57,6 +57,25 @@
 .admin-catalog-td-actions { text-align: center; white-space: nowrap; width: 110px; }
 .admin-catalog-action-group { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 
+.admin-catalog-warning[role="alert"] {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #74400c;
+  padding: 10px 14px;
+  background: #fff6e0;
+  border-radius: 10px;
+}
+.admin-catalog-warning button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 6px;
+  cursor: pointer;
+}
+.admin-catalog-warning button:disabled { opacity: .6; cursor: wait; }
 .admin-refresh-note { margin: -3px 2px 9px; color: #7a818b; font-size: 11px; }
 .admin-overlay { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: 18px; background: rgb(20 25 33 / .43); }
 .admin-editor-panel { width: min(640px, 100%); max-height: min(840px, calc(100dvh - 36px)); overflow: auto; padding: 23px; border: 1px solid #e4e1d8; border-radius: 15px; background: #fff; box-shadow: 0 18px 55px rgb(27 31 39 / .2); }
@@ -1079,3 +1098,5 @@
   .admin-report-actions-buttons .workspace-button,
   .admin-report-decision-field textarea { transition: none; }
 }
+
+.workspace-app-admin .audit-filter-secondary input { min-width: 0; width: 100%; min-height: 43px; box-sizing: border-box; padding: 0 12px; border: 1px solid #ccd5df; border-radius: 12px; background: white; color: #18334e; font: inherit; font-size: 14px; }

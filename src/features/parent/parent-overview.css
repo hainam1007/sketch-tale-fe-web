@@ -133,3 +133,29 @@
  .parent-live-form .parent-form-actions > span { flex: 0 0 100%; width: 100%; }
  .parent-entry-page .workspace-page-heading p:not(.workspace-eyebrow) { white-space: normal; }
 }
+.parent-child-success-toast {
+  position: fixed;
+  z-index: 1100;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 16px 20px;
+  border: 1px solid #b8d9c3;
+  border-radius: 14px;
+  background: #f2fbf5;
+  color: #24663c;
+  box-shadow: 0 8px 30px #153c2420;
+}
+.parent-child-success-toast > svg { flex-shrink: 0; }
+.parent-child-success-toast button {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

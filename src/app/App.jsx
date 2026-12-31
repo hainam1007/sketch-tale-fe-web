@@ -39,6 +39,9 @@ const ParentPlanPage = lazy(() => import("../features/parent/pages/ParentPlanPag
 const ParentPaymentReturnPage = lazy(() => import("../features/parent/pages/ParentPaymentReturnPage"));
 const ChildExportsPage = lazy(() => import("../features/parent/pages/ChildExportsPage"));
 const ParentLibraryPage = lazy(() => import("../features/parent/pages/ParentLibraryPage"));
+const FamilyReleasePage = lazy(() => import("../features/parent/pages/FamilyReleasePage"));
+const FamilyEditorPage = lazy(() => import("../features/parent/pages/FamilyEditorPage"));
+const FamilyPreviewPage = lazy(() => import("../features/parent/pages/FamilyPreviewPage"));
 const ParentStoryReaderPage = lazy(() => import("../features/parent/pages/ParentStoryReaderPage"));
 const ParentContentReportsPage = lazy(() => import("../features/parent/pages/ParentContentReportsPage"));
 const ProfilePage = lazy(() => import("../features/profile/pages/ProfilePage"));
@@ -112,6 +115,9 @@ function RouteEffects() {
     const frame = requestAnimationFrame(() => {
       if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
       else {
+        // A form may already have received focus between navigation and this frame.
+        const active = document.activeElement;
+        if (active?.matches("input, textarea, select, [contenteditable=true], [data-library-control]") || active?.closest("dialog[open]")) return;
         window.scrollTo(0, 0);
         document.getElementById("main")?.focus({ preventScroll: true });
       }
@@ -170,6 +176,9 @@ const router = createBrowserRouter(createRoutesFromElements(
           <Route path="parent/plan" element={<ParentPlanPage />} />
           <Route path="parent/checkout" element={<Navigate to="/parent/plan" replace />} />
           <Route path="parent/exports" element={<ParentUnavailableFeature title="Xuất truyện" />} />
+          <Route path="parent/custom-stories/:storyId/release" element={<FamilyReleasePage />} />
+          <Route path="parent/custom-stories/:storyId/edit" element={<FamilyEditorPage />} />
+          <Route path="parent/custom-stories/:storyId/preview" element={<FamilyPreviewPage />} />
           <Route path="parent/library" element={<ParentLibraryPage />} />
           <Route path="parent/library/:storyId/read" element={<ParentStoryReaderPage />} />
           <Route path="parent/content-reports" element={<ParentContentReportsPage />} />
