@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
 import { queryKeys } from "../../../lib/api/queryKeys";
+import { createParentSessionGuard } from "../services/parentSession";
 import { parentApprovalService } from "../services/parentApprovalService";
 
 const statusLabels = { pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Đã từ chối" };
@@ -14,7 +15,8 @@ export default function ParentApprovalsLive({ child, userId }) {
 
 function ApprovalInbox({ child, userId }) {
   const queryClient = useQueryClient();
-  const decisionLock = useRef(false);
+  const reviewRequest = useRef(null);
+  const [checkSession] = useState(createParentSessionGuard);
   const [acceptedIds, setAcceptedIds] = useState([]);
   const [searchParams, setSearchParams] = useSearchParams();
   const status = "pending";
@@ -24,7 +26,25 @@ function ApprovalInbox({ child, userId }) {
     queryFn: ({ signal }) => parentApprovalService.list({ childId: child.id, status, signal }),
   });
   const mutation = useMutation({
-    mutationFn: ({ characterId, nextStatus }) => parentApprovalService.updateStatus({ characterId, status: nextStatus }),
+    retry: false,
+    mutationFn: async ({ characterId, nextStatus, reviewed, signal }) => {
+      checkSession();
+      const latest = await parentApprovalService.get({ characterId, childId: child.id, signal });
+      signal.throwIfAborted();
+      checkSession();
+      const changed = ["characterName", "characterImageUrl", "originalDrawingImageUrl", "characterTypeName"]
+        .some(field => latest[field] !== reviewed[field]);
+      const pending = normalizeStatus(latest.parentApprovalStatus) === "pending";
+      if (!pending || changed) {
+        if (!pending) {
+          void queryClient.invalidateQueries({ queryKey: ["child-approvals", userId, child.id] });
+          void queryClient.invalidateQueries({ queryKey: ["parent-child-characters", userId, child.id] });
+        }
+        queryClient.setQueryData([...queryKeys.childApproval(userId, child.id, characterId), "real"], latest);
+        throw new Error("Nhân vật đã thay đổi. Hãy xem lại thông tin trước khi quyết định.");
+      }
+      return parentApprovalService.updateStatus({ characterId, status: nextStatus });
+    },
     onSuccess: async (_, { characterId }) => {
       setAcceptedIds((ids) => [...ids, characterId]);
       await Promise.all([
@@ -33,19 +53,24 @@ function ApprovalInbox({ child, userId }) {
         queryClient.invalidateQueries({ queryKey: ["parent-child-characters", userId, child.id] }),
       ]);
     },
-    onSettled: () => { decisionLock.current = false; },
+    onSettled: () => { reviewRequest.current = null; },
     onError: (error) => {
+      if (error.code === "SESSION_CHANGED") return;
+      try { checkSession(); } catch { return; }
       if ([400, 409].includes(error?.status)) {
         void queryClient.invalidateQueries({ queryKey: ["child-approvals", userId, child.id] });
       }
     },
   });
   const items = query.data?.items ?? [];
-  const selected = items.find((item) => item.id === selectedId) || items[0] || null;
+  const selected = selectedId === null ? items[0] : items.find(item => item.id.toLowerCase() === selectedId.toLowerCase());
+  const activeId = selected?.id;
+  useEffect(() => () => reviewRequest.current?.abort(), [activeId]);
   const detail = useQuery({
     queryKey: [...queryKeys.childApproval(userId, child.id, selected?.id || ""), "real"],
     queryFn: ({ signal }) => parentApprovalService.get({ characterId: selected.id, childId: child.id, signal }),
     enabled: Boolean(selected?.id),
+    refetchOnMount: "always",
   });
   const selectedDetail = detail.data || selected;
   const total = query.data?.total ?? 0;
@@ -62,6 +87,7 @@ function ApprovalInbox({ child, userId }) {
   if (query.isError) return <ErrorState title="Chưa tải được yêu cầu phê duyệt" message={query.error.message} onRetry={() => query.refetch()} />;
 
   function selectApproval(id) {
+    mutation.reset();
     const next = new URLSearchParams(searchParams);
     next.set("approvalId", id);
     setSearchParams(next);
@@ -83,6 +109,7 @@ function ApprovalInbox({ child, userId }) {
       </div>
       {mutation.isError && <p className="approval-live-error" role="alert"><WarningCircle size={17} aria-hidden="true" /> {mutation.error.message}</p>}
 
+      {items.length > 0 && !selected && <p role="status">Yêu cầu đã chọn không còn trong danh sách. Hãy chọn nhân vật cần xem.</p>}
       {items.length ? (
         <div className="approval-layout">
           <div className="approval-list" aria-label="Danh sách yêu cầu phê duyệt">
@@ -90,9 +117,9 @@ function ApprovalInbox({ child, userId }) {
               const itemStatus = normalizeStatus(item.parentApprovalStatus);
               const thumbnail = item.characterImageUrl || item.originalDrawingImageUrl;
               return (
-                <button className={"approval-list-item " + (selected?.id === item.id ? "active" : "")} type="button" key={item.id} onClick={() => selectApproval(item.id)}>
+                <button className={"approval-list-item " + (selected?.id === item.id ? "active" : "")} type="button" key={item.id} disabled={mutation.isPending} onClick={() => selectApproval(item.id)}>
                   {thumbnail ? <img src={thumbnail} alt="" width="52" height="52" /> : <span className="approval-list-placeholder" aria-hidden="true">{item.characterName?.slice(0, 1) || "?"}</span>}
-                  <span><strong>{item.characterName || "Nhân vật chưa đặt tên"}</strong><small>{item.childNickName || childName} · Loại: {item.characterTypeName || "Chưa phân loại"}</small></span>
+                  <span><strong>{item.characterName || "Nhân vật chưa đặt tên"}</strong><small>{item.childNickName || childName}{item.characterTypeName && ` · Loại: ${item.characterTypeName}`}</small></span>
                   <StatusBadge value={statusLabels[itemStatus] || "Chưa rõ"} tone={itemStatus === "approved" ? "success" : itemStatus === "rejected" ? "danger" : "gold"} />
                 </button>
               );
@@ -102,12 +129,11 @@ function ApprovalInbox({ child, userId }) {
             <ApprovalDetail
               key={`${selected.id}:${selectedDetail.characterImageUrl || ""}`}
               item={selectedDetail}
-              busy={mutation.isPending || detail.isFetching || detail.isError || !detail.data || acceptedIds.includes(selected.id)}
-              mutationError={mutation.error}
+              busy={mutation.isPending || mutation.error?.code === "SESSION_CHANGED" || query.isFetching || detail.isFetching || detail.isError || !detail.data || acceptedIds.includes(selected.id)}
               onDecision={(nextStatus) => {
-                if (decisionLock.current || acceptedIds.includes(selected.id) || detail.isError || !detail.data) return;
-                decisionLock.current = true;
-                mutation.mutate({ characterId: selected.id, nextStatus });
+                if (reviewRequest.current || acceptedIds.includes(selected.id) || detail.isError || !detail.data) return;
+                reviewRequest.current = new AbortController();
+                mutation.mutate({ characterId: selected.id, nextStatus, reviewed: detail.data, signal: reviewRequest.current.signal });
               }}
             />
           )}
@@ -121,7 +147,7 @@ function ApprovalInbox({ child, userId }) {
   );
 }
 
-function ApprovalDetail({ item, busy, mutationError, onDecision }) {
+function ApprovalDetail({ item, busy, onDecision }) {
   const [imageState, setImageState] = useState(item.characterImageUrl ? "loading" : "missing");
   const [imageAttempt, setImageAttempt] = useState(0);
   const itemStatus = normalizeStatus(item.parentApprovalStatus);
@@ -131,7 +157,7 @@ function ApprovalDetail({ item, busy, mutationError, onDecision }) {
   return (
     <article className="approval-detail-card">
       <div className="approval-detail-heading">
-        <div><span className="workspace-eyebrow">NHÂN VẬT CỦA BÉ</span><h3>{item.characterName || "Nhân vật chưa đặt tên"}</h3><p>{item.childNickName} · Loại nhân vật: {item.characterTypeName || "Chưa phân loại"} · Gửi {date}</p></div>
+        <div><span className="workspace-eyebrow">NHÂN VẬT CỦA BÉ</span><h3>{item.characterName || "Nhân vật chưa đặt tên"}</h3><p>{item.childNickName} · {item.characterTypeName && `Loại nhân vật: ${item.characterTypeName} · `}Gửi {date}</p></div>
         <StatusBadge value={statusLabels[itemStatus] || "Chưa rõ"} tone={itemStatus === "approved" ? "success" : itemStatus === "rejected" ? "danger" : "gold"} />
       </div>
       <div className="approval-image-compare" style={{ gridTemplateColumns: item.originalDrawingImageUrl ? undefined : "1fr" }}>
@@ -152,14 +178,13 @@ function ApprovalDetail({ item, busy, mutationError, onDecision }) {
           {imageState === "failed" && <button type="button" className="approval-image-retry" onClick={() => { setImageState("loading"); setImageAttempt((attempt) => attempt + 1); }}>Tải lại ảnh</button>}
         </p>
       )}
-      {mutationError && <p className="approval-live-error" role="alert"><WarningCircle size={16} aria-hidden="true" /> {mutationError.message}</p>}
       {isPending && (
         <div className="approval-actions">
           <button className="workspace-button workspace-button-quiet" type="button" disabled={busy || imageState !== "ready"} onClick={() => onDecision("rejected")}><X size={17} aria-hidden="true" /> Từ chối yêu cầu</button>
           <button className="workspace-button" type="button" disabled={busy || imageState !== "ready"} onClick={() => onDecision("approved")}><Check size={17} aria-hidden="true" /> Duyệt nhân vật</button>
         </div>
       )}
-      {itemStatus === "approved" && <p className="workspace-inline-success" role="status"><Check size={17} aria-hidden="true" /> Nhân vật đã được duyệt. Quyền vai nhạy cảm được xét riêng.</p>}
+      {itemStatus === "approved" && <p className="workspace-inline-success" role="status"><Check size={17} aria-hidden="true" /> Nhân vật đã được duyệt và có thể dùng trong kho của bé.</p>}
       {itemStatus === "rejected" && <p className="approval-rejected-note" role="status"><X size={17} aria-hidden="true" /> Yêu cầu này đã bị từ chối.</p>}
     </article>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CheckCircle, WarningCircle } from "@phosphor-icons/react";
 import DismissButton from "../../../components/feedback/DismissButton";
 
@@ -20,7 +20,7 @@ export function EditorPanel({ eyebrow, title, description, action, children, isS
 
 export function EditorMutationMessage({ mutation, showSuccess = true }) {
   const [dismissedError, setDismissedError] = useState(null);
-  useEffect(() => setDismissedError(null), [mutation.error]);
+  if (dismissedError && dismissedError !== mutation.error) setDismissedError(null);
   if (mutation.isError) {
     if (dismissedError === mutation.error) return null;
     if (mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown) {
@@ -40,7 +40,7 @@ export function EditorMutationMessage({ mutation, showSuccess = true }) {
         <WarningCircle size={17} aria-hidden="true" />
         <div>
           <strong>{mutation.error.message}</strong>
-          {mutation.error.fieldErrors && (
+          {mutation.error.fieldErrors && !mutation.error.restrictedField && (
             <ul>
               {Object.entries(mutation.error.fieldErrors).map(([field, message]) => (
                 <li key={field}>{field}: {message}</li>

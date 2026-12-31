@@ -6,6 +6,13 @@ import { contentService } from "../services/contentService";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { featureApiModes } from "../../../lib/api/featureApi";
 
+// Let synchronous unmounts cancel a query before starting its parallel GETs.
+export async function loadEditorQuery(signal, load) {
+  await Promise.resolve();
+  signal.throwIfAborted();
+  return load(signal);
+}
+
 export function useStoryEditorData() {
   const context = useOutletContext();
   const { story, queryKey, setEditorDirty } = context || {};
@@ -18,7 +25,11 @@ export function useStoryEditorMutation(mutationFn) {
   const { storyId, queryKey } = useStoryEditorData();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (variables) => mutationFn({ ...variables, revision: variables.revision ?? queryClient.getQueryData(queryKey)?.revision }),
+    mutationFn: async (variables) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      const currentStory = queryClient.getQueryData(queryKey);
+      return mutationFn({ currentStory, ...variables, revision: variables.revision ?? currentStory?.revision });
+    },
     scope: { id: `content-story-${storyId}` },
     retry: false,
     onSuccess: (nextStory) => {
@@ -34,7 +45,7 @@ export function useContentAssets({ enabled = true } = {}) {
   const { user } = useAuth();
   const assetsQuery = useQuery({
     queryKey: [...queryKeys.assets(user.id), "picker"],
-    queryFn: ({ signal }) => contentService.listAssets({ signal, lightweight: true }),
+    queryFn: ({ signal }) => loadEditorQuery(signal, signal => contentService.listAssets({ signal, lightweight: true })),
     staleTime: 60_000,
     enabled,
   });

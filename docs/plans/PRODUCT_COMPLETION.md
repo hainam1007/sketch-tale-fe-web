@@ -32,6 +32,5 @@ Kiểm tra tại source: `npm run build` thành công, targeted `oxlint` exit 0;
 | Thống kê đọc theo CM và từng truyện, theo khoảng ngày | Trang hiệu quả nội dung hiển thị lượt đọc/hoàn thành/xu hướng thật |
 | Favorite/hide/delete generated story và API đọc generated story phù hợp Web | Tủ truyện bé có thao tác bền vững và mở đúng bản cá nhân hóa |
 | Order status/history đọc theo Parent | Trang thanh toán xác nhận đơn sau webhook thay vì chỉ dựa vào redirect |
-| Xác nhận quiz GET cho Parent và response deploy thực | Gỡ lỗi 403 trước khi bật lịch sử quiz production |
 
 Mỗi yêu cầu BE phải kèm method/path, DTO mẫu, mã lỗi, dữ liệu thử và commit deploy. Không chỉnh Backend trong repo FE.

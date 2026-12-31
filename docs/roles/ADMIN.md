@@ -1,5 +1,150 @@
 # Admin — audit và tích hợp API
 
+**30/12/2026 · [S137](../FRONTEND_AUDIT.md)** · Nếu đổi phiên ngay sau khi gửi yêu cầu gỡ, quay lại tài khoản cũ trong cùng tab, tải lại và chọn Kiểm tra lại. Web chỉ đọc trạng thái truyện. Đã thử với API giả lập.
+
+**30/12/2026** · [S131](../FRONTEND_AUDIT.md) · Reader trong mock đã đọc được bản xem trước và tư liệu, giữ bộ lọc khi quay lại kho truyện.
+
+**30/12/2026 · S112** · Khi gặp xung đột 409 giả lập lúc gỡ truyện, cần xác nhận lại. Với 503 hoặc mất phản hồi, Web giữ trạng thái đối soát. Xem [kiểm thử](../FRONTEND_AUDIT.md).
+
+**30/12/2026 · PR #82** · [Gỡ xuất bản truyện mẫu](../plans/ADMIN_STORY_UNPUBLISH.md). BE 8bfa99d đã cấp Admin quyền unpublish. Web đã nối ở /admin/reports/:reportId và /content/stories. Nếu phản hồi bị gián đoạn, dùng “Kiểm tra lại” để đọc trạng thái. Gỡ xuất bản đưa truyện về Draft và giữ nguyên trạng thái báo cáo.
+
+**30/12/2026** · Dashboard chỉ mở rộng bảng xếp hạng khi nhận đủ 10 dòng và danh mục có hơn 10 truyện. Không gọi lặp GET /admin/dashboard/stories với cùng topLimit khi số dòng ít hơn tổng số truyện.
+
+## S102–S109 · 25/12/2026
+
+- Khi thấy “Đang chờ kết nối để đối chiếu thay đổi”, giữ trang mở hoặc quay lại danh mục. Web đọc lại danh sách khi có kết nối. Không cần gửi lại thao tác khóa.
+- Nếu biểu mẫu báo chưa rõ kết quả ghi, giữ bản nháp. Khi có mạng, chọn “Tải danh sách để đối chiếu” rồi so sánh dữ liệu trước khi thử lưu lại.
+- Đề xuất cấm tạm dừng duyệt và trả nháp lúc mất kết nối. Khi có mạng, kiểm tra nội dung rồi thực hiện quyết định. Nếu đã gửi nhưng chưa xác minh, dùng nút đối chiếu để đọc lại.
+
+## S95–S101 · 25/12/2026
+
+- Mở lại Loại nhân vật hoặc Chủ đề cấm sẽ chờ dữ liệu chi tiết mới. Trong lúc chờ kết nối, biểu mẫu chưa cho sửa dữ liệu cũ. Có thể đóng để chọn mục khác.
+- Khi chi tiết loại nhân vật chuyển sang chờ duyệt, hãy làm mới danh sách. Nếu trạng thái thay đổi khi đang soạn, biểu mẫu giữ nội dung để sao chép trước khi đóng. Bản nháp chỉ nằm trong biểu mẫu hiện tại.
+- Khi xác nhận khóa hoặc mở khóa mà trình duyệt báo mất kết nối, hãy kiểm tra lại đúng mục và xác nhận lần nữa khi có mạng.
+- Khi thấy “Chưa gửi thay đổi” vì mất kết nối, kiểm tra lại nội dung rồi bấm lưu sau khi có mạng. Nếu yêu cầu đã gửi và kết quả chưa rõ, hãy tải danh sách để đối chiếu trước khi thử lại.
+
+## S89–S93 · 25/12/2026
+
+- Khi cả hai danh sách đề xuất lỗi, dùng Thử lại để tải lại cả hai. Nếu một danh sách đã phục hồi, lần thử tiếp chỉ đọc phần còn lỗi. Có thể đối chiếu riêng quyết định chưa xác minh. Thao tác này không gửi lại quyết định.
+- Thông báo duyệt gắn với lần tải đã xác nhận kết quả. Khi đã có dữ liệu mới, xem trạng thái trong danh sách. Ở chế độ phát triển có nhãn dữ liệu mẫu, thay đổi danh mục chủ đề chỉ lưu trên trình duyệt.
+- Tại Loại nhân vật, nút sửa có tên từng mục. Dùng Enter để mở và Escape để quay lại. Nếu dữ liệu đọc lại đã đổi hoặc thiếu trường khi khóa hay mở khóa, làm mới danh sách và kiểm tra mục trước khi xác nhận lại.
+
+## S81–S88 · 25/12/2026
+
+### Làm mới và đối chiếu trong Nội dung cấm
+
+Nút Làm mới ở đầu trang cập nhật thẻ đang xem. Ở thẻ Đề xuất cấm, mỗi danh mục có nút làm mới riêng. Nếu một danh mục chậm hoặc lỗi, bạn vẫn có thể xử lý danh mục còn lại. Nút Thử tải lại chỉ đọc các danh mục gặp lỗi.
+
+Sau khi duyệt hoặc trả nháp, chờ Web đối chiếu cả chi tiết lẫn danh sách. Nếu có cảnh báo, dùng “Đối chiếu bằng GET”. Thao tác này không gửi lại quyết định. Nếu vẫn thấy cảnh báo, kiểm tra với người cùng quản trị trước khi thao tác tiếp.
+
+Khi rời trang rồi quay lại trong cùng phiên, Web theo dõi yêu cầu đang chạy và giữ cảnh báo trong bộ nhớ tạm. Tải lại toàn bộ tab hoặc đăng nhập lại sẽ đọc dữ liệu mới. Nếu kết quả trước đó chưa rõ, kiểm tra trạng thái thực tế trước khi quyết định lại.
+
+## S75–S80 · 25/12/2026
+
+### Rời danh mục trong khi lưu
+
+- Nếu đã bấm xác nhận nhưng Web còn đang đọc chi tiết trước khi ghi, rời trang sẽ dừng thao tác chưa gửi. Nếu máy chủ đã nhận yêu cầu, rời trang không hủy được lần ghi đó.
+- Khi quay lại trong cùng phiên, đợi danh sách cập nhật. Nút sửa và khóa bị vô hiệu hóa khi yêu cầu cũ đang chạy. Nếu Web chưa xác nhận được kết quả, làm mới và kiểm tra mục vừa thao tác trước khi quyết định dùng dữ liệu hiện tại.
+- Khi đổi tài khoản ở tab khác, kiểm tra tên tài khoản đang dùng. Nếu Web báo tài khoản đã thay đổi, tải lại trang trước khi tiếp tục.
+
+Trạng thái chờ đối chiếu chỉ được giữ tạm thời trong bộ nhớ của tab. Sau khi tải lại toàn bộ trang hoặc mở tab mới, kiểm tra danh sách trước khi gửi lại. Bản nháp đang nhập không được lưu bằng cơ chế này.
+
+## S68–S74 · 25/12/2026
+
+### Khi danh sách khác nội dung vừa lưu
+
+Áp dụng cho gói sử dụng, chi phí credit, chủ đề giáo dục, loại nhân vật, chủ đề cấm và từ khóa hạn chế.
+
+1. Nếu thấy cảnh báo chưa xác nhận nội dung hoặc trạng thái, chọn làm mới danh sách. Ở thẻ từ cấm, chọn “Tải lại từ khóa”.
+2. Nếu chưa tải đủ hoặc mã bị trùng, Web giữ danh sách trước đó và chặn ghi. Đợi tải lại thành công rồi kiểm tra mục vừa sửa. Khi tạo mà phản hồi thiếu mã, kiểm tra cả các mục trùng tên trước khi tạo tiếp.
+3. Nếu lần đọc đầy đủ tiếp theo vẫn khác, kiểm tra với người cùng quản trị. Chọn “Dùng danh sách hiện tại” khi đã sẵn sàng làm việc với dữ liệu vừa đọc. Thao tác này bỏ cảnh báo tại máy, không ghi lại và không xác nhận rằng lần lưu trước đã thành công.
+
+Khi đã thấy trạng thái khóa đúng rồi, một lần làm mới sau đó có thể cho thấy mục bị xóa hoặc mở lại. Web dùng trạng thái vừa đọc để bạn tiếp tục làm việc.
+
+## S62–S67 · 25/12/2026
+
+Ở thẻ Chủ đề cấm, kiểm tra tên và hành động xử lý trước khi khóa. Nếu tên hoặc hành động đã thay đổi, làm mới và xác nhận lại. Mục đã chuyển sang Chờ duyệt cần được xử lý ở thẻ Đề xuất cấm. Nút sửa và đổi trạng thái bị vô hiệu hóa nếu dữ liệu trạng thái hoặc hành động không hợp lệ.
+
+Sau lỗi tạo hoặc sửa, chọn “Tải danh sách để đối chiếu”. Nếu chủ đề trùng tên xuất hiện sau lỗi tạo, Web giữ nội dung đang nhập và chặn cả hai nút lưu. Đóng để kiểm tra mục hiện có hoặc sửa tên nếu thực sự cần tạo mục khác. Escape đóng hộp thoại khi không bận.
+
+Sau lỗi đổi trạng thái, chọn “Làm mới danh sách”. Nếu trạng thái vẫn chưa khớp sau phản hồi thành công, kiểm tra lại với quản trị viên khác trước khi thao tác tiếp.
+
+## S57–S61 · 25/12/2026
+
+Ở mục Từ khóa hạn chế, lọc theo trạng thái hoặc tìm theo từ khóa, mô tả. Xóa lọc vẫn giữ đúng thẻ. Dòng chờ duyệt cần xử lý ở hàng chờ. Dòng thiếu trạng thái hiển thị “Chưa xác định”.
+
+- Khi sửa, chọn Từ chối nội dung hoặc Chuyển kiểm duyệt. Nếu người khác vừa chỉnh bản ghi, giữ lại phần đang soạn trước khi mở lại. Khi khóa, kiểm tra tên từ khóa trong hộp xác nhận. Nếu tên hoặc hành động đã đổi, làm mới và xác nhận lại.
+- Nếu chưa rõ kết quả lưu, chọn “Tải danh sách để đối chiếu”. Nếu từ khóa đã xuất hiện sau lỗi tạo, kiểm tra mục đó trong danh sách trước khi thao tác tiếp. Web giữ phần đã nhập để bạn có thể sửa tên. Escape đóng biểu mẫu khi không bận và đưa tiêu điểm về nút mở.
+- Nếu tải lại lỗi hoặc trạng thái sau khi khóa chưa khớp, dùng “Tải lại từ khóa”. Thao tác này chỉ đọc dữ liệu.
+
+## S51–S55 · 25/12/2026
+
+### Xử lý đề xuất cấm
+
+Trong **Nội dung cấm → Đề xuất cấm**, kiểm tra nội dung, mô tả và hành động của quy tắc. **Duyệt** chuyển đề xuất từ chờ duyệt sang đang áp dụng. **Trả về nháp** yêu cầu xác nhận và cho phép người tạo sửa rồi gửi lại. Đây là luồng trả về Draft đã mô tả trong WF-05. API chưa có trạng thái từ chối riêng hoặc trường lý do.
+
+Nếu đề xuất vừa bị sửa, hãy kiểm tra lại bản mới trước khi quyết định. Khi chưa xác nhận được kết quả, chọn **Đối chiếu bằng GET**. Web chỉ đọc lại mục đó. Có thể xử lý các mục khác trong lúc chờ. Khi người tạo bị thiếu, Web vẫn hiển thị cảnh báo như trước. Cần xác nhận cách lưu người duyệt.
+
+## S46–S50 · 25/12/2026
+
+### Lưu và thay đổi trạng thái danh mục
+
+- Nếu đặt chi phí bằng 0, kiểm tra cảnh báo và trạng thái áp dụng của tính năng trước khi xác nhận.
+- Khi bản ghi đã thay đổi từ lúc mở, giữ lại nội dung cần sửa rồi mở lại để đối chiếu. Web dừng trước khi ghi.
+- Nếu máy chủ chưa xác nhận kết quả lưu, chọn **Tải danh sách để đối chiếu**. Web giữ bản nháp. Đọc lại danh sách không chứng minh yêu cầu trước đã được lưu. Kiểm tra mục trước khi gửi tiếp để tránh trùng.
+- Nếu danh sách chưa xác nhận khóa hoặc mở khóa, chọn **Làm mới** và kiểm tra trạng thái hiện tại. Thao tác này chỉ đọc dữ liệu.
+- Khi đổi tài khoản, mở lại trang và kiểm tra người dùng trước khi thực hiện thao tác. Xem [BE-19](../api/BACKEND_ISSUES.md).
+
+## S42–S45 · 25/12/2026
+
+Nếu Web báo tài khoản đã thay đổi, hãy tải lại trang và kiểm tra tài khoản đang đăng nhập trước khi nhập lại thông tin.
+
+Ở Nhật ký thao tác, nhập tên, email hoặc đối tượng rồi tìm. Lọc trong kết quả và chuyển trang không tải lại dữ liệu. Khi thấy cảnh báo chưa đầy đủ, hãy làm mới trước khi kết luận không có thao tác. Nếu chi tiết sai mã hoặc người thực hiện, hộp thoại giữ dữ liệu của dòng đã chọn và báo lỗi.
+
+Nhật ký thao tác liên quan credit chỉ phản ánh thay đổi được ghi nhận. Muốn đối soát số dư cần lịch sử credit theo hồ sơ. Khi hồ sơ tài khoản không đọc lại được, dùng **Đọc lại** trước khi sửa.
+
+## S38–S41 · 25/12/2026
+
+Khi một biểu đồ báo số liệu chưa khớp, hãy làm mới nhóm đó. Các chỉ số tổng và biểu đồ còn hợp lệ vẫn hiển thị. Khi phản hồi sai cấu trúc, dùng **Thử lại** ở nhóm bị lỗi. Nếu còn bản đã tải, Web đánh dấu rõ dữ liệu cũ.
+
+Giá gói hiện tại có thể khác giá tại thời điểm mua. Khi xem doanh thu, dùng số tiền giao dịch trong kỳ. Mục Gói sử dụng thống kê lượt mua mới và gia hạn. Credit đã dùng, đã cấp và đã hoàn là ba số riêng. Nếu chỉ có giao dịch hoàn, biểu đồ vẫn báo chưa sử dụng credit. Mốc ngày tự chuyển theo giờ Việt Nam. Để xác minh một mã đơn cụ thể, cần nguồn đối soát được phê duyệt theo [BE-15](../api/BACKEND_ISSUES.md).
+
+## S35–S37 · 24/12/2026
+
+### Nhận và xử lý báo cáo
+
+Web đọc lại báo cáo khi bạn chọn Nhận xử lý, Xác nhận xử lý hoặc Từ chối. Nếu báo cáo đã đổi, Web hiển thị bản mới và dừng thao tác. Hãy kiểm tra lại đối tượng, lý do và trạng thái trước khi chọn tiếp. Khi đổi tài khoản, tải lại trang. Rời trang trong lúc kiểm tra sẽ dừng quyết định chưa gửi.
+
+Nếu đã gửi nhưng chưa xác nhận kết quả, dùng Đọc lại trạng thái hoặc Đối chiếu trạng thái. Các nút này chỉ tải dữ liệu. Khi trạng thái khớp nhưng nội dung hoặc đối tượng khác bản đã xem, Web vẫn cảnh báo. Nếu sai lệch kéo dài, cần đối soát với máy chủ trước khi xử lý tiếp.
+
+### Xem trước
+
+Khi báo cáo trỏ sang truyện hoặc trang khác, phần xem trước được tải theo đối tượng mới. Dữ liệu sai mã, trang trùng hoặc trang thuộc truyện khác sẽ bị chặn. Dùng Làm mới dữ liệu để kiểm tra lại. Quyết định trên báo cáo không tự động ẩn truyện hoặc khóa tài khoản.
+
+## S21–S28 · 24/12/2026
+
+S24 chạy Chromium với API giả lập. Đạt 24 ca admin-api-ux, 1 ca admin-dashboard-load và 1 ca admin-story-visibility. Có kiểm tra riêng chặn route ngoài vai trò trong content-integration. Chưa xác nhận quyền thao tác của BE, số liệu ledger hoặc tài khoản thật. Nhật ký s24-full-api.log.
+
+## S20 · 24/12/2026
+
+Kiểm thử lại trên Firefox và WebKit với API giả lập. Đã kiểm tra bộ lọc kiểm duyệt trên màn hình nhỏ, xác nhận khóa và mở mục danh mục, phân trang nhật ký và khôi phục tiêu điểm, báo cáo, phản hồi đến muộn sau đổi tài khoản. Nhật ký s20-roles.log. Phạm vi này chưa xác nhận các quyền ở máy chủ thật.
+
+## S19 · 24/12/2026
+
+Kiểm tra điều hướng FE với hồ sơ Admin giả lập. Mở trực tiếp /parent/children hoặc /content/stories/{id}/pages dẫn tới /403 trước khi gọi API nghiệp vụ. Admin vẫn có route dùng chung /content/stories theo App.jsx. Kiểm thử này chưa xác nhận quyền phía máy chủ.
+
+## S17 · 24/12/2026
+
+Audit giữ focus tại nút Xem khi đóng hộp thoại bằng Escape trên Firefox và WebKit. Kiểm thử còn bao gồm lọc và phân trang báo cáo, xác nhận khóa catalog, menu quy tắc trên mobile và phản hồi đến muộn sau đổi phiên. Xem [báo cáo S17](../FRONTEND_AUDIT.md).
+
+## S8–S15 · 24/12/2026
+
+Kiểm tra action khi sửa quy tắc, kể cả giá trị 0. Bộ lọc báo cáo lúc vào trang và khi chọn tất cả có thể khác nhau. Tìm audit theo ngày Việt Nam và từ khóa trong dữ liệu tải được. Đối chiếu bảng số liệu với biểu đồ, phân biệt 0 với chưa có dữ liệu. Khi ghi báo cáo xong nhưng không đọc lại được, tránh gửi lặp. Kiểm tra các trường bất biến và xung đột ghi trên staging theo [BE-19](../api/BACKEND_ISSUES.md).
+
+## S7 · 23/12/2026
+
+Admin có thể đọc truyện đã xuất bản. Ẩn/hiện truyện chỉ có ở mock. Với báo cáo, giữ nguyên lý do và đối tượng khi PATCH trạng thái. FE tải lại trạng thái trước khi báo thành công. Nếu GET lỗi, chọn Đọc lại trạng thái. Không có lưu ghi chú, mở khóa chủ truyện hoặc xem trước nhân vật qua API Admin. [Contract hiện hành](../api/CONTRACTS.md) thay thế snapshot cũ.
+
 ## Đồng bộ giao diện Admin — 07/12/2026
 
 `admin-design-system.css` cung cấp lớp giao diện chung, giới hạn trong `.workspace-app-admin`: màu kem/vàng, tiêu đề, điều hướng, nút, bộ lọc, bảng, phân trang, biểu mẫu, dashboard và nội dung cấm. Desktop đặt tìm kiếm/bộ lọc danh mục trên cùng hàng; mobile tăng vùng bấm và xếp lại bộ lọc. Giữ nguyên API, dữ liệu, route, quyền, feature flag và các khóa thao tác nghiệp vụ. Các route đã chuyển hướng vẫn giữ chuyển hướng. Không thay đổi backend/DB.
@@ -40,13 +185,6 @@ Admin dùng một trang `/admin/moderation` với ba mục Chủ đề cấm, T�
 - Source BE được rà có controller chưa khai báo authorization; dịch vụ keyword/theme chỉ hạn chế một số status cho role ContentManager và chưa có allowlist đầy đủ. Không bật/khẳng định WF-05 an toàn production dựa trên FE route guard.
 - Keyword consumer local đọc toàn bộ keyword list với substring Contains, chưa lọc Active; prohibited theme consumer chưa được thấy. WF-05 mặc định disabled, nhưng `.env.development` đã bật `real` ngày 27/11 để thử flow cơ bản; production vẫn khóa. Development trỏ Render. Active status không đồng nghĩa đã áp dụng toàn hệ thống; authorization/owner scope và Active-only filter vẫn là việc BE. Không gọi API mutation trong lượt bật cờ; BE không sửa.
 
-## Delta WF-04 Report Content — source local 26/11/2026
-
-- `ContentReportController` hiện yêu cầu JWT: GET list/detail và PATCH cho Admin; Parent chỉ POST và đọc collection theo user của chính mình. BE validate role/owner dù FE cũng có route guards.
-- Admin nhận report Pending, sau đó Resolve hoặc Dismiss. Resolve StoryTemplate đặt `Inactive` cùng transaction với cập nhật report; các endpoint Parent đọc truyện đang gate story Active. Detail có preview title/description/cover, nội dung các trang qua route Admin-only và owner ID.
-- Admin nhập ghi chú quyết định bắt buộc khi Resolve/Dismiss và có thể chọn khóa Content Manager tạo truyện 1, 7, 30 hoặc 90 ngày. BE ghi lockout Identity, thu hồi refresh token; JWT validation từ chối access token của tài khoản đang khóa. Report lưu reviewer, thời gian, ghi chú và liên kết lockout; detail chỉ hiện nút khôi phục khi tài khoản vẫn mang đúng lockout do report đó tạo.
-- Migration mới lưu reviewer/time/decision note và thông tin suspend/restore. Evidence đính kèm và moderation target ngoài Story chưa có contract.
-- Runtime anonymous 200 16/11 thuộc bản deploy cũ. Source mới chưa build, chưa test hoặc runtime verified; giữ production report submit disabled cho tới khi deploy và nghiệm thu.
 
 ## Đối chiếu sau pull 18/11/2026
 
@@ -105,7 +243,7 @@ Prefix API `/api`. `A=adminService`, `C=adminCatalogService`, `M=adminModeration
 | Char types create/update/delete → M | POST /char-types; PATCH,DELETE /{id} | đúng DTO; category 0..4, boolean → DTO/204 | Không auth; delete inactive | W/I | P0 auth; P1 reference/validation/read-back runtime |
 | Reports list/filter/page/detail → A | GET /content-reports[/{id}] | targetType/targetId/reason/status/BaseFields; Admin detail thêm preview/reviewer/decision | Source hiện yêu cầu Admin; Parent detail chỉ report của mình | module real; W/I/R-read lịch sử | Migration/deploy/quyền runtime cần xác minh; evidence chưa có contract |
 | Report receive/resolve/dismiss → A | PATCH /content-reports/{id} | Pending→Processing→Resolve/Dismissed; giữ target/reason; note bắt buộc khi kết luận; Resolve Story đặt Inactive | Admin only; role gate, transaction, status concurrency token | module real; W/I lịch sử | Source flow đã có; migration, lockout và staging/runtime cần nghiệm thu |
-| Report delete caller | DELETE /content-reports/{id} | no body → 204; legacy path chuyển Processing thành Dismissed kèm ghi chú mặc định | Admin only; không xóa report hay target | Caller, không mở nút mới | UI WF-04 dùng PATCH có decision note; legacy route cần runtime xác nhận |
+| Report delete caller | DELETE /content-reports/{id} | Không dùng cho quyết định | UI dùng PATCH | Chưa xác minh quyền runtime |
 | Audit list/detail → A | GET /audit-logs/{id}; list requires a scope | auditAction/entityName/primaryKey/oldValues/newValues/BaseFields | Không Authorize | forceReal; W/I/R-read scoped | P0 anonymous 200, credential redaction, actor thật |
 | Audit scoped/filter/page → A.listAudit | GET /audit-logs/user-id/{id},entity-name/{name},entity-id/{id}; FE không gọi GET /audit-logs list | array; ngày/action/search/page lọc trong scope đã tải | Không Authorize; chưa có date query/paging | W/I | P1 DB filter date + pagination/timezone/outcome; không khẳng định có failed/denied events |
 | Parent plan assignment | PUT /parent-profiles/{id} | subscriptionPlanId → result | Chỉ đổi FK; không quota/subscription | **disabled theo người dùng** | P0 quyền + atomic entitlement; read-back quota/kỳ hiệu lực |
@@ -115,14 +253,12 @@ Prefix API `/api`. `A=adminService`, `C=adminCatalogService`, `M=adminModeration
 
 ## Yêu cầu chuyển Backend (chưa đóng)
 
-1. **P0 SEC-ADM:** thêm authentication/authorization cho audit/reports/ParentProfile và mutation catalogs/subscriptions. Bằng chứng `sketch_tale.API/Controllers/{AuditLog,ContentReport,ParentProfile,Subscription,SubscriptionPlan,CreditCost,EducationTheme,CharType,RestrictedKeyword,ProhibitedTheme}Controller.cs`; Program.cs không có fallback authorization policy tìm thấy. RestrictedKeyword/ProhibitedThemeService chỉ giới hạn riêng ContentManager; role không khớp không mặc nhiên được phép. Nghiệm thu anonymous 401, wrong-role 403, owner scope detail/list/mutation; public GET catalog phải là quyết định rõ ràng.
-2. **P0 AUDIT-DATA:** `Infrastructure/Data/AppDbContext.cs` dùng OptOut + IncludeEntityObjects=true; `Infrastructure/Audit/AuditConfiguration.cs:26–73` gán CreateBy=Guid.Empty, serialize entity/change dictionary, chỉ ignore UpdatedAt/UpdatedBy. Chưa thấy redaction password/hash/token/security stamp. UserProfileDto không có các secret này, nhưng audit là đường rò riêng. BE cần exclude Identity secrets trước persistence/response, xử lý log cũ theo quy trình của BE, lấy actor từ current user, không giả System. Chưa kiểm tra giá trị secret live; không sao chép response để chứng minh rò.
-3. **P0 ADM-01:** `Application/Services/AuthService.cs:1089–1202`: PUT cho thay role không self/last-active-admin guard, không tạo/chuyển profile, không xử lý kết quả remove/add role đầy đủ; status chỉ chặn self-lock. Create resolve mọi role có trong DB, cần allowlist rõ (đặc biệt System/Child). Nghiệm thu transaction/concurrency hai Admin, không mất admin cuối, không orphan profile. FE tạm khóa Child/role theo phạm vi; không phải sửa bảo mật server.
-4. **P0 AUTH-01:** Program OnTokenValidated chỉ blacklist jti/raw token; AdminUpdateUser/UpdateUserStatus không revoke refresh/access; RefreshTokenAsync không thấy check lockout trước phát token mới. Nghiệm thu access/refresh trước khóa/đổi role bị vô hiệu theo SLA; rotation/reuse nguyên tử, blacklist qua restart/instance.
-5. **P1 USER-CONTRACT:** GET UserProfileDto thiếu phoneNumber; PUT null/omitted giữ nguyên first/last/phone/DOB/gender; empty string xóa first/last/phone nhưng email blank bị bỏ qua; chưa clear DOB/gender. Reason status chưa dùng; cần reason audit + revision/ETag và field error contract. FE chỉ gửi thay đổi đã đọc được. Pagination hiện full arrays/data envelope, nếu đổi thành server page phải có adapter contract mới.
-6. **P0/P1 ADM-02:** ContentReportService.Update map toàn DTO, Parent pending gate không bảo vệ status sau map; Delete chỉ Dismissed; không target effect. BE cần enum/transition/actor/owner matrix, note riêng/reviewer/time, evidence/preview endpoint có quyền, revision; kiểm tra reason gốc bất biến và target side effect tách rõ. FE không tự tạo note field/endpoint.
-7. **P1 CATALOG:** chốt currency (UI cũ hiển thị đồng nhưng DTO chỉ Price), quota/giá có snapshot theo subscription hay dùng giá hiện hành; inactive resource tham chiếu có còn đọc được; validation negative/int/enum/regex/URL; DTO update đủ field không giả partial PATCH. Plan code sinh từ Name khi create; update không nhận Code. ParentProfileService.UpdateAsync chỉ đổi FK, chưa entitlement. Nghiệm thu giá/quota hiện hữu và gói inactive không cấp mới.
-8. **P1 ADM-03/04:** aggregate revenue từ payment ledger, credit-used từ spend ledger; range/timezone/currency/generatedAt, missing khác 0, active account khác DAU/MAU. Limits có server enforcement; monitoring transition/idempotency; chỉ mở route sau scope được chốt.
+1. **P0 AUDIT-DATA:** `Infrastructure/Data/AppDbContext.cs` dùng OptOut + IncludeEntityObjects=true; `Infrastructure/Audit/AuditConfiguration.cs:26–73` gán CreateBy=Guid.Empty, serialize entity/change dictionary, chỉ ignore UpdatedAt/UpdatedBy. Chưa thấy redaction password/hash/token/security stamp. UserProfileDto không có các secret này, nhưng audit là đường rò riêng. BE cần exclude Identity secrets trước persistence/response, xử lý log cũ theo quy trình của BE, lấy actor từ current user, không giả System. Chưa kiểm tra giá trị secret live; không sao chép response để chứng minh rò.
+2. **P0 AUTH-01:** Program OnTokenValidated chỉ blacklist jti/raw token; AdminUpdateUser/UpdateUserStatus không revoke refresh/access; RefreshTokenAsync không thấy check lockout trước phát token mới. Nghiệm thu access/refresh trước khóa/đổi role bị vô hiệu theo SLA; rotation/reuse nguyên tử, blacklist qua restart/instance.
+3. **P1 USER-CONTRACT:** GET UserProfileDto thiếu phoneNumber; PUT null/omitted giữ nguyên first/last/phone/DOB/gender; empty string xóa first/last/phone nhưng email blank bị bỏ qua; chưa clear DOB/gender. Reason status chưa dùng; cần reason audit + revision/ETag và field error contract. FE chỉ gửi thay đổi đã đọc được. Pagination hiện full arrays/data envelope, nếu đổi thành server page phải có adapter contract mới.
+4. **P0/P1 ADM-02:** ContentReportService.Update map toàn DTO, Parent pending gate không bảo vệ status sau map; Delete chỉ Dismissed; không target effect. BE cần enum và chuyển trạng thái, note riêng/reviewer/time, evidence/preview endpoint, revision; kiểm tra reason gốc bất biến và target side effect tách rõ. FE không tự tạo note field/endpoint.
+5. **P1 CATALOG:** chốt currency (UI cũ hiển thị đồng nhưng DTO chỉ Price), quota/giá có snapshot theo subscription hay dùng giá hiện hành; inactive resource tham chiếu có còn đọc được; validation negative/int/enum/regex/URL; DTO update đủ field không giả partial PATCH. Plan code sinh từ Name khi create; update không nhận Code. ParentProfileService.UpdateAsync chỉ đổi FK, chưa entitlement. Nghiệm thu giá/quota hiện hữu và gói inactive không cấp mới.
+6. **P1 ADM-03/04:** aggregate revenue từ payment ledger, credit-used từ spend ledger; range/timezone/currency/generatedAt, missing khác 0, active account khác DAU/MAU. Limits có server enforcement; monitoring transition/idempotency; chỉ mở route sau scope được chốt.
 
 ## Kiểm thử và giới hạn
 

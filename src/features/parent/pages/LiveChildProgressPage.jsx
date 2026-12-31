@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BookOpen, ChartLineUp, Clock, Star } from "@phosphor-icons/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useProgressReset } from "./useProgressReset";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { EmptyState, ErrorState, LoadingState } from "../../../components/feedback/States";
@@ -19,19 +20,30 @@ function valueOrDash(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : "—";
 }
 
+function ResetFeedback({ action }) {
+  if (action.error) return <p role="alert">{action.error}</p>;
+  if (action.warning) return (
+    <div className="progress-reset-warning">
+      <p role="alert">{action.warning}</p>
+      <button className="workspace-button" type="button" onClick={action.retry}>{action.retryLabel}</button>
+      <button className="workspace-button workspace-button-quiet" type="button" onClick={action.dismiss}>Đóng cảnh báo</button>
+    </div>
+  );
+  return action.status ? <p role="status">{action.status}</p> : null;
+}
+
 export default function LiveChildProgressPage({ child: suppliedChild }) {
   const context = useOutletContext();
   const child = suppliedChild || context?.child;
-  return <ChildProgressContent key={child.id} child={child} />;
+  const { user } = useAuth();
+  return <ChildProgressContent key={`${user.id}:${child.id}`} child={child} user={user} />;
 }
 
-function ChildProgressContent({ child }) {
-  const { user } = useAuth();
-  const client = useQueryClient();
-  const [selectedDate, setSelectedDate] = useState("");
+function ChildProgressContent({ child, user }) {
+  const [requestedDate, setSelectedDate] = useState("");
   const [selectedWordId, setSelectedWordId] = useState("");
-  const [selectedStoryId, setSelectedStoryId] = useState("");
-  const [selectedPageId, setSelectedPageId] = useState("");
+  const [requestedStoryId, setSelectedStoryId] = useState("");
+  const [requestedPageId, setSelectedPageId] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const range = searchParams.get("range") === "7d" ? "7d" : "30d";
   const days = range === "7d" ? 7 : 30;
@@ -50,6 +62,7 @@ function ChildProgressContent({ child }) {
     queryKey: ["child-vocabulary-progress", user.id, child.id],
     queryFn: ({ signal }) => childLearningService.vocabularySummary({ childId: child.id, signal }),
   });
+  const selectedDate = usage.data?.dailyLogs.some(log => log.logDate === requestedDate) ? requestedDate : "";
   const dailyDetail = useQuery({
     queryKey: ["child-daily-usage-date", user.id, child.id, selectedDate],
     queryFn: ({ signal }) => childLearningService.usageByDate({ childId: child.id, date: selectedDate, signal }),
@@ -60,40 +73,24 @@ function ChildProgressContent({ child }) {
     queryFn: ({ signal }) => childLearningService.vocabularyDetail({ childId: child.id, vocabularyId: selectedWordId, signal }),
     enabled: Boolean(selectedWordId),
   });
-  const storyWords = useQuery({
-    queryKey: ["child-vocabulary-story", user.id, child.id, selectedStoryId],
-    queryFn: ({ signal }) => childLearningService.vocabularyForStory({ childId: child.id, storyId: selectedStoryId, signal }),
-    enabled: Boolean(selectedStoryId),
-  });
-  const pageWords = useQuery({
-    queryKey: ["child-vocabulary-page", user.id, child.id, selectedPageId],
-    queryFn: ({ signal }) => childLearningService.vocabularyForPage({ childId: child.id, pageId: selectedPageId, signal }),
-    enabled: Boolean(selectedPageId),
-  });
-  const resetLimits = useMutation({
-    mutationFn: () => childLearningService.resetDailyLimits({ childId: child.id }),
-    onSuccess: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ["child-daily-usage", user.id, child.id] }),
-        client.invalidateQueries({ queryKey: ["child-daily-usage-today", user.id, child.id] }),
-        client.invalidateQueries({ queryKey: ["child-daily-usage-date", user.id, child.id] }),
-      ]);
-    },
-  });
-  const resetWord = useMutation({
-    mutationFn: (progressId) => childLearningService.resetVocabulary({ progressId }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ["child-vocabulary-progress", user.id, child.id] });
-      await client.invalidateQueries({ queryKey: ["child-vocabulary-detail", user.id, child.id] });
-      await client.invalidateQueries({ queryKey: ["child-vocabulary-story", user.id, child.id] });
-      await client.invalidateQueries({ queryKey: ["child-vocabulary-page", user.id, child.id] });
-    },
-  });
+  const resetLimits = useProgressReset("limits", user.id, child.id);
+  const resetWord = useProgressReset("word", user.id, child.id);
 
   const logs = Array.isArray(usage.data?.dailyLogs) ? usage.data.dailyLogs : [];
   const words = Array.isArray(vocabulary.data?.vocabularies) ? vocabulary.data.vocabularies : [];
-  const stories = [...new Map(words.filter((word) => word.storyTemplateId).map((word) => [word.storyTemplateId, word.storyTitle || word.storyTemplateId])).entries()];
-  const pages = [...new Map(words.filter((word) => word.storyPageTemplateId && (!selectedStoryId || word.storyTemplateId === selectedStoryId)).map((word) => [word.storyPageTemplateId, `Trang ${word.pageNumber ?? "—"}`])).entries()];
+  // Summary contains progress for both sources. The story/page endpoints
+  // currently resolve only templates and return untracked words as well.
+  const stories = new Map();
+  for (const word of words) {
+    if (word.storyTemplateId && !stories.has(word.storyTemplateId)) {
+      stories.set(word.storyTemplateId, word.storyTitle || "Truyện " + (stories.size + 1));
+    }
+  }
+  const selectedStoryId = stories.has(requestedStoryId) ? requestedStoryId : "";
+  const storyWords = selectedStoryId ? words.filter(word => word.storyTemplateId === selectedStoryId) : words;
+  const pages = new Map(storyWords.filter(word => word.storyPageTemplateId).map(word => [word.storyPageTemplateId, "Trang " + (word.pageNumber ?? "—")]));
+  const selectedPageId = selectedStoryId && pages.has(requestedPageId) ? requestedPageId : "";
+  const visibleWords = selectedPageId ? storyWords.filter(word => word.storyPageTemplateId === selectedPageId) : storyWords;
 
   return (
     <div className="progress-page live-child-progress">
@@ -105,7 +102,7 @@ function ChildProgressContent({ child }) {
         </div>
         <label className="data-range-control">
           <span>Thời gian thống kê</span>
-          <select aria-label="Khoảng thời gian dùng ứng dụng" value={range} onChange={(event) => setSearchParams({ range: event.target.value })}>
+          <select aria-label="Khoảng thời gian dùng ứng dụng" value={range} onChange={(event) => { setSelectedDate(""); setSearchParams({ range: event.target.value }); }}>
             <option value="7d">7 ngày gần đây</option>
             <option value="30d">30 ngày gần đây</option>
           </select>
@@ -133,7 +130,16 @@ function ChildProgressContent({ child }) {
 
       {today.isPending ? <LoadingState label="Đang tải hạn mức hôm nay" /> : today.isError ? (
         <ErrorState title="Không tải được hạn mức hôm nay" message={today.error.message} onRetry={() => today.refetch()} />
-      ) : <div className="progress-daily-limits"><span>Hôm nay còn {valueOrDash(today.data.remainingTimeLimitMinutes)} phút dùng ứng dụng và {valueOrDash(today.data.remainingCharacterLimit)} lượt tạo nhân vật.</span>{" "}<button className="workspace-button workspace-button-quiet" type="button" disabled={resetLimits.isPending} onClick={() => { if (window.confirm("Khôi phục hạn mức hôm nay cho bé?")) resetLimits.mutate(); }}>Khôi phục hạn mức</button>{resetLimits.isError && <span role="alert"> {resetLimits.error.message}</span>}</div>}
+      ) : (
+        <div className="progress-daily-limits">
+          <span>Hôm nay còn {valueOrDash(today.data.remainingTimeLimitMinutes)} phút dùng ứng dụng và {valueOrDash(today.data.remainingCharacterLimit)} lượt tạo nhân vật.</span>
+          <button className="workspace-button workspace-button-quiet" type="button" disabled={resetLimits.blocked || today.isFetching}
+            onClick={() => {
+              if (window.confirm(`Khôi phục thời gian và lượt tạo nhân vật hôm nay cho ${child.displayName}?`)) resetLimits.submit();
+            }}>Khôi phục hạn mức</button>
+        </div>
+      )}
+      <ResetFeedback action={resetLimits} />
 
       <section className="analytics-card progress-history-card" aria-labelledby="vocabulary-progress-title">
         <div className="analytics-card-heading"><div><p className="workspace-eyebrow">TỪ VỰNG · TOÀN THỜI GIAN</p><h3 id="vocabulary-progress-title">Tiến độ từ vựng</h3></div></div>
@@ -146,14 +152,31 @@ function ChildProgressContent({ child }) {
             <article className="workspace-stat-card"><span className="workspace-stat-icon"><BookOpen size={21} /></span><span className="workspace-stat-label">Lượt nghe từ</span><strong>{valueOrDash(vocabulary.data.totalListenCount)}</strong></article>
           </div>
           {words.length === 0 && <EmptyState icon={BookOpen} title="Chưa có từ vựng" message="Từ vựng sẽ xuất hiện khi bé bắt đầu học qua các câu chuyện." />}
-          {words.length > 0 && <div className="analytics-table-wrap"><table className="analytics-table"><caption className="sr-only">Từ vựng của {child.displayName}</caption><thead><tr><th>Từ</th><th>Số lần nghe</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{words.map((word) => <tr key={word.id || word.vocabularyTemplateId}><th scope="row"><button className="workspace-button workspace-button-quiet" type="button" onClick={() => setSelectedWordId(word.vocabularyTemplateId)}>{word.wordVi || word.wordEn || "—"}</button></th><td>{valueOrDash(word.totalListenCount)}</td><td>{word.isLearned ? "Đã học" : "Chưa học"}</td><td><button className="workspace-button workspace-button-quiet" type="button" disabled={!word.id || resetWord.isPending} onClick={() => { if (window.confirm(`Đặt lại tiến độ từ “${word.wordVi || word.wordEn}”?`)) resetWord.mutate(word.id); }}>Đặt lại</button></td></tr>)}</tbody></table></div>}
-          {resetWord.isError && <p role="alert">{resetWord.error.message}</p>}
+          {stories.size > 0 && <div className="progress-latest">
+            <label>Truyện <select value={selectedStoryId} onChange={event => {
+              setSelectedStoryId(event.target.value);
+              setSelectedPageId("");
+              setSelectedWordId("");
+            }}>
+              <option value="">Tất cả truyện</option>
+              {[...stories].map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+            </select></label>
+            {selectedStoryId && pages.size > 0 && <label>Trang <select value={selectedPageId} onChange={event => {
+              setSelectedPageId(event.target.value);
+              setSelectedWordId("");
+            }}>
+              <option value="">Tất cả trang</option>
+              {[...pages].map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+            </select></label>}
+            <span>{visibleWords.length} từ có tiến độ</span>
+          </div>}
+          {words.length > 0 && <div className="analytics-table-wrap"><table className="analytics-table"><caption className="sr-only">Từ vựng của {child.displayName}</caption><thead><tr><th>Từ</th><th>Số lần nghe</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{visibleWords.map((word) => <tr key={word.id || word.vocabularyTemplateId}><th scope="row"><button className="workspace-button workspace-button-quiet" type="button" onClick={() => setSelectedWordId(word.vocabularyTemplateId)}>{word.wordVi || word.wordEn || "—"}</button></th><td>{valueOrDash(word.totalListenCount)}</td><td>{word.isLearned ? "Đã học" : "Chưa học"}</td><td><button className="workspace-button workspace-button-quiet" type="button" disabled={!word.id || resetWord.blocked || vocabulary.isFetching} onClick={() => { if (window.confirm(`Đặt lại tiến độ từ “${word.wordVi || word.wordEn}”?`)) resetWord.submit({ id: word.id, vocabularyTemplateId: word.vocabularyTemplateId }); }}>Đặt lại</button></td></tr>)}</tbody></table></div>}
+
           {selectedWordId && (wordDetail.isPending ? <LoadingState label="Đang tải chi tiết từ" /> : wordDetail.isError ? <ErrorState title="Không tải được chi tiết từ" message={wordDetail.error.message} onRetry={() => wordDetail.refetch()} /> : <p className="progress-latest">{wordDetail.data.wordVi || wordDetail.data.wordEn}: {wordDetail.data.isLearned ? "đã học" : "chưa học"}, nghe {valueOrDash(wordDetail.data.totalListenCount)} lần.</p>)}
-          {stories.length > 0 && <div className="progress-latest"><label>Truyện <select value={selectedStoryId} onChange={(event) => { setSelectedStoryId(event.target.value); setSelectedPageId(""); }}><option value="">Chọn truyện</option>{stories.map(([id, title]) => <option key={id} value={id}>{title}</option>)}</select></label>{selectedStoryId && <span> {storyWords.isPending ? "Đang tải…" : storyWords.isError ? storyWords.error.message : `${Array.isArray(storyWords.data) ? storyWords.data.length : 0} từ trong truyện`}</span>}</div>}
-          {selectedStoryId && pages.length > 0 && <div className="progress-latest"><label>Trang <select value={selectedPageId} onChange={(event) => setSelectedPageId(event.target.value)}><option value="">Chọn trang</option>{pages.map(([id, title]) => <option key={id} value={id}>{title}</option>)}</select></label>{selectedPageId && <span> {pageWords.isPending ? "Đang tải…" : pageWords.isError ? pageWords.error.message : `${Array.isArray(pageWords.data) ? pageWords.data.length : 0} từ trên trang`}</span>}</div>}
         </>}
       </section>
 
+      <ResetFeedback action={resetWord} />
       <LiveQuizHistory child={child} userId={user.id} />
     </div>
   );

@@ -328,6 +328,9 @@ const seedDatabase = {
     { id: "job-ai-03", type: "AI generation", status: "completed", progress: 100, target: "story-first-spark / page-1", usage: "2.4s", error: null, updatedAt: "2026-09-17T08:20:00.000Z" },
   ],
   adminCatalogs: {
+    prohibitedThemes: [
+      { id: "demo-prohibited-1", name: "Chủ đề mô phỏng", description: "Dữ liệu minh họa tại máy.", action: 0, status: 2 },
+    ],
     plans: [
       { id: "plan-free", code: "FREE", name: "Free", price: 0, childProfileLimit: 1, monthlyCreditLimit: 5, accessFullStories: false, canExportStory: false, durationDays: null, freeTrialDays: 0, isActive: true },
       { id: "plan-pro", code: "PRO", name: "Pro", price: 35000, childProfileLimit: 3, monthlyCreditLimit: 30, accessFullStories: true, canExportStory: true, durationDays: 30, freeTrialDays: 7, isActive: true },
@@ -555,6 +558,7 @@ function ensureContentCollections(database) {
   database.restrictions ||= clone(seedDatabase.restrictions);
   database.monitoring ||= clone(seedDatabase.monitoring);
   database.adminCatalogs ||= clone(seedDatabase.adminCatalogs);
+  database.adminCatalogs.prohibitedThemes ||= clone(seedDatabase.adminCatalogs.prohibitedThemes);
   if (!database.stories.some((story) => story.id === multiRoleStoryFixture.id)) {
     database.stories.push(clone(multiRoleStoryFixture));
   }
@@ -828,6 +832,15 @@ function validateForPublish(story, database) {
   return errors;
 }
 
+function validateProhibitedTheme(item) {
+  const errors = {};
+  if (typeof item?.name !== "string" || !item.name.trim()) errors.name = "Nhập tên chủ đề.";
+  if (item?.description != null && typeof item.description !== "string") errors.description = "Mô tả phải là văn bản.";
+  if (![0, 1].includes(item?.action)) errors.action = "Chọn hành động xử lý.";
+  if (![0, 1, 2, 3, 4].includes(item?.status)) errors.status = "Chọn trạng thái hợp lệ.";
+  if (Object.keys(errors).length) fieldError("Chủ đề cấm không hợp lệ.", errors);
+}
+
 function fieldError(message, fieldErrors) {
   throw new ApiError({
     status: 422,
@@ -955,6 +968,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
   const pathname = path.split("?", 1)[0];
 
   const catalogRoute = [
+    { path: "/prohibited-themes", key: "prohibitedThemes", label: "chủ đề cấm", required: ["name", "action", "status"] },
     { path: "/subscription-plans", key: "plans", label: "gói sử dụng", required: ["name", "code", "price", "childProfileLimit", "monthlyCreditLimit", "accessFullStories", "canExportStory", "isActive"] },
     { path: "/credit-costs", key: "credits", label: "chi phí credit", required: ["featureKey", "cost", "featureNameVi", "featureNameEn", "isActive"] },
     { path: "/education-themes", key: "themes", label: "chủ đề giáo dục", required: ["name"] },
@@ -966,6 +980,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
     if (!id && method === "GET") return clone(entries);
     if (!id && method === "POST") {
       const errors = {};
+      if (catalogRoute.key === "prohibitedThemes") validateProhibitedTheme(body);
       catalogRoute.required.forEach((key) => {
         if (body?.[key] === undefined || body[key] === null || body[key] === "") errors[key] = "Trường này không được để trống.";
       });
@@ -988,6 +1003,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
     if (method === "GET") return clone(entries[index]);
     if (method === "PATCH") {
       const next = { ...entries[index], ...clone(body), id };
+      if (catalogRoute.key === "prohibitedThemes") validateProhibitedTheme(next);
       const previousName = entries[index].name;
       const uniqueKey = catalogRoute.key === "plans" ? "code" : catalogRoute.key === "credits" ? "featureKey" : "name";
       const value = String(next[uniqueKey] || "").trim().toLocaleLowerCase("vi");
@@ -1006,6 +1022,12 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
     if (method === "DELETE") {
       if (catalogRoute.key === "plans" && database.users.some((candidate) => candidate.plan === entries[index].name || candidate.plan === entries[index].code)) throw new ApiError({ status: 409, code: "RESOURCE_IN_USE", message: "Không thể xóa gói đang được tài khoản sử dụng." });
       if (catalogRoute.key === "themes" && database.stories.some((story) => story.category === entries[index].name)) throw new ApiError({ status: 409, code: "RESOURCE_IN_USE", message: "Không thể xóa chủ đề đang được truyện sử dụng." });
+      if (catalogRoute.key === "prohibitedThemes") {
+        entries[index] = { ...entries[index], status: 3, updatedAt: new Date().toISOString() };
+        appendAuditEvent(database, { actor: user, action: "prohibitedThemes.deleted", targetType: catalogRoute.key, target: entries[index].name });
+        writeDatabase(database);
+        return { ok: true };
+      }
       const [removed] = entries.splice(index, 1);
       if (catalogRoute.key === "themes") database.categories = entries.filter((entry) => String(entry.status).toLowerCase() !== "inactive").map((entry) => entry.name);
       appendAuditEvent(database, { actor: user, action: `${catalogRoute.key}.deleted`, targetType: catalogRoute.key, target: removed.name || removed.featureNameVi || removed.code || removed.featureKey });
@@ -1261,7 +1283,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
   }
 
   if (pathname === "/content/stories" && method === "GET") {
-    requireRole(user, "content_manager", "Chỉ Content Manager mới có thể xem story.");
+    if (user.role !== "admin") requireRole(user, "content_manager", "Bạn không có quyền xem kho truyện.");
     const params = new URLSearchParams(queryString);
     const search = params.get("search")?.toLowerCase() || "";
     const status = params.get("status") || "all";
@@ -1290,7 +1312,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
   }
 
   if (pathname === "/content/assets" && method === "GET") {
-    requireRole(user, "content_manager", "Chỉ Content Manager mới có thể xem asset.");
+    if (user.role !== "admin") requireRole(user, "content_manager", "Bạn không có quyền xem tư liệu.");
     const items = database.assets.filter((asset) => !asset.ownerId || asset.ownerId === user.id);
     return { items: clone(items), total: items.length };
   }
@@ -1302,7 +1324,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
     if (assetIndex < 0) throw new ApiError({ status: 404, code: "NOT_FOUND", message: "Không tìm thấy asset." });
     if (database.assets[assetIndex].ownerId && database.assets[assetIndex].ownerId !== user.id) throw new ApiError({ status: 404, code: "NOT_FOUND", message: "Không tìm thấy asset." });
     const referenced = database.stories.some((story) => story.coverAssetId === assetDetailMatch[1] || story.pages?.some((page) => page.backgroundAssetId === assetDetailMatch[1] || page.imageObjects?.some((image) => image.assetId === assetDetailMatch[1]) || page.audioTracks?.some((track) => track.assetId === assetDetailMatch[1])) || story.roles?.some((role) => role.defaultAssetId === assetDetailMatch[1] || role.slots?.some((slot) => slot.assetId === assetDetailMatch[1])));
-    if (referenced) throw new ApiError({ status: 409, code: "ASSET_IN_USE", message: "Asset đang được story tham chiếu, không thể xóa." });
+    if (referenced) throw new ApiError({ status: 409, code: "ASSET_IN_USE", message: "Tư liệu đang được dùng trong truyện. Hãy gỡ khỏi truyện trước khi xóa." });
     const [removed] = database.assets.splice(assetIndex, 1);
     writeDatabase(database);
     return clone(removed);
@@ -1341,9 +1363,24 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
     return clone(asset);
   }
 
+  const visibilityMatch = pathname.match(/^\/content\/stories\/([^/]+)\/visibility$/);
+  if (visibilityMatch && method === "PUT") {
+    requireRole(user, "admin", "Chỉ quản trị viên mới được đổi trạng thái hiển thị.");
+    const { story } = findStory(database, visibilityMatch[1]);
+    assertStoryRevision(story, body?.revision);
+    if (story.status !== (body.visible ? "hidden" : "published")) {
+      throw new ApiError({ status: 409, message: "Trạng thái truyện đã thay đổi." });
+    }
+    story.status = body.visible ? "published" : "hidden";
+    storyMutation(story, { expectedRevision: body.revision, trackDraft: false });
+    writeDatabase(database);
+    return storyResponse(story);
+  }
+
   const storyActionMatch = pathname.match(/^\/content\/stories\/([^/]+)\/(preview|validate|publish|hide)$/);
   if (storyActionMatch) {
-    requireRole(user, "content_manager", "Chỉ Content Manager mới có thể thao tác story.");
+    const adminPreview = user.role === "admin" && method === "GET" && storyActionMatch[2] === "preview";
+    if (!adminPreview) requireRole(user, "content_manager", "Chỉ Content Manager mới có thể thao tác story.");
     const { story } = findStory(database, storyActionMatch[1]);
     const action = storyActionMatch[2];
     if (action === "preview" && method === "GET") return storyResponse(story);
@@ -1399,6 +1436,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
       assertStoryRevision(story, body?.revision);
       const page = story.pages.find((candidate) => candidate.id === body?.pageId);
       if (!page) fieldError("Slot chưa đủ thông tin.", { pageId: "Chọn một page có trong story." });
+      if (role.slots.some(slot => slot.pageId === page.id)) fieldError("Nhân vật này đã có mặt trên trang.", { pageId: "Mỗi vai chỉ được đặt một lần trên trang." });
       const x = Number(body.x); const y = Number(body.y); const scale = Number(body.scale || 1); const rotation = Number(body.rotation || 0);
       if ([x, y, scale, rotation].some((value) => !Number.isFinite(value)) || x < 0 || x > 100 || y < 0 || y > 100 || scale <= 0 || scale > 5 || Math.abs(rotation) > 3600) fieldError("Tọa độ slot chưa hợp lệ.", { coordinates: "X/Y trong khoảng 0–100, scale từ 0,1–5, góc xoay trong ±3600°." });
       role.slots.push({ id: `slot-${Date.now()}`, pageId: body.pageId, x, y, scale, rotation, flip: Boolean(body.flip), layer: Number(body.layer || 1) });
@@ -1479,6 +1517,7 @@ export async function mockRequest({ path, method = "GET", body, signal }) {
     if (quizIndex < 0) throw new ApiError({ status: 404, code: "NOT_FOUND", message: "Không tìm thấy quiz." });
     if (method === "PATCH") {
       validateQuiz(body, story);
+      if (story.quizzes[quizIndex].pageId !== body.pageId) fieldError("Câu hỏi đã lưu không thể chuyển trang.", { pageId: "Giữ nguyên trang ban đầu." });
       story.quizzes[quizIndex] = { ...story.quizzes[quizIndex], ...mutationPayload(body), pageId: body.pageId, question: body.question.trim(), options: body.options.map((option) => option.trim()), correctIndex: body.correctIndex, feedback: body.feedback?.trim() || "", audioUrl: body.audioUrl?.trim() || "" };
     } else {
       story.quizzes.splice(quizIndex, 1);

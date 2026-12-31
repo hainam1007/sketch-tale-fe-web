@@ -1,5 +1,7 @@
 # Tài liệu SketchTale
 
+**26/12/2026 · BE bd129b8** — [Tổng quan](PROJECT_SUMMARY.md) · [Contract mới](api/CONTRACTS.md) · [Kế hoạch đồng bộ Web](plans/CM_AUDIO_SYNC.md) · [Tổng hợp gửi BE](api/BACKEND_ISSUES.md). Các ghi chú theo ngày cũ chỉ phản ánh phiên bản tương ứng.
+
 **Đối chiếu Backend 01/12/2026:** BE local `main` và `origin/main` cùng `587eba1` (đã có sẵn sau push). Delta mới gồm dashboard Admin, nhật ký sử dụng và tiến độ từ vựng của bé; FE chưa có caller cho ba nhóm API này. Đọc [contract](api/CONTRACTS.md), [backlog](BACKLOG.md) và [kế hoạch nối API](plans/API_INTEGRATION.md). Đây là kiểm tra source, chưa xác nhận bản Render đang chạy commit này. Không sửa BE.
 
 **Cập nhật source Backend 27/11/2026:** `main` đã pull tới `f0e1ffb`; xem [delta API hiện hành](api/CONTRACTS.md), [Backlog](BACKLOG.md) và [tổng quan](PROJECT_SUMMARY.md). Pull mới lọc catalog truyện `Active`, thêm lọc theo token Child, sửa route education-theme và thay tracking subscription. Swagger 18/11 là snapshot deploy cũ, chưa xác nhận deploy bản mới. BE chỉ được đọc để đối chiếu; không sửa logic Backend trong lượt tài liệu.

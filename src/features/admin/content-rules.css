@@ -36,3 +36,23 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-rules-navigation-track::before, .admin-rules-navigation a { transition: none; }
 }
+
+.admin-rules-content .admin-keyword-filter {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #d5d9e0;
+  border-radius: 10px;
+  color: #344054;
+  background: #fff;
+  font: inherit;
+}
+.admin-restrictions-page fieldset.admin-editor-fields {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.admin-restrictions-page .admin-keyword-cell {
+  max-width: 32ch;
+  overflow-wrap: anywhere;
+}

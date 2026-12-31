@@ -1,0 +1,13 @@
+.reader-branches { display: grid; gap: 16px; padding-block: 16px; min-width: 0; }
+.reader-branch-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.reader-branch-header strong { flex: 1 1 180px; text-align: center; font-size: 1.15rem; overflow-wrap: anywhere; }
+.reader-branch-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; }
+.reader-branch-options > div { display: flex; flex-direction: column; min-width: 0; gap: 6px; }
+.reader-branch-options > div > button { flex: 1; display: flex; gap: 12px; align-items: center; justify-content: center; background: #fff7da; color: #162c47; border: 1px solid #e8c364; border-radius: 14px; padding: 14px; font: inherit; font-weight: 800; overflow-wrap: anywhere; cursor: pointer; }
+.reader-branch-options > div > button:hover:enabled { background: #ffe699; }
+.reader-branch-options > div > button:disabled { cursor: default; background: #f5f4ef; color: #555960; border-color: #dedcd4; }
+.reader-branch-options small { display: block; font-weight: 500; }
+.reader-branch-options img { width: 44px; height: 44px; object-fit: contain; }
+.reader-branches .reader-activity-audio-error { overflow-wrap: anywhere; }
+.reader-branches audio { width: min(100%,320px); justify-self: center; align-self: center; }
+@media (max-width: 600px) { .reader-branch-header strong { order: -1; flex-basis: 100%; } }

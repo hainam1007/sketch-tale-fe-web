@@ -46,7 +46,7 @@ export default function LiveChildSection({ child, userId, section }) {
 
   if (section === "approvals") {
     return approvalsEnabled
-      ? <><ParentCharactersLive child={child} userId={userId} /><ParentApprovalsLive child={child} userId={userId} /></>
+      ? <><ParentCharactersLive key={`${userId}:${child.id}`} child={child} userId={userId} /><ParentApprovalsLive child={child} userId={userId} /></>
       : <Unavailable title="Phê duyệt chưa khả dụng" message="Yêu cầu phê duyệt của bé sẽ xuất hiện khi tính năng sẵn sàng." />;
   }
   if (section === "settings") {
@@ -56,7 +56,7 @@ export default function LiveChildSection({ child, userId, section }) {
     </>;
   }
   if (section === "library") {
-    return <ChildStoryLibraryLive childId={child.id} />;
+    return <ChildStoryLibraryLive childId={child.id} userId={userId} />;
   }
   if (!isOverview) return <Unavailable title="Nội dung chưa khả dụng" message="Thông tin sẽ xuất hiện khi tính năng sẵn sàng." />;
 

@@ -1,5 +1,5 @@
+import AddChildLink from "./AddChildLink";
 import { Baby, Plus } from "@phosphor-icons/react";
-import { Link } from "react-router-dom";
 
 export default function FamilyProfilesStatus({
   title = "Danh sách hồ sơ bé đang được cập nhật",
@@ -14,7 +14,7 @@ export default function FamilyProfilesStatus({
         <h2 id="parent-family-status-title">{title}</h2>
         <p>{message}</p>
       </div>
-      {showCreate && <Link className="workspace-button" to="/parent/children/new"><Plus size={17} aria-hidden="true" /> Thêm tài khoản bé</Link>}
+      {showCreate && <AddChildLink className="workspace-button"><Plus size={17} aria-hidden="true" /> Thêm tài khoản bé</AddChildLink>}
     </section>
   );
 }

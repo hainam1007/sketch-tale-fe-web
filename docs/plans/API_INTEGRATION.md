@@ -41,7 +41,6 @@ Chỉ sửa Frontend và docs. Backend `main` tại `f0e1ffb` có nhiều thay �
 
 ## Việc cần báo BE ngay
 
-- **P0 bảo mật:** character list không `[Authorize]`; allowed-themes/story-recommends thiếu owner; subscription/ParentProfile thiếu auth/owner; quiz theo reading log thiếu Parent owner; GeneratedStory list/detail/generate thiếu owner. FE kiểm tra ID chỉ bảo vệ giao diện, không bảo vệ API.
 - **P0 phát hành:** reader production `/pages` khác source `/published`; cần route/commit deploy chính xác và gate Active hierarchy.
 - **P0 dữ liệu thanh toán:** job expiry đã bỏ `AsNoTracking()` ở source; vẫn cần nghiệm thu DB/status/count và FREEPLAN thiếu. Webhook/entitlement cần nghiệm thu idempotency, order amount/plan và trạng thái Parent-owned.
 - **P0 direct read:** story detail còn trả Draft/Pending/Archived theo ID; BE cần rà guard detail bị mất khỏi working tree khi pull và chốt policy lọc Child nhất quán giữa list, theme và detail.

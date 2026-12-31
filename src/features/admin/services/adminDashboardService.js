@@ -64,9 +64,24 @@ const timed = new Set([
 ]);
 const grouped = new Set(["revenue", "users", "reading", "aiCredits"]);
 
+function validRows(rows) {
+  return Array.isArray(rows) && rows.every(
+    (row) => row !== null && typeof row === "object" && !Array.isArray(row),
+  );
+}
+
+const chartFields = {
+  revenue: ["revenueByTime", "revenueByPlan"],
+  subscriptions: ["planBreakdown"],
+  users: ["activityByTime"],
+  reading: ["readingByTime"],
+  aiCredits: ["aiCreditsByTime", "creditsByFeature"],
+  moderation: ["reportsByStatus", "reportsByTargetType"],
+};
+
 function responseRows(value, label) {
   const rows = Array.isArray(value) ? value : value?.items;
-  if (!Array.isArray(rows)) throw new Error(`${label} không đúng định dạng.`);
+  if (!validRows(rows)) throw new Error(`${label} không đúng định dạng.`);
   return rows;
 }
 
@@ -96,6 +111,11 @@ async function getStoriesDashboard(signal, topLimit = 10) {
   });
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("Dữ liệu dashboard truyện không đúng định dạng.");
+  for (const key of ["storiesByTheme", "mostReadStories"]) {
+    const rows = field(value, key);
+    if (rows != null && !validRows(rows))
+      throw new Error("Dữ liệu dashboard truyện không đúng định dạng.");
+  }
   return value;
 }
 
@@ -174,6 +194,10 @@ export const adminDashboardService = {
     });
     if (!value || typeof value !== "object" || Array.isArray(value))
       throw new Error("Dữ liệu dashboard không đúng định dạng.");
+    for (const key of chartFields[section] ?? []) {
+      if (value[key] != null && !validRows(value[key]))
+        throw new Error("Dữ liệu biểu đồ không đúng định dạng.");
+    }
     return value;
   },
   async getStoryAnalytics({ signal } = {}) {
@@ -191,7 +215,7 @@ export const adminDashboardService = {
     );
     const topLimit = Math.max(10, totalStories);
     const dashboard =
-      initialRows.length < totalStories
+      initialRows.length === 10 && totalStories > 10
         ? await getStoriesDashboard(signal, topLimit)
         : initialDashboard;
     return buildStoryAnalytics(dashboard, catalog);
@@ -202,7 +226,7 @@ export const adminDashboardService = {
       signal,
       forceReal: true,
     });
-    if (!Array.isArray(value))
+    if (!validRows(value))
       throw new Error("Danh sách báo cáo không đúng định dạng.");
     return value;
   },

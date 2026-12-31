@@ -15,9 +15,9 @@ function catalogOptions(userId) {
   };
 }
 
-export function contentStoriesOptions(userId, filters) {
+export function contentStoriesOptions(userId, filters, ownOnly = false) {
   return featureApiModes.content === "real"
-    ? { ...catalogOptions(userId), select: (rows) => contentService.selectStories(rows, filters) }
+    ? { ...catalogOptions(userId), select: (rows) => contentService.selectStories(ownOnly ? rows.filter(row => typeof row?.createBy === "string" && row.createBy && row.createBy.toLowerCase() === userId?.toLowerCase()) : rows, filters) }
     : { queryKey: queryKeys.stories(userId, filters), queryFn: ({ signal }) => contentService.listStories({ ...filters, signal }) };
 }
 

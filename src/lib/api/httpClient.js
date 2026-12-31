@@ -82,8 +82,7 @@ async function refreshTokens(failedAccessToken, failedSessionId) {
       path: "/auth/refresh-token",
       method: "POST",
       body: { refreshToken: pair.refreshToken },
-      skipAuth: true,
-      skipRefresh: true,
+      accessToken: pair.accessToken,
     });
     const accessToken = tokenFrom(payload, "token", "accessToken", "access_token", "jwt", "jwtToken");
     const refreshToken = tokenFrom(payload, "refreshToken", "refresh_token");
@@ -93,7 +92,7 @@ async function refreshTokens(failedAccessToken, failedSessionId) {
 
     const latestPair = getTokenPair();
     if (!latestPair || latestPair.accessToken !== pair.accessToken || latestPair.refreshToken !== pair.refreshToken) {
-      if (latestPair?.accessToken) return latestPair.accessToken;
+      if (latestPair?.accessToken && latestPair.sessionId && latestPair.sessionId === pair.sessionId) return latestPair.accessToken;
       throw new ApiError({ status: 401, code: "SESSION_CHANGED", message: "Phiên đăng nhập đã thay đổi. Vui lòng thử lại." });
     }
 
@@ -146,15 +145,17 @@ export async function refreshAccessTokenIfNeeded(bufferMs = 120_000) {
   }
 }
 
-async function realRequest({ path, method, body, signal, skipAuth = false, accessToken }) {
+async function realRequest({ path, method, body, signal, skipAuth = false, accessToken, responseType }) {
   assertDocumentedBackendRoute(method, path);
   let response;
+  const timeout = AbortSignal.timeout(body instanceof FormData || responseType === "blob" ? 120_000 : 30_000);
+  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const isMultipart = typeof FormData !== "undefined" && body instanceof FormData;
   try {
     const requestToken = accessToken === undefined ? (skipAuth ? null : getAccessToken()) : accessToken;
     response = await fetch(`${apiBaseUrl}${path}`, {
       method,
-      signal,
+      signal: requestSignal,
       credentials: "omit",
       headers: {
         ...(body && !isMultipart ? { "Content-Type": "application/json" } : {}),
@@ -166,7 +167,8 @@ async function realRequest({ path, method, body, signal, skipAuth = false, acces
     throw normalizeApiError(error);
   }
 
-  const responseText = await response.text().catch(() => "");
+  if (response.ok && responseType === "blob" && !response.headers.get("content-type")?.includes("text/html")) return response.blob();
+  const responseText = await response.text();
   let payload = null;
   if (responseText) {
     try {
@@ -175,6 +177,8 @@ async function realRequest({ path, method, body, signal, skipAuth = false, acces
       const contentType = response.headers.get("content-type") || "";
       if (contentType.includes("text/plain") && !responseText.trimStart().startsWith("<")) {
         payload = responseText;
+      } else if (response.ok) {
+        throw new ApiError({ status: 502, code: "INVALID_RESPONSE", message: "Không thể xác nhận phản hồi. Hãy kiểm tra lại dữ liệu trước khi thử lại." });
       }
     }
   }
@@ -190,6 +194,9 @@ async function realRequest({ path, method, body, signal, skipAuth = false, acces
     error.serverMessage = problem?.message || problem?.detail || problem?.title || (typeof payload === "string" ? payload : "");
     throw error;
   }
+  if (responseType === "created" && response.status !== 201) {
+    throw new ApiError({ status: 502, code: "CREATION_UNCONFIRMED", message: "Chưa xác nhận được kết quả tạo mới." });
+  }
   if (payload && typeof payload === "object" && Object.prototype.hasOwnProperty.call(payload, "data")) {
     return payload.data;
   }
@@ -200,7 +207,7 @@ async function realRequest({ path, method, body, signal, skipAuth = false, acces
  * Single HTTP boundary for feature services. VITE_API_MODE=real switches to
  * the backend without changing pages or hooks.
  */
-export async function apiRequest({ path, method = "GET", body, signal, forceReal = false, skipAuth = false, skipRefresh = false, accessToken }) {
+export async function apiRequest({ path, method = "GET", body, signal, forceReal = false, skipAuth = false, skipRefresh = false, accessToken, responseType }) {
   try {
     if (useMock && !forceReal) return await mockRequest({ path, method, body, signal });
 
@@ -217,7 +224,7 @@ export async function apiRequest({ path, method = "GET", body, signal, forceReal
       return result;
     };
     try {
-      return ensureSameSession(await realRequest({ path, method, body, signal, skipAuth, accessToken: requestToken }));
+      return ensureSameSession(await realRequest({ path, method, body, signal, skipAuth, accessToken: requestToken, responseType }));
     } catch (error) {
       const normalized = normalizeApiError(error);
       if (normalized.status === 423 && requestToken && !skipAuth) {
@@ -249,7 +256,7 @@ export async function apiRequest({ path, method = "GET", body, signal, forceReal
         throw normalized;
       }
       try {
-        return ensureSameSession(await realRequest({ path, method, body, signal, accessToken: retryToken, skipRefresh: true }));
+        return ensureSameSession(await realRequest({ path, method, body, signal, accessToken: retryToken, skipRefresh: true, responseType }));
       } catch (retryError) {
         const retryFailure = normalizeApiError(retryError);
         const currentPair = getTokenPair();

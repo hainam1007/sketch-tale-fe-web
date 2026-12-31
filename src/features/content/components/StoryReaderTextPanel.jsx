@@ -1,13 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ReaderActivityRetry from "./ReaderActivityRetry";
+import ReaderActivityAudio from "./ReaderActivityAudio";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { X } from "@phosphor-icons/react";
 import { activeSubtitleIndices, storyPageNarration, storyPageSubtitles } from "../utils/storySubtitles";
 import { matchStoryVocabulary, vocabularyForStoryPage } from "../utils/storyReaderText";
-
-function stopAudio(audio) {
-  if (!audio) return;
-  audio.pause();
-  audio.currentTime = 0;
-}
 
 export default function StoryReaderTextPanel({
   page,
@@ -15,18 +11,19 @@ export default function StoryReaderTextPanel({
   isPlaying = false,
   playheadMs = 0,
   vocabularyLoading = false,
+  vocabularyPaused = false,
   vocabularyError = "",
   onRetryVocabulary,
 }) {
-  const [selectedVocabulary, setSelectedVocabulary] = useState(null);
-  const [audioError, setAudioError] = useState(false);
+  const [selection, setSelection] = useState(null);
+  const opener = useRef(null);
+  const closeButton = useRef(null);
   const [textSize, setTextSize] = useState(1);
   const narrationRef = useRef(null);
   const cueRefs = useRef(new Map());
-  const audioRef = useRef(null);
   const narration = useMemo(() => storyPageNarration(page), [page]);
   const subtitles = useMemo(() => storyPageSubtitles(page), [page]);
-  const pageVocabulary = useMemo(() => vocabularyForStoryPage(vocabulary, page?.id), [vocabulary, page?.id]);
+  const pageVocabulary = useMemo(() => vocabularyError ? [] : vocabularyForStoryPage(vocabulary, page?.id), [vocabulary, page?.id, vocabularyError]);
   const activeIndices = useMemo(() => (isPlaying || playheadMs > 0
     ? activeSubtitleIndices(page, playheadMs)
     : []), [page, isPlaying, playheadMs]);
@@ -36,11 +33,6 @@ export default function StoryReaderTextPanel({
     index,
     segments: matchStoryVocabulary(cue.text, pageVocabulary),
   })), [narration, pageVocabulary]);
-
-  const attachAudio = useCallback((audio) => {
-    if (audioRef.current !== audio) stopAudio(audioRef.current);
-    audioRef.current = audio;
-  }, []);
 
   useEffect(() => {
     if (!activeCueKey || !narrationRef.current) return;
@@ -55,26 +47,52 @@ export default function StoryReaderTextPanel({
     if (scrollBy) narrationRef.current.scrollBy({ top: scrollBy, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [activeCueKey]);
 
+  // Resolve the exact occurrence against the latest text and vocabulary.
+  const occurrence = selection && renderedNarration.find(cue => cue.id === selection.cueId)
+    ?.segments[selection.index]?.vocabulary;
+  const selectedVocabulary = occurrence?.id === selection?.id ? occurrence : null;
+
+  if (selection && !selectedVocabulary) setSelection(null);
+
+  function closeVocabulary() {
+    setSelection(null);
+    if (opener.current?.isConnected) opener.current.focus();
+  }
+
+  useLayoutEffect(() => {
+    if (selection) {
+      closeButton.current?.focus();
+    } else if (opener.current) {
+      // The server may remove the word and its close button together.
+      if (document.activeElement === document.body) narrationRef.current?.focus();
+      opener.current = null;
+    }
+  }, [selection]);
+
   useEffect(() => {
-    if (!selectedVocabulary) return undefined;
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") setSelectedVocabulary(null);
+    if (!selection) return undefined;
+    const closeOnEscape = event => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog:modal")) return;
+      closeVocabulary();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [selectedVocabulary]);
+  }, [selection]);
 
-  function renderSegment(segment, key) {
+  function renderSegment(segment, cueId, index) {
     if (segment.type !== "vocabulary") return segment.text;
     const item = segment.vocabulary;
-    const selected = selectedVocabulary?.id === item.id;
+    const selected = selection?.cueId === cueId && selection.index === index && selectedVocabulary === item;
     return <button
       className={`story-reader-vocabulary-word${selected ? " is-selected" : ""}`}
-      key={key}
+      key={`${cueId}:${index}`}
       type="button"
       aria-label={`Mở nghĩa của từ ${item.word}`}
       aria-expanded={Boolean(selected)}
-      onClick={() => { setAudioError(false); setSelectedVocabulary(item); }}
+      onClick={event => {
+        opener.current = event.currentTarget;
+        setSelection({ cueId, index, id: item.id });
+      }}
     >{segment.text}</button>;
   }
 
@@ -106,29 +124,33 @@ export default function StoryReaderTextPanel({
             else cueRefs.current.delete(cue.index);
           }}
           aria-current={isActive ? "true" : undefined}
-        >{cue.segments.map((segment, index) => renderSegment(segment, `${cue.id}:${index}`))}</p>;
+        >{cue.segments.map((segment, index) => renderSegment(segment, cue.id, index))}</p>;
       }) : <p className="story-reader-narration-empty">Trang này chưa có lời kể.</p>}
     </div>
 
-    {vocabularyLoading && <p className="story-reader-vocabulary-status" role="status">Đang tải từ vựng của trang…</p>}
-    {vocabularyError && <p className="story-reader-vocabulary-error" role="alert">{vocabularyError}{onRetryVocabulary && <> <button className="workspace-text-link" type="button" onClick={onRetryVocabulary}>Thử tải lại</button></>}</p>}
+    <ReaderActivityRetry
+      status={vocabularyPaused ? "Sẽ tải lại từ vựng khi có mạng." : vocabularyLoading ? "Đang tải từ vựng của trang…" : ""}
+      error={vocabularyError}
+      label="Thử tải lại từ vựng"
+      statusClass="story-reader-vocabulary-status"
+      errorClass="story-reader-vocabulary-error"
+      buttonClass="workspace-text-link"
+      successTarget={() => narrationRef.current}
+      onRetry={onRetryVocabulary}
+    />
 
     {selectedVocabulary && <aside className="story-reader-vocabulary-detail" aria-label={`Nghĩa của ${selectedVocabulary.word}`}>
       <div className="story-reader-vocabulary-detail-heading">
         <div><span>TỪ VỰNG</span><h3>{selectedVocabulary.word}</h3></div>
-        <button type="button" aria-label="Đóng chi tiết từ vựng" onClick={() => setSelectedVocabulary(null)}><X size={18} aria-hidden="true" /></button>
+        <button type="button" aria-label="Đóng chi tiết từ vựng" ref={closeButton} onClick={closeVocabulary}><X size={18} aria-hidden="true" /></button>
       </div>
       <p>{selectedVocabulary.meaning || "Chưa có giải nghĩa cho từ này."}</p>
-      {selectedVocabulary.audioUrl && <audio
-        key={selectedVocabulary.id}
-        ref={attachAudio}
-        controls
-        preload="none"
+      {selectedVocabulary.audioUrl && <ReaderActivityAudio
+        key={JSON.stringify([selectedVocabulary.id, selectedVocabulary.audioUrl])}
         src={selectedVocabulary.audioUrl}
-        aria-label={`Nghe cách đọc ${selectedVocabulary.word}`}
-        onError={() => setAudioError(true)}
+        label={`Nghe cách đọc ${selectedVocabulary.word}`}
+        errorMessage="Không phát được âm thanh từ vựng."
       />}
-      {audioError && <p className="story-reader-vocabulary-audio-error" role="alert">Không phát được âm thanh từ vựng.</p>}
     </aside>}
   </section>;
 }

@@ -1,5 +1,5 @@
+import AddChildLink from "./AddChildLink";
 import { ArrowClockwise, Plus } from "@phosphor-icons/react";
-import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { previewProfiles } from "../services/familyProfilePreview";
 import {
@@ -26,7 +26,7 @@ export default function FamilyProfilesPreview({ showAddAction = false }) {
           >
             <ArrowClockwise size={19} aria-hidden="true" /> Làm mới
           </button>
-          {showAddAction && <Link className="workspace-button" to="/parent/children/new"><Plus size={18} aria-hidden="true" /> Thêm tài khoản bé</Link>}
+          {showAddAction && <AddChildLink className="workspace-button"><Plus size={18} aria-hidden="true" /> Thêm tài khoản bé</AddChildLink>}
         </div>
       </div>
       <div className="family-profile-grid family-child-profile-grid">

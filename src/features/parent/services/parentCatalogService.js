@@ -1,6 +1,8 @@
 import { moduleApiRequest } from "../../../lib/api/featureApi";
 import { ApiError } from "../../../lib/api/errors";
-import { buildParentReader } from "./parentReaderModel";
+import { readerPageFields } from "../../content/services/readerBranches";
+import { templateSnapshot } from "./familyClone";
+import { createReaderAssembler, prepareReaderPage } from "./parentReaderModel";
 import { normalizeApiPageBackground, normalizeApiPageComposition, normalizeApiPageText } from "../../content/services/storyComposition";
 
 function asRows(response) {
@@ -35,12 +37,13 @@ function isPublishedStory(story) {
   });
 }
 
-function mapPage(page) {
+export function mapPage(page) {
   const pageNumber = page.pageNumber ?? page.PageNumber;
   return {
     id: page.id ?? page.Id,
     storyId: page.storyTemplateId ?? page.StoryTemplateId,
     pageNumber,
+    ...readerPageFields(page),
     title: `Trang ${pageNumber}`,
     text: normalizeApiPageText(page.rawText ?? page.RawText),
     imageUrl: normalizeApiPageBackground(page.backgroundUrl ?? page.BackgroundUrl),
@@ -50,7 +53,7 @@ function mapPage(page) {
   };
 }
 
-function mapStory(story, pages = []) {
+function mapStory(story) {
   return {
     id: story.id ?? story.Id,
     title: story.title ?? story.Title ?? "",
@@ -61,11 +64,14 @@ function mapStory(story, pages = []) {
     totalPageNumbers: Number.isInteger(story.totalPageNumbers ?? story.TotalPageNumbers)
       ? (story.totalPageNumbers ?? story.TotalPageNumbers)
       : 0,
-    pages: [...pages].sort((a, b) => a.pageNumber - b.pageNumber),
+    pages: [],
   };
 }
 
 async function listStories({ signal } = {}) {
+  // StrictMode can cancel the first mount before the request starts.
+  await Promise.resolve();
+  signal?.throwIfAborted();
   const response = await moduleApiRequest("parentCatalog", { path: "/story-template/stories", signal });
   return asRows(response)
     .filter(isPublishedStory)
@@ -74,18 +80,24 @@ async function listStories({ signal } = {}) {
 
 async function listThemes({ signal } = {}) {
   const response = await moduleApiRequest("parentCatalog", { path: "/education-themes", signal });
-  return asRows(response);
+  const themes = asRows(response);
+  if (themes.some(theme => typeof themeName(theme) !== "string")) {
+    throw new ApiError({ status: 502, code: "PARENT_THEME_INVALID", message: "Không đọc được tên chủ đề." });
+  }
+  return themes;
+}
+
+function themeName(theme) {
+  return theme?.nameVi || theme?.name || theme?.NameVi || theme?.Name || "";
+}
+
+function indexThemeNames(themes) {
+  return new Map(themes.map(theme => [theme.id ?? theme.Id, themeName(theme)]));
 }
 
 async function listActivePages({ storyId, signal }) {
-  // The current Backend controller exposes `pages`. Keep the route configurable
-  // for deployments with a different contract; do not retry a content 404.
-  const pagesRoute = import.meta.env.VITE_PARENT_READER_PAGES_ROUTE || "pages";
-  if (!["pages", "published"].includes(pagesRoute)) {
-    throw new ApiError({ status: 500, code: "PARENT_READER_ROUTE_INVALID", message: "Cấu hình đường đọc truyện không hợp lệ." });
-  }
   const response = await moduleApiRequest("parentCatalog", {
-    path: `/storypage-template/${pagesRoute}/${encodeURIComponent(storyId)}`,
+    path: `/storypage-template/pages/${encodeURIComponent(storyId)}`,
     signal,
   });
   return asRows(response)
@@ -108,14 +120,67 @@ async function listActivePages({ storyId, signal }) {
         message: "Chưa thể mở trang truyện này. Vui lòng thử lại sau.",
       });
     })
-    .map(mapPage)
+    .map(page => ({ ...mapPage(page), templateSnapshot: templateSnapshot(page) }))
     .sort((a, b) => a.pageNumber - b.pageNumber);
 }
 
-async function getStory({ storyId, signal }) {
-  const response = await moduleApiRequest("parentCatalog", {
-    path: "/story-template/stories/" + encodeURIComponent(storyId), signal,
+const SLOT_CONCURRENCY = 4;
+
+async function loadPageSlots(story, pages, readerPromise, signal) {
+  const ids = new Set();
+  for (const page of pages) {
+    const id = page.id.trim().toLowerCase();
+    if (!id || ids.has(id)) {
+      throw new ApiError({ status: 502, code: "PARENT_STORY_PAGE_ID_INVALID", message: "Mã trang truyện bị thiếu hoặc trùng. Vui lòng thử lại." });
+    }
+    ids.add(id);
+  }
+
+  // Validate every page already waiting for roles before any worker requests more.
+  const waiting = [];
+  let reader;
+  const rolesReady = readerPromise.then(assembler => {
+    signal.throwIfAborted();
+    for (const { index, result } of waiting) assembler.addPage(index, result);
+    waiting.length = 0;
+    reader = assembler;
   });
+
+  let next = 0;
+  async function worker() {
+    while (next < pages.length) {
+      signal.throwIfAborted();
+      const index = next++;
+      const path = "/story-pages/" + encodeURIComponent(pages[index].id) + "/slots";
+      const rows = await moduleApiRequest("parentCatalog", { path, signal });
+      signal.throwIfAborted();
+      const result = prepareReaderPage(story, pages[index], rows);
+      if (reader) {
+        reader.addPage(index, result);
+      } else {
+        waiting.push({ index, result });
+        await rolesReady;
+      }
+    }
+  }
+  const workers = Array.from({ length: Math.min(SLOT_CONCURRENCY, pages.length) }, worker);
+  await Promise.all([rolesReady, ...workers]);
+}
+
+async function getStory({ storyId, signal }) {
+  let response;
+  try {
+    response = await moduleApiRequest("parentCatalog", {
+      path: "/story-template/stories/" + encodeURIComponent(storyId), signal,
+    });
+  } catch (error) {
+    // A missing page, role or slot is not evidence that the story was withdrawn.
+    if (error.status !== 404 && error.status !== 410) throw error;
+    throw new ApiError({
+      status: error.status, code: "PARENT_STORY_NOT_PUBLISHED",
+      message: "Truyện không còn trong thư viện.",
+    });
+  }
   if (!response || typeof (response.id ?? response.Id) !== "string") {
     throw new ApiError({ status: 502, code: "PARENT_STORY_RESPONSE_INVALID", message: "Chưa thể tải truyện này. Vui lòng thử lại sau." });
   }
@@ -129,14 +194,15 @@ async function getStory({ storyId, signal }) {
       message: "Truyện này chưa được phát hành cho gia đình.",
     });
   }
-  const [roles, { pages, slots }] = await Promise.all([
-    moduleApiRequest("parentCatalog", { path: `/story-template/${encodeURIComponent(storyId)}/roles`, signal }),
-    listActivePages({ storyId, signal }).then(async (pages) => ({
-      pages,
-      slots: await Promise.all(pages.map(page => moduleApiRequest("parentCatalog", { path: `/story-pages/${encodeURIComponent(page.id)}/slots`, signal }))),
-    })),
+  const story = mapStory(response);
+  const readerPromise = moduleApiRequest("parentCatalog", {
+    path: `/story-template/${encodeURIComponent(story.id)}/roles`, signal,
+  }).then(roles => createReaderAssembler(story, roles));
+  const [reader] = await Promise.all([
+    readerPromise,
+    listActivePages({ storyId: story.id, signal }).then(pages => loadPageSlots(story, pages, readerPromise, signal)),
   ]);
-  return buildParentReader(mapStory(response, pages), roles, Object.fromEntries(pages.map((page, index) => [page.id, slots[index]])));
+  return reader.finish();
 }
 
 async function listThemesOrEmpty({ signal } = {}) {
@@ -151,21 +217,34 @@ async function listThemesOrEmpty({ signal } = {}) {
 
 function attachThemeName(story, themes) {
   const theme = themes.find((item) => (item.id ?? item.Id) === story.categoryId);
-  return { ...story, category: theme?.nameVi || theme?.name || theme?.NameVi || theme?.Name || "" };
+  return { ...story, category: themeName(theme) };
 }
 
 export const parentCatalogService = {
+  listStories,
+  listThemeNames: async ({ signal }) => indexThemeNames(await listThemes({ signal })),
   list: async ({ signal } = {}) => {
     const [stories, themes] = await Promise.all([listStories({ signal }), listThemesOrEmpty({ signal })]);
-    const themeNames = new Map(themes.map((theme) => [
-      theme.id ?? theme.Id,
-      theme.nameVi || theme.name || theme.NameVi || theme.Name || "",
-    ]));
+    const themeNames = indexThemeNames(themes);
     const items = stories.map((story) => ({ ...story, category: themeNames.get(story.categoryId) || "" }));
     return { items, total: items.length };
   },
-  get: async ({ storyId, signal }) => {
-    const [story, themes] = await Promise.all([getStory({ storyId, signal }), listThemesOrEmpty({ signal })]);
-    return attachThemeName(story, themes);
+  get: async ({ storyId, signal, includeThemes = true }) => {
+    // Skip requests cancelled in the same turn, including a StrictMode remount.
+    await Promise.resolve();
+    signal?.throwIfAborted();
+    const controller = new AbortController();
+    const readSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+    try {
+      const [story, themes] = await Promise.all([
+        getStory({ storyId, signal: readSignal }),
+        includeThemes ? listThemesOrEmpty({ signal: readSignal }) : [],
+      ]);
+      return attachThemeName(story, themes);
+    } catch (error) {
+      // A partial story cannot be rendered. Stop outstanding reads before retry.
+      controller.abort();
+      throw error;
+    }
   },
 };

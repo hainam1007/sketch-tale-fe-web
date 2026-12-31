@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useAuth } from "../../auth/useAuth";
+import { createParentSessionGuard } from "../services/parentSession";
 import { childPreferencesService } from "../services/childPreferencesService";
 
 function ChoicePanel({ title, options, selectedIds, getLabel, onSave }) {
@@ -7,7 +9,14 @@ function ChoicePanel({ title, options, selectedIds, getLabel, onSave }) {
   const [saved, setSaved] = useState(selectedIds);
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
-  const mutation = useMutation({ mutationFn: onSave, retry: false });
+  const [checkSession] = useState(createParentSessionGuard);
+  const mutation = useMutation({
+    mutationFn: changes => {
+      checkSession();
+      return onSave(changes);
+    },
+    retry: false,
+  });
   const dirty = [...draft].sort().join("|") !== [...saved].sort().join("|");
   const optionIds = new Set(options.map((item) => item.id));
   const allOptions = [...options, ...saved.filter((id) => !optionIds.has(id)).map((id) => ({ id, unavailable: true }))];
@@ -22,7 +31,7 @@ function ChoicePanel({ title, options, selectedIds, getLabel, onSave }) {
 
   async function save() {
     try {
-      const confirmed = await mutation.mutateAsync(draft);
+      const confirmed = await mutation.mutateAsync({ selectedIds: draft, baseline: saved });
       setDraft(confirmed);
       setSaved(confirmed);
       setMessage("Đã lưu và đọc lại từ máy chủ.");
@@ -42,9 +51,13 @@ function ChoicePanel({ title, options, selectedIds, getLabel, onSave }) {
 }
 
 export default function ChildPreferencesLive({ childId }) {
+  const { user } = useAuth();
   const query = useQuery({
-    queryKey: ["parent-child-preferences", childId],
+    queryKey: ["parent-child-preferences", user.id, childId],
     queryFn: ({ signal }) => childPreferencesService.get({ childId, signal }),
+    // A reconnect must not remount either draft. Save always reads the latest list.
+    refetchOnReconnect: false,
+    gcTime: 0,
     refetchOnWindowFocus: false,
   });
 
@@ -53,7 +66,7 @@ export default function ChildPreferencesLive({ childId }) {
 
   const data = query.data;
   return <div className="child-preferences-sections">
-    <ChoicePanel key={`themes:${childId}:${query.dataUpdatedAt}`} title="Chủ đề bé được xem" options={data.themes} selectedIds={data.allowedThemeIds} getLabel={(item) => item.nameVi || item.nameEn || item.name || "Chủ đề"} onSave={(selectedIds) => childPreferencesService.saveAllowedThemes({ childId, selectedIds })} />
-    <ChoicePanel key={`stories:${childId}:${query.dataUpdatedAt}`} title="Truyện đề xuất cho bé" options={data.stories} selectedIds={data.recommendedStoryIds} getLabel={(item) => item.title || "Truyện chưa có tên"} onSave={(selectedIds) => childPreferencesService.saveRecommendedStories({ childId, selectedIds })} />
+    <ChoicePanel key={`themes:${user.id}:${childId}`} title="Chủ đề bé được xem" options={data.themes} selectedIds={data.allowedThemeIds} getLabel={(item) => item.nameVi || item.nameEn || item.name || "Chủ đề"} onSave={(changes) => childPreferencesService.saveAllowedThemes({ childId, ...changes })} />
+    <ChoicePanel key={`stories:${user.id}:${childId}`} title="Truyện đề xuất cho bé" options={data.stories} selectedIds={data.recommendedStoryIds} getLabel={(item) => item.title || "Truyện chưa có tên"} onSave={(changes) => childPreferencesService.saveRecommendedStories({ childId, ...changes })} />
   </div>;
 }

@@ -6,6 +6,7 @@ import { useAuth } from "../../auth/useAuth";
 import { adminService } from "../services/adminService";
 import { adminCatalogService } from "../services/adminCatalogService";
 import AdminRefreshButton from "../components/AdminRefreshButton";
+import { createSessionGuard } from "../../../lib/api/sessionGuard";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import { ErrorState, LoadingState, SuccessState } from "../../../components/feedback/States";
 import StatusBadge from "../../../components/ui/StatusBadge";
@@ -37,6 +38,7 @@ function AdminUserDetail() {
   const requestedReturnTo = searchParams.get("returnTo");
   const backTo = (requestedReturnTo === "/admin/users" || requestedReturnTo?.startsWith("/admin/users?")) ? requestedReturnTo : "/admin/users";
   const queryClient = useQueryClient();
+  const [checkSession] = useState(() => createSessionGuard());
 
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [editDraft, setEditDraft] = useState(null);
@@ -55,7 +57,12 @@ function AdminUserDetail() {
   });
 
   const updatePlanMutation = useMutation({
-    mutationFn: ({ planId }) => adminService.updateParentProfilePlan({ profileId: userQuery.data.profileId, subscriptionPlanId: planId }),
+    mutationFn: async ({ planId }) => {
+      checkSession();
+      const result = await adminService.updateParentProfilePlan({ profileId: userQuery.data.profileId, subscriptionPlanId: planId });
+      checkSession();
+      return result;
+    },
     onSuccess: () => {
       setSuccessMsg("Đã cập nhật gói dịch vụ cho phụ huynh thành công.");
       setErrorMsg("");
@@ -70,7 +77,12 @@ function AdminUserDetail() {
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: (payload) => adminService.updateUser({ userId, payload }),
+    mutationFn: async (payload) => {
+      checkSession();
+      const result = await adminService.updateUser({ userId, payload });
+      checkSession();
+      return result;
+    },
     onSuccess: async () => {
       setEditDraft(null);
       setErrorMsg("");
@@ -118,7 +130,7 @@ function AdminUserDetail() {
 
   function submitUserEdit(event) {
     event.preventDefault();
-    if (!editDraft || !canUpdateUser || userQuery.isError || updateUserMutation.isPending) return;
+    if (!editDraft || !canUpdateUser || userQuery.isError || userQuery.isFetching || updateUserMutation.isPending) return;
     if (!editDraft.displayName.trim()) {
       setErrorMsg("Tên tài khoản không được để trống.");
       return;
@@ -143,6 +155,7 @@ function AdminUserDetail() {
       payload[field] = value;
     }
     if (!Object.keys(payload).length) { setEditDraft(null); return; }
+    setErrorMsg("");
     updateUserMutation.mutate(payload);
   }
 
@@ -192,10 +205,10 @@ function AdminUserDetail() {
               <button className="workspace-button workspace-button-quiet" type="button" disabled={updateUserMutation.isPending} onClick={() => { setEditDraft(null); setErrorMsg(""); }}>
                 Hủy
               </button>
-              <button className="workspace-button" type="submit" form="admin-user-edit-form" disabled={updateUserMutation.isPending}>
+              <button className="workspace-button" type="submit" form="admin-user-edit-form" disabled={userQuery.isError || userQuery.isFetching || updateUserMutation.isPending}>
                 <Check size={16} aria-hidden="true" /> {updateUserMutation.isPending ? "Đang lưu…" : "Lưu"}
               </button>
-            </> : <button className="workspace-button workspace-button-quiet" type="button" disabled={!canUpdateUser} title={!canUpdateUser ? "GET /users chưa trả đủ field để gửi PUT an toàn." : undefined} onClick={beginUserEdit}>
+            </> : <button className="workspace-button workspace-button-quiet" type="button" disabled={!canUpdateUser || userQuery.isError || userQuery.isFetching} title={!canUpdateUser ? "GET /users chưa trả đủ field để gửi PUT an toàn." : undefined} onClick={beginUserEdit}>
               <PencilSimple size={16} aria-hidden="true" /> Sửa
             </button>}
           </div>
@@ -231,7 +244,7 @@ function AdminUserDetail() {
 
         {userQuery.isError && <p role="alert">Chưa đọc lại được tài khoản. <button type="button" onClick={() => userQuery.refetch()}>Đọc lại</button></p>}
         {successMsg && <SuccessState>{successMsg}</SuccessState>}
-        {errorMsg && <p className="admin-mutation-error" role="alert">{errorMsg}</p>}
+        {errorMsg && <p className="admin-mutation-error" role="alert"><WarningCircle size={16} aria-hidden="true" /> {errorMsg}</p>}
 
         {!canUpdateUser && <span className="admin-field-note">GET /users cần trả đủ field của AdminUpdateUserDto trước khi bật sửa.</span>}
 
@@ -244,7 +257,7 @@ function AdminUserDetail() {
             <label className="admin-limit-field"><span>Vai trò (chỉ đọc)</span><input value={adminRoleLabels[editDraft.role] || editDraft.role} readOnly /></label>
           </div>
           <p className="admin-field-note">Chưa hỗ trợ đổi vai trò hoặc xóa email, ngày sinh, giới tính. Số điện thoại chỉ sửa được khi hồ sơ trả về giá trị hiện tại.</p>
-          {updateUserMutation.isError && <p className="admin-mutation-error" role="alert"><WarningCircle size={16} aria-hidden="true" /> {updateUserMutation.error.message}</p>}
+
         </form>}
 
         {target.profileId && <div className="admin-plan-assignment-box">

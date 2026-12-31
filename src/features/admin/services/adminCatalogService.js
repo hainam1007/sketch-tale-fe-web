@@ -1,3 +1,4 @@
+import { catalogRows } from "../../../lib/catalogRows";
 import { sortByName } from "../../../lib/sort";
 import { adminCatalogApiMode, adminCatalogApiRequest } from "../../../lib/api/featureApi";
 
@@ -21,19 +22,9 @@ function request(kind, options = {}) {
   return adminCatalogApiRequest({ ...options, path: options.id ? `${definition.path}/${encodeURIComponent(options.id)}` : definition.path });
 }
 
-function rows(response, label) {
-  const items = Array.isArray(response) ? response : response?.items;
-  if (!Array.isArray(items)) {
-    const error = new Error(`Chưa thể tải ${label}. Vui lòng thử lại.`);
-    error.code = "ADMIN_CATALOG_RESPONSE_INVALID";
-    throw error;
-  }
-  return items;
-}
-
 export const adminCatalogService = {
   mode: adminCatalogApiMode,
-  list: async ({ kind, signal }) => sortByName(rows(await request(kind, { signal }), definitions[kind]?.singular || "danh mục"), (item) => kind === "credits" ? item.featureNameVi || item.featureNameEn : kind === "themes" ? item.nameVi || item.nameEn : item.name),
+  list: async ({ kind, signal }) => sortByName(catalogRows(await request(kind, { signal }), definitions[kind]?.singular || "danh mục"), (item) => kind === "credits" ? item.featureNameVi || item.featureNameEn : kind === "themes" ? item.nameVi || item.nameEn : item.name),
   get: ({ kind, id, signal }) => request(kind, { id, signal }),
   create: ({ kind, payload, signal }) => request(kind, { method: "POST", body: payloadFor(kind, payload), signal }),
   update: ({ kind, id, payload, signal }) => request(kind, { id, method: "PATCH", body: payloadFor(kind, payload), signal }),

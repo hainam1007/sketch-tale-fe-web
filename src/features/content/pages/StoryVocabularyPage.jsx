@@ -1,3 +1,5 @@
+import { useRestrictedField } from "../hooks/useRestrictedField";
+import { AUDIO_MIME_TYPES, validateAssetFile } from "../services/assetService";
 import { sortByName } from "../../../lib/sort";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -9,6 +11,20 @@ import { useEditorSaveState } from "../hooks/useEditorSaveState";
 import { contentService } from "../services/contentService";
 import { featureApiModes } from "../../../lib/api/featureApi";
 import { vocabularyAppearsInRawText, vocabularyWordsEqualIgnoreCase } from "../services/vocabularyContract";
+
+function PronunciationPreview({ file, onRemove, disabled }) {
+  const player = useRef(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    player.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <div>
+    <span style={{ overflowWrap: "anywhere" }}>{file.name}</span>
+    <audio ref={player} controls aria-label="Nghe thử phát âm" style={{ width: "100%" }} />
+    <button type="button" className="workspace-button workspace-button-quiet" disabled={disabled} onClick={onRemove}>Bỏ tệp</button>
+  </div>;
+}
 
 const emptyVocabulary = (pageId = "") => ({ pageId, word: "", meaning: "", audioUrl: "" });
 
@@ -68,13 +84,13 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
   const [editingId, setEditingId] = useState(null);
   const [validationErrors, setValidationErrors] = useState({});
   const [isCheckingSavedText, setIsCheckingSavedText] = useState(false);
-  const [rawTextOpen, setRawTextOpen] = useState(false);
+  const [openTextPage, setOpenTextPage] = useState(null);
   const rawTextRef = useRef(null);
   const submitLock = useRef(false);
-  const mutation = useStoryEditorMutation(({ action, vocabularyId, payload, revision }) => {
-    if (action === "add") return contentService.addVocabulary({ storyId, revision, ...payload });
-    if (action === "update") return contentService.updateVocabulary({ storyId, vocabularyId, revision, ...payload });
-    if (action === "delete") return contentService.deleteVocabulary({ storyId, vocabularyId, revision });
+  const mutation = useStoryEditorMutation(({ currentStory, action, vocabularyId, payload, revision }) => {
+    if (action === "add") return contentService.addVocabulary({ currentStory, storyId, revision, ...payload });
+    if (action === "update") return contentService.updateVocabulary({ currentStory, storyId, vocabularyId, revision, ...payload });
+    if (action === "delete") return contentService.deleteVocabulary({ currentStory, storyId, vocabularyId, revision });
     throw new Error("Thao tác từ vựng không được hỗ trợ.");
   });
   useEffect(() => {
@@ -82,21 +98,18 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
   }, [editingId]);
 
   const dirty = JSON.stringify(values) !== JSON.stringify(baseline);
-  const formPageId = embedded && !editingId ? defaultPageId : values.pageId;
+  const formPageId = embedded && !editingId && !dirty ? defaultPageId : values.pageId;
+  const differentPage = embedded && formPageId !== defaultPageId;
   const formWord = embedded && !dirty && !editingId && prefillWord.trim() ? prefillWord.trim() : values.word;
   const selectedFormPage = story.pages.find((page) => page.id === formPageId);
-  const formRawText = embedded ? rawText : selectedFormPage?.text || selectedFormPage?.rawText || "";
+  const formRawText = differentPage ? "" : embedded ? rawText : selectedFormPage?.text || selectedFormPage?.rawText || "";
   const hasRawText = Boolean(formRawText.trim());
-  const canEnterVocabulary = hasRawText || Boolean(editingId);
+  const canEnterVocabulary = !differentPage && (hasRawText || Boolean(editingId));
   const rawTextHighlights = rawTextParts(formRawText, formWord);
-  useEffect(() => {
-    setRawTextOpen(false);
-  }, [formPageId]);
-  useEffect(() => {
-    if (hasRawText) return;
-    setRawTextOpen(false);
-  }, [hasRawText]);
+  const rawTextOpen = openTextPage === formPageId && hasRawText;
+  if (openTextPage !== null && !rawTextOpen) setOpenTextPage(null);
   const vocabularyItems = sortByName(embedded && selectedPageId ? story.vocabulary.filter((item) => item.pageId === selectedPageId) : story.vocabulary, (item) => item.word);
+  useRestrictedField(mutation.error);
   const mutationOutcomeBlocked = Boolean(mutation.error?.mutationAccepted || mutation.error?.mutationOutcomeUnknown);
   useEditorSaveState({ onSave: () => saveVocabulary(), dirty, isSaving: mutation.isPending || isCheckingSavedText, error: mutation.error, onDirtyChange: setEditorDirty });
 
@@ -118,7 +131,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
 
   function chooseRawTextWord(word) {
     update("word", word);
-    setRawTextOpen(true);
+    setOpenTextPage(formPageId);
     document.getElementById("story-editor-vocabulary-word")?.focus();
   }
 
@@ -135,7 +148,7 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
   }
 
   async function saveVocabulary() {
-    if (submitLock.current) return;
+    if (submitLock.current || differentPage) return;
     if (!formRawText.trim() && !editingId) return;
     const prefilledWord = embedded && !dirty && !editingId ? prefillWord.trim() : "";
     if (prefilledWord) {
@@ -143,9 +156,11 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
       onPrefillConsumed?.();
     }
     const payload = { ...values, pageId: formPageId, word: (prefilledWord || values.word).trim(), meaning: values.meaning.trim(), audioUrl: values.audioUrl.trim() };
+    if (payload.audioFile) payload.audioUrl = "";
     const errors = {};
     if (!payload.pageId) errors.pageId = "Chọn trang có từ này.";
     if (!payload.word) errors.word = "Nhập từ hoặc cụm từ.";
+    if (payload.audioUrl && payload.audioUrl !== baseline.audioUrl && !/^https?:\/\/[^\s/]+/i.test(payload.audioUrl)) errors.audioUrl = "Nhập đường dẫn âm thanh bắt đầu bằng https:// hoặc http://.";
     if (!payload.meaning) errors.meaning = "Nhập nghĩa dễ hiểu cho bé.";
     if (Object.keys(errors).length) return setValidationErrors(errors);
 
@@ -157,6 +172,10 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
       return setValidationErrors({ word: "Nếu chỉ đổi chữ hoa/thường, hãy khôi phục cách viết cũ hoặc thay nội dung từ rồi lưu." });
     }
 
+    if (editingId && wordDiffers && payload.audioUrl && payload.audioUrl === baseline.audioUrl) {
+      if (!window.confirm("Đổi từ sẽ thay phát âm cũ bằng giọng tự tạo. Chọn Hủy để đính kèm bản thu khác. Tiếp tục?")) return;
+      payload.audioUrl = "";
+    }
     const action = editingId ? "update" : "add";
     submitLock.current = true;
     setIsCheckingSavedText(true);
@@ -183,7 +202,9 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
       resetForm();
     } catch (error) {
       const message = error?.message || "Không thể lưu từ vựng.";
-      if (error?.status === 400 || error?.status === 422) {
+      if (error?.code === "CONTENT_RESTRICTED_KEYWORD") {
+        setValidationErrors({ [error.restrictedField || "form"]: message });
+      } else if (error?.status === 400 || error?.status === 422) {
         const lowered = `${message} ${error?.serverMessage || ""}`.toLowerCase();
         const field = error?.fieldErrors && Object.keys(error.fieldErrors).some((key) => /meaning/i.test(key))
           || /nghĩa/.test(lowered)
@@ -225,16 +246,19 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
   return <EditorPanel className={`story-collection-editor${embedded ? " story-editor-embedded" : ""}`} isSaving={mutation.isPending || isCheckingSavedText} eyebrow="TỪ VỰNG" title="Từ vựng theo ngữ cảnh" action={<span className="story-editor-count"><BookOpenText size={17} aria-hidden="true" /> {story.vocabulary.length} từ</span>} hideHeading={embedded}>
     {!story.pages.length ? <div className="editor-empty"><h3>Tạo trang trước khi thêm từ vựng</h3><Link className="workspace-button" to={`/content/stories/${storyId}/pages`}>Tạo trang đầu tiên</Link></div> : <div className={embedded ? "story-vocabulary-embedded-form" : "editor-form-card"}>
       {!embedded && <div className="editor-form-card-heading"><div><h3>{editingId ? "Sửa từ vựng" : "Thêm từ vựng"}</h3></div>{editingId && <button className="workspace-text-link" type="button" onClick={() => { void cancelEditing(); }}><X size={15} aria-hidden="true" /> Hủy sửa</button>}</div>}
-      {embedded && editingId && <div className="story-vocabulary-edit-actions"><button className="workspace-text-link" type="button" onClick={() => { void cancelEditing(); }}><X size={15} aria-hidden="true" /> Hủy sửa</button></div>}
+      {differentPage && <p className="editor-form-hint" role="status">
+        {selectedFormPage ? "Bản nháp từ vựng thuộc trang " + selectedFormPage.order + ". Quay lại trang đó để tiếp tục hoặc hủy sửa." : "Trang của bản nháp không còn trong truyện. Hãy sao chép nội dung trước khi hủy sửa."}
+      </p>}
+      {embedded && (editingId || differentPage) && <div className="story-vocabulary-edit-actions"><button className="workspace-text-link" type="button" onClick={() => { void cancelEditing(); }}><X size={15} aria-hidden="true" /> Hủy sửa</button></div>}
       {!embedded && isRealApi && <p className="editor-form-hint">Bản nháp chưa lưu ở Dựng truyện không được tính khi kiểm tra từ vựng.</p>}
       <div className="editor-form-grid">
         {!embedded && <EditorField label="Trang có từ này" name="vocabulary-page" required value={formPageId} error={validationErrors.pageId} onChange={(value) => update("pageId", value)}><select id="story-editor-vocabulary-page" required value={formPageId} disabled={isRealApi && Boolean(editingId)} onChange={(event) => update("pageId", event.target.value)}><option value="">Chọn trang</option>{story.pages.map((page) => <option key={page.id} value={page.id}>Trang {page.order}</option>)}</select></EditorField>}
 
         <EditorField label="Từ / cụm từ" name="vocabulary-word" required value={formWord} error={validationErrors.word} onChange={(value) => update("word", value)}>
-          <input id="story-editor-vocabulary-word" name="vocabulary-word" value={formWord} required disabled={!canEnterVocabulary} autoComplete="off" onFocus={() => setRawTextOpen(true)} onChange={(event) => update("word", event.target.value)} aria-expanded={rawTextOpen && hasRawText} aria-controls={hasRawText ? "story-vocabulary-rawtext-picker" : undefined} />
+          <input id="story-editor-vocabulary-word" name="vocabulary-word" value={formWord} required disabled={!canEnterVocabulary} autoComplete="off" onFocus={() => setOpenTextPage(formPageId)} onChange={(event) => update("word", event.target.value)} aria-expanded={rawTextOpen && hasRawText} aria-controls={hasRawText ? "story-vocabulary-rawtext-picker" : undefined} />
         </EditorField>
         {rawTextOpen && hasRawText && <div id="story-vocabulary-rawtext-picker" className="story-vocabulary-rawtext-picker">
-          <div className="story-vocabulary-rawtext-heading"><button type="button" className="story-vocabulary-rawtext-close" aria-label="Đóng nội dung trang" onClick={() => setRawTextOpen(false)}><X size={15} aria-hidden="true" /></button></div>
+          <div className="story-vocabulary-rawtext-heading"><button type="button" className="story-vocabulary-rawtext-close" aria-label="Đóng nội dung trang" onClick={() => setOpenTextPage(null)}><X size={15} aria-hidden="true" /></button></div>
           <p ref={rawTextRef} className="story-vocabulary-rawtext" onMouseUp={captureRawTextSelection} onKeyUp={captureRawTextSelection}>
             {rawTextHighlights.map((part, index) => part.matched
               ? <button type="button" key={`${index}-${part.text}`} className="story-vocabulary-rawtext-match" title="Chọn cụm này" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseRawTextWord(part.text)}>{part.text}</button>
@@ -242,6 +266,23 @@ export default function StoryVocabularyPage({ embedded = false, selectedPageId, 
           </p>
         </div>}
         <EditorField label="Nghĩa" name="vocabulary-meaning" required value={values.meaning} error={validationErrors.meaning} onChange={(value) => update("meaning", value)} placeholder="Giải thích ngắn, dễ hiểu" disabled={!canEnterVocabulary} />
+        <EditorField label="Đường dẫn âm thanh (không bắt buộc)" name="vocabulary-audio" type="url" value={values.audioUrl} error={validationErrors.audioUrl} onChange={value => update("audioUrl", value)} disabled={!canEnterVocabulary || Boolean(values.audioFile)} />
+        {isRealApi && <div className="editor-field">
+          <label htmlFor="vocabulary-file">Tệp phát âm · tối đa 25 MB</label>
+          <input id="vocabulary-file" type="file" accept={AUDIO_MIME_TYPES.join(",")}
+            disabled={!canEnterVocabulary || isCheckingSavedText || mutationOutcomeBlocked}
+            onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              const issue = Object.values(validateAssetFile(file, "audio"))[0];
+              if (issue) return setValidationErrors({ audioFile: issue });
+              update("audioFile", file);
+            }} />
+          {validationErrors.audioFile && <p role="alert" className="editor-field-error">{validationErrors.audioFile}</p>}
+          {values.audioFile && <PronunciationPreview file={values.audioFile} disabled={isCheckingSavedText} onRemove={() => update("audioFile", undefined)} />}
+          {values.audioFile && values.audioUrl && <small>Tệp đã chọn sẽ thay thế đường dẫn âm thanh.</small>}
+        </div>}
       </div>
       {validationErrors.form && <p className="editor-field-error" role="alert">{validationErrors.form}</p>}
       <div className="editor-form-actions"><button className="workspace-button" type="button" onClick={saveVocabulary} disabled={!canEnterVocabulary || mutation.isPending || isCheckingSavedText || mutationOutcomeBlocked || !story.pages.length}><FloppyDisk size={16} aria-hidden="true" /> {isCheckingSavedText ? embedded ? "Đang lưu trang..." : "Đang kiểm tra trang đã lưu..." : mutation.isPending ? "Đang lưu..." : editingId ? "Lưu từ" : "Thêm từ"}</button></div>

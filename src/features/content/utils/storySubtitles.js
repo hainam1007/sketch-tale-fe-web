@@ -31,16 +31,16 @@ function normalizeCue(cue, index) {
   };
 }
 
-/** Composition subtitles are the narration source; rawText is the legacy fallback. */
+function subtitleSource(page) {
+  return page?.subtitles === undefined ? compositionFor(page)?.subtitles : page.subtitles;
+}
+
+function normalizeCues(source) {
+  return Array.isArray(source) ? source.map(normalizeCue).filter(Boolean) : [];
+}
+
 export function storyPageSubtitles(page) {
-  const composition = compositionFor(page);
-  const candidates = [page?.subtitles, composition?.subtitles];
-  for (const candidate of candidates) {
-    if (!Array.isArray(candidate) || !candidate.length) continue;
-    const cues = candidate.map(normalizeCue).filter(Boolean);
-    if (cues.length) return cues;
-  }
-  return [];
+  return normalizeCues(subtitleSource(page));
 }
 
 function rawPageText(page) {
@@ -67,9 +67,13 @@ export function activeSubtitleIndices(page, timeMs = 0) {
 
 // Half-open intervals prevent adjacent captions appearing together at a boundary.
 export function subtitleAt(page, timeMs = 0) {
-  const subtitles = storyPageSubtitles(page);
-  if (!subtitles.length) return rawPageText(page);
-  return activeSubtitleIndices(page, timeMs).map((index) => subtitles[index].text).join("\n");
+  const source = subtitleSource(page);
+  if (Array.isArray(source) && !source.length) return "";
+  const cues = normalizeCues(source);
+  if (!cues.length) return rawPageText(page);
+  const time = Number(timeMs);
+  return cues.filter((cue) => time >= cue.startMs && time < cue.startMs + cue.durationMs)
+    .map((cue) => cue.text).join("\n");
 }
 
 

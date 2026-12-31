@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import AdminUnpublishStoryButton from "../components/AdminUnpublishStoryButton";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Eye, Flag, MagnifyingGlass, WarningCircle, X } from "@phosphor-icons/react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../auth/useAuth";
+import { createSessionGuard } from "../../../lib/api/sessionGuard";
+import { moduleApiModes, isModuleMockMode } from "../../../lib/api/featureApi";
 import { adminService } from "../services/adminService";
 import ReportedStoryReader from "../components/ReportedStoryReader";
 import AdminRefreshButton from "../components/AdminRefreshButton";
@@ -158,6 +161,10 @@ export default function AdminContentReportsPage() {
             />
           </label>
         </div>
+        {(search || requestedStatus || targetType !== "all") && (
+          <button type="button" className="workspace-button workspace-button-quiet"
+            onClick={() => setSearchParams({ status: "all" })}>Xóa bộ lọc</button>
+        )}
         <div className="admin-content-reports-filter-row">
           <label>
             <span className="sr-only">Loại nội dung được báo cáo</span>
@@ -322,109 +329,126 @@ export default function AdminContentReportsPage() {
   );
 }
 
+const reviewFields = ["targetType", "targetId", "createBy", "targetOwnerId"];
+const sameComplaint = (a, b) => ["id", "reason", "createdAt", ...reviewFields]
+  .every(field => a[field] === b[field]);
+
 export function AdminContentReportDetailPage() {
   const { user } = useAuth();
   const { reportId } = useParams();
+  return <ReportReview key={`${user.id}:${reportId}`} user={user} reportId={reportId} />;
+}
+
+function ReportReview({ user, reportId }) {
+  const [checkSession] = useState(() => isModuleMockMode("adminReports") ? () => {} : createSessionGuard());
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  const [storyResult, setStoryResult] = useState("");
+  const unpublishing = useIsMutating({ mutationKey: ["admin-unpublish", user.id] }) > 0;
+  const [accepted, setAccepted] = useState(null);
   const queryClient = useQueryClient();
 
   const [feedback, setFeedback] = useState("");
   const [errorFeedback, setErrorFeedback] = useState("");
-  const [decisionNote, setDecisionNote] = useState("");
 
   const query = useQuery({
     queryKey: ["backend-content-report", user.id, reportId],
-    queryFn: ({ signal }) =>
-      adminService.getContentReportRecord({ reportId, signal }),
+    queryFn: ({ signal }) => {
+      checkSession();
+      return adminService.getContentReportRecord({ reportId, signal });
+    },
   });
   const enrichmentQuery = useQuery({
-    queryKey: ["backend-content-report-enrichment", user.id, reportId],
-    queryFn: ({ signal }) =>
-      adminService.getContentReportEnrichment({ item: query.data, signal }),
+    queryKey: ["backend-content-report-enrichment", user.id, reportId, ...reviewFields.map(field => query.data?.[field])],
+    queryFn: ({ signal }) => {
+      checkSession();
+      return adminService.getContentReportEnrichment({ item: query.data, signal });
+    },
     enabled: Boolean(query.data),
     staleTime: 30_000,
   });
 
+  function verifyDecision(result, decision) {
+    if (result.isError || !result.data) return;
+    if (!sameComplaint(result.data, decision.reviewed)) {
+      setErrorFeedback("Nội dung báo cáo đọc lại không khớp với bản đã xem. Hãy kiểm tra lại đối tượng và lý do.");
+      return;
+    }
+    if (result.data.status !== decision.nextStatus) {
+      setErrorFeedback("Trạng thái hiện tại khác với yêu cầu. Hãy kiểm tra lại báo cáo.");
+      return;
+    }
+    setAccepted(null);
+    setErrorFeedback("");
+    setFeedback({ 1: "Đã nhận báo cáo để xem xét.", 2: "Đã giải quyết báo cáo.", 3: "Đã bác bỏ báo cáo." }[decision.nextStatus]);
+  }
+
   const updateMutation = useMutation({
-    mutationFn: ({ nextStatus, restoreOwner = false }) =>
-      adminService.updateContentReportStatus({
-        reportId,
-        targetType: query.data?.targetType,
-        targetId: query.data?.targetId,
-        reason: query.data?.reason,
-        status: nextStatus,
-        restoreTargetOwner: restoreOwner,
-        decisionNote,
-      }),
-    onMutate: async (variables) => {
-      if (variables.nextStatus !== 1 || variables.restoreOwner) return null;
-
-      const detailKey = ["backend-content-report", user.id, reportId];
-      const reportsKey = ["backend-content-reports", user.id];
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: detailKey }),
-        queryClient.cancelQueries({ queryKey: reportsKey }),
-      ]);
-
-      const previousReport = queryClient.getQueryData(detailKey);
-      const previousReports = queryClient.getQueryData(reportsKey);
-      const now = new Date().toISOString();
-      queryClient.setQueryData(detailKey, (current) => current ? {
-        ...current,
-        status: 1,
-        reviewerId: user.id,
-        reviewedAt: now,
-        updatedAt: now,
-      } : current);
-      queryClient.setQueryData(reportsKey, (current) => Array.isArray(current)
-        ? current.map((report) => report.id === reportId
-          ? { ...report, status: 1, updatedAt: now }
-          : report)
-        : current);
-
-      return { previousReport, previousReports };
+    retry: false,
+    mutationFn: async ({ nextStatus, reviewed }) => {
+      checkSession();
+      // PATCH includes reason and target. Never copy an obsolete review over a newer one.
+      const latest = await query.refetch();
+      if (!active.current || latest.isError || !latest.data) return "unavailable";
+      checkSession();
+      if (!sameComplaint(latest.data, reviewed) || latest.data.status !== reviewed.status ||
+          latest.data.updatedAt !== reviewed.updatedAt) return "changed";
+      await adminService.updateContentReportStatus({
+        reportId, targetType: reviewed.targetType, targetId: reviewed.targetId,
+        reason: reviewed.reason, status: nextStatus,
+      });
+      return "accepted";
     },
-    onSuccess: async (_, variables) => {
-      setFeedback(variables.restoreOwner
-        ? "Đã mở khóa tài khoản chủ truyện. Người dùng có thể đăng nhập lại."
-        : variables.nextStatus === 2
-        ? "Đã giải quyết báo cáo."
-        : variables.nextStatus === 3
-          ? "Đã bác bỏ báo cáo; nội dung được giữ nguyên."
-          : "Đã nhận báo cáo để xem xét.");
-      setErrorFeedback("");
-      if (variables.nextStatus === 1 && !variables.restoreOwner) {
-        const detailKey = ["backend-content-report", user.id, reportId];
-        queryClient.invalidateQueries({ queryKey: detailKey, refetchType: "none" });
-        void queryClient.invalidateQueries({ queryKey: ["backend-content-reports", user.id] });
-        void queryClient.invalidateQueries({ queryKey: ["admin-overview", user.id] });
-        void queryClient.invalidateQueries({ queryKey: ["admin-audit", user.id] });
+    onMutate: () => { setFeedback(""); setErrorFeedback(""); },
+    onSuccess: async (outcome, decision) => {
+      if (outcome === "unavailable") {
+        setErrorFeedback("Chưa kiểm tra được bản mới nhất. Chưa gửi quyết định.");
         return;
       }
-      await queryClient.invalidateQueries({ queryKey: ["backend-content-report", user.id, reportId] });
-      queryClient.invalidateQueries({ queryKey: ["backend-content-reports", user.id] });
-      queryClient.invalidateQueries({ queryKey: ["admin-overview", user.id] });
-      queryClient.invalidateQueries({ queryKey: ["admin-audit", user.id] });
-    },
-    onError: (err, variables, context) => {
-      const outcomeUnknown = !err.status || err.status >= 500;
-      if (variables.nextStatus === 1 && !variables.restoreOwner && context && !outcomeUnknown) {
-        const detailKey = ["backend-content-report", user.id, reportId];
-        const reportsKey = ["backend-content-reports", user.id];
-        if (context.previousReport !== undefined) {
-          queryClient.setQueryData(detailKey, context.previousReport);
-        }
-        if (context.previousReports !== undefined) {
-          queryClient.setQueryData(reportsKey, context.previousReports);
-        }
+      void queryClient.invalidateQueries({ queryKey: ["backend-content-reports", user.id] });
+      if (outcome === "changed") {
+        setErrorFeedback("Báo cáo đã thay đổi. Hãy xem lại bản mới trước khi quyết định.");
+        return;
       }
+      for (const key of ["admin-overview", "admin-audit"]) {
+        void queryClient.invalidateQueries({ queryKey: [key, user.id] });
+      }
+      if (!active.current) {
+        void queryClient.invalidateQueries({ queryKey: ["backend-content-report", user.id, reportId] });
+        return;
+      }
+      setAccepted(decision);
+      verifyDecision(await query.refetch(), decision);
+    },
+    onError: (err) => {
       setErrorFeedback(err.message || "Không thể cập nhật trạng thái báo cáo.");
       setFeedback("");
-      if (err.status === 409 || outcomeUnknown) {
-        queryClient.invalidateQueries({ queryKey: ["backend-content-report", user.id, reportId] });
-        queryClient.invalidateQueries({ queryKey: ["backend-content-reports", user.id] });
+      if (err.code === "SESSION_CHANGED") return;
+      try { checkSession(); } catch { return; }
+      if (err.status === 409 || !err.status || err.status >= 500) {
+        void queryClient.invalidateQueries({ queryKey: ["backend-content-report", user.id, reportId] });
+        void queryClient.invalidateQueries({ queryKey: ["backend-content-reports", user.id] });
       }
     },
   });
+
+  async function readAgain(refreshPreview = false) {
+    const result = await query.refetch();
+    if (!active.current) return;
+    // A changed target starts its own query. Never refresh evidence for the previous target.
+    if (refreshPreview && result.isSuccess && reviewFields.every(field => query.data[field] === result.data[field])) {
+      await enrichmentQuery.refetch();
+    }
+    if (accepted) verifyDecision(result, accepted);
+    else if (result.isSuccess) {
+      updateMutation.reset();
+      setErrorFeedback("");
+      setFeedback("");
+    }
+  }
 
   if (query.isLoading)
     return <LoadingState label="Đang tải chi tiết báo cáo" />;
@@ -438,8 +462,11 @@ export function AdminContentReportDetailPage() {
     );
 
   const item = query.data ? { ...query.data, ...(enrichmentQuery.data || {}) } : query.data;
-  const reviewContextPending = Number(item?.targetType) === 1 && enrichmentQuery.isFetching;
+  const reviewContextPending = [1, 2].includes(item?.targetType) && (enrichmentQuery.isFetching || enrichmentQuery.isError || item?.previewMismatch);
+  const sessionChanged = updateMutation.error?.code === "SESSION_CHANGED" || query.error?.code === "SESSION_CHANGED";
   const unknownOutcome = updateMutation.isError && (!updateMutation.error.status || updateMutation.error.status >= 500);
+  const blocked = Boolean(accepted || sessionChanged || unknownOutcome || query.isError || query.isFetching ||
+    updateMutation.isPending || ![0, 1, 2].includes(item?.targetType) || typeof item?.targetId !== "string" || !item.targetId.trim() || typeof item?.reason !== "string");
   if (!item || typeof item !== "object" || Array.isArray(item) || typeof item.id !== "string")
     return (
       <ErrorState
@@ -465,7 +492,8 @@ export function AdminContentReportDetailPage() {
         </div>
         <div className="admin-page-heading-actions">
           <AdminRefreshButton
-            onClick={() => Promise.all([query.refetch(), enrichmentQuery.refetch()])}
+            disabled={unpublishing || updateMutation.isPending || sessionChanged}
+            onClick={() => readAgain(true)}
             isRefreshing={query.isFetching || enrichmentQuery.isFetching}
           />
           <div className="admin-report-status-block">
@@ -517,6 +545,7 @@ export function AdminContentReportDetailPage() {
         </dl>
 
         {item.targetPreviewError && <p className="admin-mutation-error" role="alert">{item.targetPreviewError}</p>}
+        {Number(item.targetType) === 0 && !item.targetTitle && <p className="admin-refresh-note">Chưa có bản xem trước nhân vật. Mã nhân vật <code>{item.targetId}</code></p>}
         {item.targetTitle && Number(item.targetType) === 0 && (
           <section className={`admin-report-target-preview admin-report-image-preview admin-report-image-preview-${Number(item.targetType)}`} aria-label="Xem trước nội dung bị báo cáo">
             {item.targetCoverImageUrl && <img src={item.targetCoverImageUrl} alt={`Hình minh họa ${item.targetTitle}`} />}
@@ -529,32 +558,41 @@ export function AdminContentReportDetailPage() {
             {!item.targetReader && <h2>Nội dung truyện</h2>}
             {enrichmentQuery.isFetching && <p className="admin-refresh-note" role="status">Đang tải nội dung truyện để xem xét…</p>}
             {item.targetPagesError && <p className="admin-refresh-note" role="status">Chưa tải được phần nội dung truyện: {item.targetPagesError}</p>}
-            {!enrichmentQuery.isFetching && !item.targetPagesError && item.targetPages?.length === 0 && <p>Truyện không có trang nào để xem xét.</p>}
+            {!enrichmentQuery.isFetching && !item.targetPagesError && !item.previewMismatch && item.targetPages?.length === 0 && <p>Truyện không có trang nào để xem xét.</p>}
             {item.targetReader && <ReportedStoryReader key={item.targetId} story={item.targetReader} singlePage={Number(item.targetType) === 2} />}
           </section>
         )}
 
-        {Number(item.status) === 1 && item.reviewerId && <p className="admin-report-review-owner">Đang được tiếp nhận bởi {displayActorId(item.reviewerId)} · {formatDateTime(item.reviewedAt)}</p>}
-        {item.decisionNote && <section className="admin-report-decision-note"><strong>Ghi chú quyết định</strong><p>{item.decisionNote}</p>{item.reviewerId && <small>Người xử lý: {displayActorId(item.reviewerId)} · {formatDateTime(item.reviewedAt)}</small>}</section>}
 
-        {query.isError && <p role="alert">Chưa đọc lại được báo cáo; dữ liệu hiển thị có thể cũ. <button type="button" onClick={() => query.refetch()}>Đọc lại trạng thái</button></p>}
+        {query.isError && <p role="alert">Chưa đọc lại được báo cáo. Dữ liệu hiển thị có thể cũ. <button type="button" disabled={query.isFetching || sessionChanged} onClick={() => readAgain()}>Đọc lại trạng thái</button></p>}
         {feedback && <SuccessState>{feedback}</SuccessState>}
         {errorFeedback && <p className="admin-mutation-error" role="alert">{errorFeedback}</p>}
-        {unknownOutcome && <p role="alert">Chưa xác định kết quả thao tác. Đọc lại trạng thái trước khi quyết định xử lý tiếp; không tự gửi lại. <button type="button" disabled={query.isFetching} onClick={async () => { const result = await query.refetch(); if (!result.isError) { updateMutation.reset(); setErrorFeedback(""); } }}>Đối chiếu trạng thái</button></p>}
+        {(unknownOutcome || (accepted && !query.isError && !updateMutation.isPending)) && (
+          <p role="alert">Chưa xác nhận được kết quả. Chỉ đọc lại trạng thái, không gửi lại quyết định.{" "}
+            <button type="button" disabled={query.isFetching} onClick={() => readAgain()}>Đối chiếu trạng thái</button>
+          </p>
+        )}
         {updateMutation.isPending && updateMutation.variables?.nextStatus === 1 && <p className="admin-refresh-note" role="status">Đang chuyển báo cáo sang giai đoạn xem xét…</p>}
 
+        {storyResult && <p role="status">{storyResult}</p>}
+        {moduleApiModes.adminReports === "real" && [1, 2].includes(item.targetType) && item.reviewedTemplate && !item.previewMismatch && (
+          <section className="admin-report-unpublish" aria-label="Quản lý phát hành">
+            <strong>Truyện · {item.reviewedTemplate.title}</strong>
+            <AdminUnpublishStoryButton story={item.reviewedTemplate} report={query.data}
+              disabled={blocked || reviewContextPending || !!item.targetPreviewError} onResult={setStoryResult} />
+          </section>
+        )}
         <div className="admin-report-actions-box">
           <div className="admin-report-actions-info">
             <h3>Xử lý khiếu nại nội dung</h3>
-            {Number(item.status) === 0 && <p>Nhận xử lý chỉ xác nhận đã nhận báo cáo; nội dung vẫn được giữ nguyên.</p>}
+            {Number(item.status) === 1 && <p>Quyết định chỉ cập nhật trạng thái báo cáo. Nội dung và tài khoản vẫn giữ nguyên.</p>}
+            {Number(item.status) === 0 && <p>Nhận xử lý để bắt đầu xem xét báo cáo.</p>}
           </div>
           <div className="admin-report-actions-buttons">
-            {item.status === 0 && <button className="workspace-button" type="button" disabled={unknownOutcome || updateMutation.isPending} onClick={() => updateMutation.mutate({ nextStatus: 1 })}><Eye size={16} aria-hidden="true" /> Nhận xử lý</button>}
-            {Number(item.status) === 2 && item.canRestoreTargetOwner && item.targetOwnerLockedOut && <button className="workspace-button workspace-button-quiet" type="button" disabled={unknownOutcome || query.isError || query.isFetching || updateMutation.isPending} onClick={() => updateMutation.mutate({ nextStatus: 2, restoreOwner: true })}>Mở khóa tài khoản chủ truyện</button>}
+            {item.status === 0 && <button className="workspace-button" type="button" disabled={unpublishing || blocked || reviewContextPending} onClick={() => updateMutation.mutate({ reviewed: query.data, nextStatus: 1 })}><Eye size={16} aria-hidden="true" /> Nhận xử lý</button>}
             {item.status === 1 && <>
-              <label className="admin-report-decision-field" htmlFor="report-decision-note">Ghi chú (bắt buộc)<textarea id="report-decision-note" rows={2} maxLength={1000} value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} /></label>
-              <button className="workspace-button" type="button" disabled={unknownOutcome || reviewContextPending || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 2 })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : "Xác nhận xử lý"}</button>
-              <button className="workspace-button workspace-button-danger" type="button" disabled={unknownOutcome || reviewContextPending || query.isError || query.isFetching || updateMutation.isPending || !decisionNote.trim()} onClick={() => updateMutation.mutate({ nextStatus: 3 })}><X size={16} aria-hidden="true" /> Từ chối</button>
+              <button className="workspace-button" type="button" disabled={unpublishing || blocked || reviewContextPending} onClick={() => updateMutation.mutate({ reviewed: query.data, nextStatus: 2 })}><Check size={16} aria-hidden="true" /> {updateMutation.isPending ? "Đang xử lý…" : "Xác nhận xử lý"}</button>
+              <button className="workspace-button workspace-button-danger" type="button" disabled={unpublishing || blocked || reviewContextPending} onClick={() => updateMutation.mutate({ reviewed: query.data, nextStatus: 3 })}><X size={16} aria-hidden="true" /> Từ chối</button>
             </>}
             {[2, 3].includes(Number(item.status)) && <p className="admin-report-closed-note">Báo cáo đã kết thúc. Hồ sơ được giữ trong lịch sử kiểm duyệt và không còn nằm trong hàng chờ xử lý.</p>}
           </div>

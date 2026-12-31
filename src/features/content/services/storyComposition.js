@@ -232,7 +232,13 @@ export function serializeStoryComposition(page, assets = [], previous = null) {
       ? (isRecord(page.quizExtensions) ? page.quizExtensions : {})
       : (isRecord(previous?.quizExtensions) ? previous.quizExtensions : {}),
     assets: assetsManifest,
-    extensions: isRecord(previous?.extensions) ? previous.extensions : {},
+    extensions: {
+      ...(isRecord(previous?.extensions) ? previous.extensions : {}),
+      // Distinguish a deliberate removal from a newly generated native track.
+      ...(audioTracks.some(track => track.type === "voiceover")
+        ? (previous?.extensions?.muteNarration ? { muteNarration: false } : {})
+        : page.narration ? { muteNarration: true } : {}),
+    },
   };
 }
 
@@ -240,6 +246,19 @@ export function hydratePageFromComposition(page, parsed) {
   if (parsed?.kind !== "supported" || parsed.issues.length) return { ...page, compositionState: parsed?.kind || "legacy", compositionIssues: parsed?.issues || [] };
   const composition = parsed.value;
   const background = composition.background || {};
+  const native = page.audioTracks?.find(track => track.assetId === `page-audio:${page.id}`);
+  const nativeUrl = page.audioNarrationUrl || page.audioUrl;
+  let audioTracks = composition.audioTracks ?? page.audioTracks ?? [];
+  if (native && nativeUrl && !composition.extensions?.muteNarration) {
+    const stored = composition.assets?.find(asset => asset.id === native.assetId);
+    if (!audioTracks.some(track => track.type === "voiceover")) {
+      audioTracks = [...audioTracks, native];
+    } else if (stored && stored.url !== nativeUrl) {
+      // Keep placement and gain. The previous file's measured length is stale.
+      audioTracks = audioTracks.map(track => track.assetId === native.assetId
+        ? { ...track, durationMs: undefined } : track);
+    }
+  }
   const backgroundFields = background.mode === "none"
     ? { backgroundUrl: "", backgroundAssetId: "" }
     : background.mode === "asset"
@@ -260,7 +279,7 @@ export function hydratePageFromComposition(page, parsed) {
       ? composition.animationClips
       : migrateSequenceToClips(composition.sequence || []),
     sequence: [],
-    audioTracks: Array.isArray(composition.audioTracks) ? composition.audioTracks : (page.audioTracks || []),
+    audioTracks,
     slotExtensions: composition.slotExtensions || {},
     quizExtensions: composition.quizExtensions || {},
     compositionData: composition,

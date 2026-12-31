@@ -1,5 +1,13 @@
 # Kế hoạch FE web: soạn, lưu, xuất bản và đọc truyện thật
 
+## S6 · 23/12/2026
+
+Parent demo dùng dữ liệu từ vựng và quiz đi kèm truyện, tránh lỗi gọi route thiếu trong mock. Chế độ thật vẫn tải theo ID. Test layout kiểm tra cột đôi ở 1366 px, một cột ở 768 và 390 px, vị trí menu khi ở đầu trang và chế độ mở rộng. Ảnh chụp vào thư mục kết quả Playwright. Fixture chặn media ngoài máy nên chưa nghiệm thu hình và giọng kể thật.
+
+## S4 · 23/12/2026
+
+CM và Parent dùng chung điều hướng theo ID, lịch sử và kết thúc. Quiz theo ID trang sau khi phát xong. Chỉ truyện cũ thiếu metadata nhánh dùng thứ tự trang. Xem [bàn giao S4](CM_BRANCHING.md) về dữ liệu Active, điều kiện bay/bơi và kiểm thử.
+
 ## Điều chỉnh kế hoạch theo BE 18/11/2026
 
 Thực hiện WEB01 dựa trên [contract mới](../api/CONTRACTS.md). Không làm lại reader/codec đã có.

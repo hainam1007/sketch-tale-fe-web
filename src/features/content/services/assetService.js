@@ -1,4 +1,6 @@
+import { galleryFileName } from "./assetSearch.js";
 import { featureApiModes, featureApiRequest, isFeatureMockMode } from "../../../lib/api/featureApi";
+import { activeDraftUsesAsset } from "./editorRecovery";
 import { ApiError } from "../../../lib/api/errors";
 import { mockRequest } from "../../../lib/api/mockAdapter";
 import { getLocalAssetNamespace, getLocalAsset, listLocalAssets, localAssetUrl, putLocalAsset, removeLocalAsset } from "./localAssetStore";
@@ -117,26 +119,46 @@ export function validateAssetFile(file, kind = file?.type?.startsWith("audio/") 
   const maxSize = kind === "audio" ? MAX_AUDIO_SIZE : MAX_ASSET_SIZE;
   if (!file) errors.file = kind === "audio" ? "Chọn một file âm thanh." : "Chọn một file ảnh.";
   else {
-    if (!allowedTypes.includes(file.type)) errors.mimeType = kind === "audio" ? "Chỉ hỗ trợ MP3, WAV, OGG, WEBM hoặc AAC." : "Chỉ hỗ trợ PNG, JPG, WEBP hoặc GIF.";
-    if (!Number.isFinite(file.size) || file.size <= 0) errors.size = "Kích thước asset chưa hợp lệ.";
+    if (!allowedTypes.includes(file.type)) errors.mimeType = kind === "audio" ? "Chỉ hỗ trợ MP3, WAV, OGG, WEBM, MP4 âm thanh hoặc AAC." : "Chỉ hỗ trợ PNG, JPG, WEBP hoặc GIF.";
+    if (!Number.isFinite(file.size) || file.size <= 0) errors.size = "Tệp trống hoặc không đọc được. Hãy chọn tệp khác.";
     if (file.size > maxSize) errors.size = kind === "audio" ? "File âm thanh tối đa 25MB." : "File ảnh tối đa 5MB.";
   }
   return errors;
 }
 
-export async function getAssetFileForStoryUpload(asset) {
+export async function verifyCoverImage(file, signal) {
+  signal.throwIfAborted();
+  const image = new Image();
+  const url = URL.createObjectURL(file);
+  try {
+    image.src = url;
+    await image.decode();
+  } catch {
+    throw new Error("Không đọc được ảnh. Hãy chọn tệp ảnh khác.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  signal.throwIfAborted();
+}
+
+export async function getAssetFileForStoryUpload(asset, { signal } = {}) {
   if (!asset?.id) throw new Error("Không tìm thấy ảnh đã chọn.");
   let blob = (await getLocalAsset(asset.id))?.blob;
   if (!blob && asset.url) {
-    const response = await fetch(asset.url);
+    signal?.throwIfAborted();
+    const response = await fetch(asset.url, { signal });
     if (!response.ok) throw new Error("Không thể tải file ảnh đã chọn. Hãy tải ảnh lên lại.");
+    if (Number(response.headers.get("content-length")) > MAX_ASSET_SIZE) {
+      await response.body?.cancel();
+      throw new Error("File ảnh tối đa 5MB.");
+    }
     blob = await response.blob();
   }
   if (!blob) throw new Error("File ảnh không còn khả dụng. Hãy tải ảnh lên lại.");
 
   const type = blob.type || asset.mimeType;
   const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" })[type];
-  const safeName = String(asset.name || "anh-bia").split(/[\\/]/).pop().replace(/[<>:\"|?*\x00-\x1F]/g, "-").trim() || "anh-bia";
+  const safeName = String(asset.name || "anh-bia").split(/[\\/]/).pop().replace(/[<>:"|?*]|\p{Cc}/gu, "-").trim() || "anh-bia";
   const fileName = /\.(png|jpe?g|webp|gif)$/i.test(safeName) ? safeName : `${safeName}.${extension || "webp"}`;
   const file = new File([blob], fileName, { type, lastModified: Date.now() });
   const errors = validateAssetFile(file, "image");
@@ -214,47 +236,11 @@ export function uploadContentAudio({ file, signal }) {
     return Promise.reject(error);
   }
 
-  if (featureApiModes.content !== "real") return uploadAsset({ file, signal });
-
-  const body = new FormData();
-  body.append("file", file, file.name || "audio");
-  return contentRequest({ path: "/upload/content-manager-audio", method: "POST", body, signal }).catch((error) => {
-    if (error?.status === 404) {
-      throw new ApiError({
-        status: 404,
-        code: "CONTENT_AUDIO_UPLOAD_UNAVAILABLE",
-        message: "Máy chủ chưa hỗ trợ tải thêm âm thanh. Cần cập nhật hệ thống để sử dụng chức năng này.",
-      });
-    }
-    throw error;
-  }).then((response) => {
-    const url = response?.audioUrl ?? response?.AudioUrl;
-    if (typeof url !== "string" || !url.trim()) {
-      throw new ApiError({ status: 502, code: "CONTENT_AUDIO_UPLOAD_RESPONSE_INVALID", message: "Chưa thể xác nhận âm thanh đã tải lên. Vui lòng kiểm tra trước khi thử lại." });
-    }
-    return {
-      id: `audio-upload-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`,
-      name: file.name || "audio",
-      kind: "audio",
-      size: file.size,
-      mimeType: file.type,
-      url,
-      source: "cloudinary",
-      uploadedToBackend: true,
-    };
-  }).then(async (asset) => {
-    // Keep the remote URL in the local registry so listAssets can restore this
-    // upload after its post-upload refetch (the backend has no audio gallery).
-    await putLocalAsset(asset.id, file, getLocalAssetNamespace(), ASSET_CATEGORIES.UNSORTED, {
-      name: asset.name,
-      kind: asset.kind,
-      size: asset.size,
-      mimeType: asset.mimeType,
-      remoteUrl: asset.url,
-      uploadedToBackend: true,
-    });
-    return asset;
-  });
+  if (featureApiModes.content === "real") {
+    return Promise.reject(new ApiError({ status: 501, code: "CONTENT_AUDIO_UPLOAD_UNAVAILABLE",
+      message: "Hãy mở trang truyện để thêm lời kể." }));
+  }
+  return uploadAsset({ file, signal });
 }
 
 export async function listAssets({ signal, lightweight = false } = {}) {
@@ -271,6 +257,7 @@ export async function listAssets({ signal, lightweight = false } = {}) {
         }),
       listLocalAssets(),
     ]);
+    signal?.throwIfAborted();
     const backend = backendResult.value;
     const galleryValid = Array.isArray(galleryResult.value)
       && galleryResult.value.every((url) => typeof url === "string" && url.trim());
@@ -310,7 +297,7 @@ export async function listAssets({ signal, lightweight = false } = {}) {
     const localByUrl = new Map(uploadedAssets.map((asset) => [asset.url, asset]));
     const galleryAssets = galleryResponse.map((url) => localByUrl.get(url) || {
       id: `gallery:${url}`,
-      name: url.split("/").pop()?.split("?")[0] || "Ảnh đã tải lên",
+      name: galleryFileName(url),
       kind: "image",
       category: ASSET_CATEGORIES.UNSORTED,
       mimeType: "image/*",
@@ -348,8 +335,11 @@ export async function listAssets({ signal, lightweight = false } = {}) {
 
 export async function deleteAsset(asset) {
   if (!asset?.id) throw new Error("Không tìm thấy ảnh cần xóa.");
-  if (featureApiModes.content === "real" && asset.source === "cloudinary") {
+  if (asset.readOnly || (featureApiModes.content === "real" && !asset.local && asset.source !== "mock")) {
     throw new ApiError({ status: 501, code: "CONTENT_ASSET_REGISTRY_UNAVAILABLE", message: "Chưa thể xóa ảnh đã tải lên lúc này. Ảnh vẫn được giữ trong thư viện." });
+  }
+  if (activeDraftUsesAsset(getLocalAssetNamespace(), asset.id)) {
+    throw new ApiError({ status: 409, code: "ASSET_IN_DRAFT", message: "Ảnh đang được dùng trong bản nháp. Hãy gỡ ảnh khỏi bản nháp và lưu trang trước khi xóa." });
   }
   const request = asset.local || asset.source === "mock" ? mockRequest : contentRequest;
   const removed = await request({ path: `/content/assets/${asset.id}`, method: "DELETE" });

@@ -1,6 +1,108 @@
 # Content Manager — soạn và phát hành truyện
 
-## Snapshot hiện hành — 13/12/2026
+**30/12/2026 · S121–S129** · Chuyển giữa danh sách và sơ đồ giữ trang được chọn trong vùng nhìn. Bảng cấu hình trên tablet đã được tách khỏi thẻ trang. Xem [kiểm thử](../FRONTEND_AUDIT.md).
+
+## 30/12/2026 · Thiết kế đường đi
+
+Trong Dựng truyện, chọn **Sơ đồ** hoặc **Rẽ nhánh**. Kéo dấu cộng sang trang khác, nhập lời lựa chọn rồi lưu. Có thể dùng bàn phím mở dấu cộng và tìm đích bằng số hoặc phụ đề. Chọn đường nối để đổi đích, yêu cầu kỹ năng, thứ tự, ảnh hay âm thanh. Xóa lựa chọn vẫn giữ trang đích. Nếu tạo trang thành công nhưng nối bị từ chối, sửa và lưu lại trong cùng biểu mẫu.
+
+Bấm vùng trống hoặc số lỗi để xem tổng quan. **Kiểm tra bản đã lưu** đọc dữ liệu máy chủ. **Thử đường đi** dùng bốn nhóm khả năng của nhân vật chính và cho lùi theo từng bước. Bấm đúp trang để sửa nội dung. Khi đang nhập lựa chọn, hãy lưu hoặc hủy trước khi đổi công cụ. Trên màn hình hẹp, thu bảng bằng biểu tượng bên phải tiêu đề để xem danh sách.
+
+**30/12/2026** · Form quiz dùng chung quy tắc với Parent trong src/lib/quizAnswers.js. Không chấp nhận lựa chọn trùng sau chuẩn hóa Unicode, khoảng trắng và hoa thường. Dấu tiếng Việt vẫn được phân biệt.
+
+## 29/12/2026 · Tạo lời kể từ phụ đề
+
+1. Nhập phụ đề, mở **Âm thanh → Tạo giọng đọc → Tạo bản nghe thử**. Web gửi chuỗi JSON tới POST /api/audio/azure. Bước nghe thử chưa gắn file vào trang. Khi đổi trang hoặc đóng công cụ, bản nghe thử bị bỏ.
+2. Chọn **Áp dụng vào trang** hoặc **Thay lời kể**. Web tải MP3 cùng phụ đề đã sửa lên trang, kiểm tra lại URL rồi cập nhật dòng thời gian. Đợi **Đã lưu** trước khi đóng.
+3. Nếu dịch vụ tạo giọng lỗi, có thể chọn **Tạo lại** hoặc **Tải âm thanh lên**. Không tự chuyển sang Vbee. Nếu chưa xác nhận được kết quả lưu, giữ file gốc và kiểm tra lại trang trước khi tải tiếp. URL cũ hoặc thiếu sau khi thay file chưa đủ để xác nhận thành công.
+
+[Xem các ca kiểm thử và giới hạn](../plans/CM_AUDIO_SYNC.md). Chưa nghiệm thu Azure trên staging.
+
+## 26/12/2026 · Thay đổi khi lưu nội dung
+
+[Đồng bộ A1–A5](../plans/CM_AUDIO_SYNC.md) đã triển khai phần Web A1–A4. Nghe thử dùng POST `/api/audio/azure`. Khi đổi phụ đề có bản thu, có thể hủy lưu và đính kèm bản thu cùng chữ mới. Dù không bấm tạo giọng, BE bd129b8 vẫn có thể tạo hoặc thay audio khi lưu chữ, bao gồm cả bản thu người soạn đã tải. Cần kiểm tra lại lời kể, câu dẫn, lựa chọn, quiz và phát âm sau GET. Từ vựng cho phép chọn, nghe thử và bỏ tệp phát âm trước khi lưu. Tệp được ưu tiên hơn URL. Nếu đổi từ và giữ nguyên URL cũ, Web hỏi trước khi để BE tạo giọng mới. Khi gặp từ khóa hạn chế, sửa trường được báo rồi lưu lại. Xem [contract](../api/CONTRACTS.md).
+
+## S62–S67 · 25/12/2026
+
+Sau khi Admin khóa một chủ đề, chọn “Chủ đề cấm” rồi “Làm mới đề xuất”. Chủ đề đó không còn xuất hiện trong danh mục đang áp dụng. Thao tác làm mới chỉ đọc dữ liệu. Đã kiểm tra bằng hai phiên riêng với một từ khóa có cùng mã vẫn đang áp dụng. Chưa xác minh đồng bộ thời gian thực.
+
+## S51–S55 · 25/12/2026
+
+### Gửi đề xuất cấm
+
+Ở **Nội dung cấm**, chọn từ khóa hoặc chủ đề. Chỉ sửa nháp do mình tạo. **Làm mới đề xuất** đọc lại tab đang chọn để xem quyết định của Admin. Mục trả về nháp có thể sửa và gửi lại. Mục được duyệt xuất hiện trong danh mục đang áp dụng.
+
+Khi máy chủ chưa xác nhận kết quả, dùng **Kiểm tra lại danh sách** ngay trong biểu mẫu. Web giữ dữ liệu nhập khi chờ và không tự gửi lại. Nếu chưa có mã bản ghi, chỉ xác nhận khi có đúng một mục của mình khớp và GET chi tiết xác nhận lại. Khi thấy bản nháp đã thay đổi, giữ lại phần cần sửa trước khi đóng và mở lại. Không có cơ chế lưu bản nháp qua lần tải lại trang.
+
+## S21–S28 · 24/12/2026
+
+Khi xem trước phần ôn tập, dùng Tab để di chuyển giữa các đáp án. Escape hoặc Để sau đưa tiêu điểm về Tiếp tục ôn tập. Khi làm lại hoặc chuyển câu, tiêu điểm đến đáp án đầu tiên. Trong luồng Reader dùng dữ liệu API, kiểm tra mã trang, truyện nếu có, câu hỏi và phản hồi gắn với trang. Không tự ghép câu hỏi sang trang khác. Khi sửa quiz đã được trẻ trả lời, cần đối chiếu [BE-12](../api/BACKEND_ISSUES.md) trước khi dùng lịch sử để nghiệm thu.
+
+## S20 · 24/12/2026
+
+Khi tạo hoặc sửa thông tin truyện qua API, Web giữ ảnh bìa cũ đến khi đọc được ảnh mới. Có thể chọn ảnh khác từ kho, chọn tệp từ máy hoặc bấm Hủy tải ảnh bìa khi đang chờ. Trong lúc chuẩn bị, nút lưu bị khóa. Nếu tải từ kho thất bại, Thử lại ảnh bìa chỉ tải lại ảnh. Sau 20 giây Web dừng chờ và mở lại thao tác lưu. Đây là thời hạn phía Web. Nếu lưu ngay sau khi đổi ảnh thất bại, ảnh trước đó vẫn được sử dụng.
+
+Bìa là tùy chọn khi tạo bản nháp theo StoryTemplateService.CreateAsync. Điều kiện xuất bản giữ nguyên. Hiển thị tiến trình bằng role=status, lỗi bằng role=alert. Thử với màn hình rộng 390 px trong tests/content-integration.spec.js.
+
+## S19 · 24/12/2026
+
+Bộ chọn ảnh nền và hộp chọn ảnh bìa hiển thị tối đa 24 tư liệu mỗi trang. Kho ảnh riêng vẫn có 30 thẻ mỗi trang. Tìm kiếm áp dụng cho toàn bộ danh sách đã tải và đưa về trang đầu. Có thể tìm “den-long” cho tệp “Đèn-lồng.png”. Dùng Trước và Sau để xem tiếp.
+
+Trong hộp chọn ảnh, Tab và Shift+Tab di chuyển giữa các điều khiển. Escape đóng và trả tiêu điểm về nút mở. Enter trong ô tìm hoặc Ctrl+S khi hộp đang mở không gửi biểu mẫu truyện. Đóng hộp trước khi lưu truyện. Content Manager bị chuyển đến /403 khi vào /parent/children hoặc /admin/users trong kiểm thử route FE.
+
+## S18 · 24/12/2026
+
+Khi thay ảnh nền hoặc lời kể, Web đối chiếu địa chỉ tệp gốc với trang vừa đọc và kiểm tra lại bản nháp trước khi gửi. Nếu tab khác đã sửa, lưu bản sao những thay đổi chưa đồng bộ trước khi tải lại. Với tệp đã gửi, kiểm tra lại trên máy chủ vì yêu cầu có thể đã hoàn tất. Tránh gửi lại ngay.
+
+Kho ảnh hiển thị tối đa 30 ảnh mỗi trang. Tìm theo tên bỏ dấu, ví dụ nhập “den long” để tìm “Đèn lồng.png”. Cách tìm này áp dụng cả trong bộ chọn ảnh. Xóa tìm kiếm để quay về trang đầu. Escape đóng xem trước và trả tiêu điểm về ảnh. Nếu tải danh sách lỗi, dùng Thử lại.
+
+## S17 · 24/12/2026
+
+Khi tab khác cập nhật bản nháp cùng truyện, editor dừng tự lưu, khóa lưu và xuất bản. Nếu còn thay đổi, dùng nút Tải bản nháp của tab này trước khi tải lại. Tệp JSON chứa bản nháp trang và vị trí nhân vật, không gồm tệp media gốc. Web chưa có chức năng tự hợp nhất hai bản. Khi GET trước lưu phát hiện lời kể gốc thay đổi, Web dừng trước PUT. Cần [BE-10](../api/BACKEND_ISSUES.md) để xử lý xung đột ghi phía server.
+
+Kho mock chặn xóa ảnh có tham chiếu trong truyện hoặc bản nháp v2 đang lưu của tài khoản. Bản sao lịch sử không giữ khóa xóa. Ảnh từ xa ở chế độ real vẫn chỉ đọc.
+
+## S16 · 24/12/2026
+
+Bản nháp từ vựng trong Dựng truyện giữ trang gốc khi chuyển trang. Quay lại để lưu hoặc hủy sửa có xác nhận. Khi tải tư liệu, chờ xử lý xong trước khi xóa trang. Ảnh nền ở chế độ mock lưu trong kho cục bộ. Chế độ real vẫn dùng PUT trang. Khôi phục v2 tự áp dụng bản nháp trang và vị trí nhân vật khớp dữ liệu gốc. Khi xung đột, mở mục Có bản nháp cũ trên thiết bị để tải bản sao. Chưa có bảo đảm cho xung đột giữa nhiều tab.
+
+## S8–S15 · 24/12/2026
+
+Danh sách quản lý lọc theo chủ truyện CM. Hai báo cáo stories và reading từ AdminDashboardService có phạm vi hệ thống. Cần kiểm tra phân quyền ở server kể cả khi danh sách Web đã lọc. Sau lưu, kiểm tra GET, giữ cảnh báo nếu mất nền, lời kể, cờ hoặc nhánh. Không gửi lại chỉ vì GET lỗi. Xem [phép đo](CONTENT_MANAGER_SAVE_PERF.md) và [BE-02, BE-04, BE-19](../api/BACKEND_ISSUES.md).
+
+## 23/12/2026 · S7
+
+BE main d95cf4b hỗ trợ TTS và PUT trang kèm audioFile. Từ vựng nhập URL. Dữ liệu vai cũ có thể yêu cầu duyệt thay nhân vật. [Contract S7](../api/CONTRACTS.md) thay thế ghi chú cũ.
+
+## 23/12/2026 · S6
+
+Đã kiểm tra editor ba trang, quiz, nhánh, xuất bản, đọc lại và tạo giọng trên fixture. Xem [số request](CONTENT_MANAGER_SAVE_PERF.md) và [phần cần nghiệm thu](../BACKLOG.md). Khi thử staging cần xác nhận dữ liệu cũ, quyền truy cập và media thật.
+
+## 23/12/2026 · S5
+
+Ở chế độ API content real, nhập phụ đề rồi mở **Âm thanh → Tạo giọng đọc**. Kiểm tra văn bản, chọn **Tạo bản nghe thử**. Có thể nghe, tạo lại, hủy hoặc áp dụng. Nếu đã có lời kể, **Thay lời kể** sẽ lưu bản mới vào trang. Đợi trạng thái Đã lưu trước khi đóng trình soạn. Đổi trang, sửa phụ đề hoặc đóng công cụ sẽ bỏ bản nghe thử. Không tự căn lại thời gian từng câu.
+
+## 23/12/2026 · S4
+
+Preview đọc dữ liệu đã lưu, bắt đầu theo isStartPage và cho CM thử các nhánh kể cả khi vai chính thiếu khả năng. Trang trước quay về đúng lượt đã đi. [Bàn giao và prompt S5](../plans/CM_BRANCHING.md).
+
+## 23/12/2026 · S3
+
+Chọn **Sơ đồ** trong màn hình biên tập để xem các trang đã lưu. Nét đứt biểu thị yêu cầu bay hoặc bơi. Chế độ **Danh sách** hiện tên lựa chọn và trang đích, mặc định trên màn hình nhỏ. Bấm trang hoặc liên kết trong cảnh báo để mở bảng Rẽ nhánh đúng trang. Trang không có trong danh sách cho phép chỉnh sửa chỉ được xem.
+
+Mỗi lần xác nhận xuất bản đều kiểm tra lại sơ đồ. Khi tải lỗi, **Thử lại** chỉ đọc sơ đồ. Sau khi sửa, lưu rồi xác nhận xuất bản lại. Sơ đồ hợp lệ vẫn cần đủ bìa, thông tin truyện và các điều kiện xuất bản khác.
+
+## 23/12/2026 · S2
+
+Mở Dựng truyện → Rẽ nhánh. Chọn trang ngay trên bảng công cụ. Tạo các trang đích trước rồi thêm tối đa ba lựa chọn trên mỗi trang, luôn để một lối đi không yêu cầu bay hoặc bơi. Chọn trang kết thúc sau khi gỡ mọi lựa chọn đi ra. Muốn sửa truyện đã xuất bản, chủ động gỡ xuất bản trước.
+
+Với truyện tuyến tính, chọn “Nối theo thứ tự trang”, kiểm tra danh sách rồi xác nhận. Tùy chọn này chỉ hiện khi còn bước cần thực hiện và cấu trúc tương thích. Nếu lưu dở, kiểm tra dữ liệu đã ghi trước khi nối tiếp. Đổi thứ tự thumbnail giữ nguyên các đích đã lưu. Xem [kế hoạch và kiểm thử](../plans/CM_BRANCHING.md).
+
+## 23/12/2026 · S1
+
+Ưu tiên [contract S1](../api/CONTRACTS.md) và [kiểm thử S1](../plans/CM_BRANCHING_S1.md) khi khác các snapshot cũ. Chỉ chủ truyện được sửa. Bản đã lưu không cho đổi trang của quiz. Không có bước Admin duyệt truyện. Giữ luồng Parent duyệt nhân vật trẻ vẽ.
+
+## Snapshot — 13/12/2026
 
 Backend main đã fast-forward `535099c → 0b3780c` (PR #71, commit `ee7d064`). Giữ nguyên 14 file tracked sửa cục bộ và một migration untracked có sẵn; không tạo migration, deploy hay gọi API mutation. Hash chỉ đại diện committed source, không đại diện toàn bộ working tree hoặc Render.
 
@@ -18,7 +120,7 @@ BE đã cấp `ContentManager,content manager` cho `GET /api/admin/dashboard/rea
 
 `reading` trả phiên đọc/hoàn thành/trẻ tham gia và chuỗi ngày hoặc tháng trong khoảng `fromDate/toDate`. `stories` trả top truyện theo số phiên đọc, số trẻ đọc duy nhất, phiên hoàn thành và thời gian đọc; `topLimit` mặc định 10, không có lọc ngày. Cả hai service vẫn tính **toàn hệ thống**, không lọc truyện theo `CreateBy` của CM. Vì vậy UI không được ghi “truyện của bạn” hoặc “top trong kỳ” cho các số này. `contentService.getStatistics()` FE hiện vẫn chỉ dùng catalog theo `createBy`, chưa gọi hai GET mới. Muốn báo cáo riêng cho người tạo cần Backend bổ sung scope và thống kê đầy đủ từng StoryTemplate theo kỳ. [Contract chi tiết](../api/CONTENT_STATISTICS.md).
 
-**Audio runtime 05/12:** Swagger chưa có `POST /api/upload/content-manager-audio` dù Backend working tree đã có action này. FE trang truyện đã chuyển upload/thay lời kể sang `PUT /api/storypage-template/{id}` với `audioFile` (Swagger có); audio từ vựng vẫn cần endpoint upload riêng để lấy URL. Mô tả “API thật dùng POST” ở mục 03/12 phía dưới phản ánh source cục bộ, không phải khả năng runtime hiện tại.
+Audio từ vựng nhận URL. BE main d95cf4b chưa hỗ trợ tải audio độc lập.
 
 ## Kế hoạch tích hợp từ vựng và Quiz vào Story Editor — 04/12/2026
 
@@ -61,7 +163,7 @@ BE đã cấp `ContentManager,content manager` cho `GET /api/admin/dashboard/rea
 
 ## Source 03/12/2026 — audio từ vựng
 
-Content Manager có thể dán URL âm thanh hoặc chọn MP3/WAV/OGG/WEBM/AAC để tải lên Cloudinary. API thật dùng `POST /api/upload/content-manager-audio` (tối đa 25 MB); URL trả về được lưu vào `AudioUrlVi` và xác nhận lại bằng read-back.
+Audio từ vựng nhận URL. BE main d95cf4b chưa hỗ trợ tải audio độc lập.
 
 ## Tối ưu lưu Story Editor — 02/12/2026
 
@@ -122,7 +224,7 @@ Rà soát source/intercept 17/11 là baseline; re-audit PUB-01 ngày 18/11 chỉ
 | Page composition | Create gửi JSON v1 rỗng; API placeholder `string` được chuẩn hóa thành composition rỗng hợp lệ; legacy null vẫn được hỗ trợ | Chưa nghiệm thu round-trip runtime, null/omitted, unknown fields và race saves |
 | Ảnh nền + narration | page multipart `file`/`audioFile` | Một narration; nhiều audio local không thành upload cloud |
 | Ảnh phụ | Upload service + asset manifest | Source 18/11 đã có cả content manager/ContentManager; runtime upload chưa nghiệm thu |
-| Slot | DTO X/Y/scale/flip/status, JSON extension rotation/layer/asset; một nhân vật có thể có nhiều vị trí trên cùng trang | Native slot ID phải thật; extension không phải cột BE |
+| Slot | DTO X/Y/scale/flip/status, JSON extension rotation/layer/asset; mỗi vai chỉ có một vị trí trên mỗi trang | Native slot ID phải thật; extension không phải cột BE |
 | Quiz/vocab | CRUD hiện hữu | Quiz page/feedback trong JSON không đồng nghĩa scoring BE đọc extension |
 | Save | Preflight, PUT, GET so sánh | Không có atomic revision/ETag; lưu một form không được xóa dirty form khác |
 | Publish | POST story publish | Source 18/11 cascade Draft của con → Active; chưa version/runtime |
@@ -176,7 +278,7 @@ Prefix `/api` do HTTP client thêm. CM = role ContentManager/content manager; R 
 | --- | --- | --- | --- | --- | --- | --- |
 | Kho truyện → listStories | GET `/story-template/all-stories` | filter FE → StoryTemplate DTO[] | CM | server | wired; runtime CM 200 | P0: đúng catalog, không fallback mock khi lỗi |
 | Chủ đề → listCategories | GET `/education-themes` | none → theme[] | controller không attribute | server | wired; không tạo endpoint mới | P1: ID gửi khớp theme thật |
-| Tạo truyện → createStory | POST `/story-template`, PUT `/{id}` nếu cần tuổi | multipart title/theme/description/file; update thêm age/status → DTO + read-back | CM | server | wired; create-age là 2 bước, có accepted recovery | P0: lỗi bước 2 không POST tạo lại |
+| Tạo truyện → createStory | POST `/story-template` | multipart title/theme/description/file/ageGroup | CM | server | đọc lại editor sau POST | Không POST lại nếu chưa rõ kết quả |
 | Metadata/cover → updateStory / StoryForm | PUT `/story-template/{id}` | multipart metadata/file → read-back | CM | server; chọn cover chuyển thành bytes | wired; khóa form đang pending để response không xóa edits mới | P0: tên/tuổi/cover đọc lại đúng, upload thật còn pending |
 | Thêm trang → addPage | POST `/storypage-template/{storyId}/page` | RawText/CompositionJson/file/audioFile → page DTO | CM | server | wired; trang mới Draft; không auto retry POST | P0: tạo 1 ID duy nhất; chưa runtime mutation |
 | Text/bố cục → updatePage | GET `/page/{id}`, PUT `/storypage-template/{id}`, GET detail | multipart RawText/Status/CompositionJson → semantic read-back | CM | server | intercept: preserve, conflict, wrong-story, accepted/unknown failure | P0: null/empty/omitted BE runtime còn cần test; preflight không atomic |
@@ -187,8 +289,8 @@ Prefix `/api` do HTTP client thêm. CM = role ContentManager/content manager; R 
 | Rotation/layer/anchor/override → page composition | PUT `/storypage-template/{id}` | slotExtensions + asset manifest → read-back | CM | server | giữ field extension cũ; manifest giữ override asset | P0: slot/page/role đúng story; không tuyên bố FE thay owner gate BE |
 | Ảnh phụ → AssetPicker/uploadAsset | POST `/upload/background-image` | multipart file → imageUrl; manifest vào page | `content manager, ContentManager` local 18/11 | server bytes + index local | đã bỏ tùy chọn `/upload/avatar`; 403 không bypass; upload pending chặn publish | P0: CM alias upload được; upload lỗi không báo cloud saved |
 | Subtitle/animation/timeline/audio refs → codec | PUT page CompositionJson | v1 → raw JSON/hydrated renderer | CM ghi; R đọc | server nếu URL durable; audio thêm vẫn local | codec sửa missing background/native first upload/unknown rows/slot assets; target orphan bị chặn | P0: reload/layout/seek đúng; Mobile chưa nghiệm thu |
-| Vocabulary → CRUD | GET/POST `/story-pages/{id}/vocabularies`; PUT/DELETE `/story-vocabulary/{id}` | `wordVi`/meaning/audioUrl → DTO/read-back, page ID giữ ở path/response | CM ghi; GET không attribute local | server | FE boundary/Parent reader map `wordVi`; saved RawText preflight; update giữ meaning/audio/page; intercept tests trong delta VOC-18 | P0: audio create/read mapping BE và source/runtime release còn chờ; không mutation runtime |
-| Quiz → CRUD + page extension | POST `/story-template/{id}/quizz`; PUT `/story-quiz/{id}/with-image`; DELETE `/story-quiz/{id}` | question/options/correctIndex/media; page/feedback trong JSON | CM ghi; JWT đọc | server | wired; partial extension errors accepted; FE hiện yêu cầu chọn trang | P1: quiz move/delete partial recovery cần thêm test; feedback cuối truyện chưa có nơi lưu |
+| Vocabulary → CRUD | Thêm hậu tố `/with-audio` cho POST và PUT có file. GET/POST `/story-pages/{id}/vocabularies`; PUT/DELETE `/story-vocabulary/{id}` | `wordVi`/meaning/audioUrl → DTO/read-back, page ID giữ ở path/response | CM ghi; GET không attribute local | server | FE boundary/Parent reader map `wordVi`; saved RawText preflight; update giữ meaning/audio/page; intercept tests trong delta VOC-18 | P0: audio create/read mapping BE và source/runtime release còn chờ; không mutation runtime |
+| Quiz → CRUD + page extension | POST `/story-pages/{pageId}/quizz`, PUT `/story-quiz/{id}/with-image`, DELETE `/story-quiz/{id}` | questionText/options/correctOptionIndex/media, PUT giữ status | CM ghi | storyPageTemplateId trên DTO, feedback trong composition | đọc lại all-quizzes | Xác minh sau lỗi, không tạo lại |
 | Lưu/autosave/navigation → hook/service queue | các mutation phía trên | snapshot → verified server state | CM | server + recovery v2 local | intercept: late edit giữ dirty/reload; per-story queue ngoài React Query; pending form khóa input | P0: không atomic đa tab; recovery conflict giữ nguyên, chưa tự merge |
 | Saved preview → previewStory | GET story/all-pages/all-roles/slots/all-quizzes/vocab | read model không overlay | CM | server | wired; renderer chung với Parent; chưa hợp nhất toàn bộ playback/read-model | P0: lỗi không dựng từ mock; runtime v1 chưa có dữ liệu |
 | Validate/publish → validateStory/publishStory | GET dữ liệu rồi POST `/story-template/{id}/publish` | không version payload → status + read-back | CM | server | validation lỗi không còn báo success; kiểm tra lại dirty sau confirm | P0: chờ quy trình BE; không tự activate hoặc khóa sửa published theo suy đoán |
@@ -227,11 +329,10 @@ Cập nhật 18/11: các mục cascade/alias bên dưới đã có source fix; l
 Người dùng chỉ định tài khoản trong PROJECT_SUMMARY và truyện **Tôn giáo**, không có Child test. Đã login/read/logout CM và Parent; chưa mutation nội dung/publish/hide/delete/upload. [Bằng chứng API](../../artifacts/content-runtime-2026-11-14.json) không chứa token/credential. Đây là dữ liệu đọc 14/11; recheck 17/11 không thêm bằng chứng runtime.
 
 1. **PUB-01 / DOC-API-01 — blocker đọc thật:** story `ad1371f3-8ef3-42ff-8b3a-46b462807937` Active; CM all-pages trả 3 Draft + 1 Inactive. Parent GET `/storypage-template/pages/{id}` 200 trả 3 Draft, tất cả chưa có CompositionJson. FE reader lọc Active nên không có trang đọc. Local `StoryPageTemplateService.GetPublishedPagesByStoryAsync` và repository lọc Active; `StoryTemplateService.PublishStoryAsync` chỉ Active story. Cần BE cung cấp quy trình publish/status/hide/edit-after-publish và đồng bộ release routes; nghiệm thu 2+ trang/roles/slots/composition đọc đủ bằng Parent/Child, Draft/Hidden không rò rỉ. **Người dùng chọn sẽ cung cấp quy trình BE, chưa cho chốt quy tắc FE mới.**
-2. **DOC-API-02:** `UploadController.cs:20` chỉ alias `content manager`; POST `/upload/background-image` cần hỗ trợ các CM claims chính thức và từ chối role ngoài quyền. Runtime upload chưa thử, không suy 403 hiện tại chỉ từ source. FE đã bỏ avatar workaround; không yêu cầu endpoint animation mới.
-3. **Published hierarchy/ownership:** `StoryRoleTemplateController` GET roles/detail và `CharacterSlotTemplateController` GET slots không attribute; repositories chỉ `!= Inactive`, chưa gate story cha. `GET /role/{id}` bind tham số `roleId` lệch tên. Cần BE JWT/owner/published gate theo policy và binding đúng; test CM/Parent/Child/anonymous/tài khoản khác. FE check ID không thay enforcement này.
-4. **Composition update/concurrency:** page mapping mặc định không có preserve-if-omitted; FE giữ raw JSON khi text-only. BE cần test null/empty/omitted và giới hạn payload, cân nhắc revision/ETag nếu cần chống ghi đè đa client. Không cần BE thiết kế schema v1.
-5. **Media/migration:** endpoint page đủ một narration, role/page file đủ ảnh native. Audio nhiều track ngoài phạm vi hiện tại; registry ownership/xóa bytes chưa có contract. Migration toàn bộ legacy còn mở, không tuyên bố IndexedDB là cloud.
-6. **Learning:** Parent GET vocab/quizzes của truyện này 200; scoring/reading-log ownership và Child runtime chưa xác minh. Reader đã nối từ vựng và quiz practice: theo trang, feedback sau chọn, quiz không gắn trang ở cuối. Không gửi learning log/scoring; DTO chứa đáp án nên ẩn UI không phải bảo mật. Không bật capability scoring bị 403 theo audit Parent.
+2. **Published hierarchy:** `StoryRoleTemplateController` GET roles/detail và `CharacterSlotTemplateController` GET slots có repositories chỉ `!= Inactive`, chưa gate story cha. `GET /role/{id}` bind tham số `roleId` lệch tên. Cần kiểm tra trạng thái phát hành của truyện và sửa tên tham số.
+3. **Composition update/concurrency:** page mapping mặc định không có preserve-if-omitted; FE giữ raw JSON khi text-only. BE cần test null/empty/omitted và giới hạn payload, cân nhắc revision/ETag nếu cần chống ghi đè đa client. Không cần BE thiết kế schema v1.
+4. **Media/migration:** endpoint page đủ một narration, role/page file đủ ảnh native. Audio nhiều track ngoài phạm vi hiện tại; registry và xóa tệp chưa có contract. Migration toàn bộ legacy còn mở, không tuyên bố IndexedDB là cloud.
+5. **Learning:** Parent GET vocab/quizzes của truyện này 200; scoring và Child runtime chưa xác minh. Reader đã nối từ vựng và quiz practice: theo trang, feedback sau chọn, quiz không gắn trang ở cuối. Không gửi learning log/scoring; DTO chứa đáp án nên ẩn UI không phải bảo mật.
 
 Runtime browser 15/11: CM mở được studio 3 trang; Parent context sạch đăng nhập và thấy “Truyện chưa có trang được phát hành”. [Bằng chứng browser](../../artifacts/content-browser-runtime-2026-11-15.json). Snapshot CM chụp khi thư viện media còn tải; chưa nghiệm thu load toàn bộ media. Lần đóng session CM cuối có lỗi session-changed ở logout; không tính là ca logout thành công. Không có mutation nội dung.
 
@@ -252,3 +353,14 @@ Runtime browser 15/11: CM mở được studio 3 trang; Parent context sạch đ
 - Cần BE sửa: UserStoryCharacterMappingService.AddAsync gọi CharacterRepository.GetByIdAsync (GenericRepository.FindAsync, không Include), rồi dereference character.AICharacterGenerate.CharTypeId: nguy cơ null. Method GetByIdIncludeCharType mới được thêm nhưng chưa được caller dùng.
 - Cần BE sửa: thông báo CanFly đang nói không thể bơi và CanSwim đang nói không thể bay. AddAsync chưa kiểm tra AllowCustomCharacter; Update chỉ map DTO, không chạy lại các điều kiện tương thích của AddAsync.
 - Build FE và lint hai page không có lỗi. Chưa gọi mutation runtime, chưa xác minh consumer Mobile.
+
+## 30/12/2026 · Thao tác nhanh trong Dựng truyện
+
+- Bấm số phần trăm để vừa khung, dùng bàn tay khi phóng to. Nút tập trung ẩn các bảng phụ, Esc để trở về. Kéo cạnh trên dòng thời gian hoặc dùng mũi tên khi thanh kéo có tiêu điểm. Chiều cao được nhớ trên trình duyệt theo tài khoản. Vào Thêm để khôi phục bố cục hoặc xem phím tắt.
+- Chọn nhân vật để chỉnh vị trí, xoay, lật và lớp. Mũi tên dịch 0,5 điểm phần trăm, giữ Shift để dịch 5. Giữ Alt khi kéo để bỏ hút vào tâm và mép theo điểm neo. Nhấp phải vào hình thu nhỏ để xem trang, chèn trang trống hoặc xóa. Nếu sắp xếp lỗi sau khi chèn, kiểm tra trang đã tạo trước khi thử lại.
+- Trong Phụ đề, chọn Chia câu từ lời kể. Chỉnh văn bản, xem mốc dự kiến, bấm Tạo phụ đề hoặc Thay phụ đề để áp dụng. Hủy giữ nguyên nội dung. Câu đã chỉnh sẽ tạo lại RawText theo thứ tự thời gian. Hãy nghe lại âm thanh khi thay chữ. Tạo giọng đọc vẫn cần thao tác riêng.
+- Xem trước mở từ đầu. Thêm → Xem từ trang hiện tại sử dụng cùng trình đọc bản đã lưu, trong tab mới. Có thể đọc lại từ đầu và bật toàn màn hình nếu trình duyệt hỗ trợ. Không gửi kết quả luyện tập.
+- Quiz gắn với trang theo StoryQuizTemplateService.cs. Web dùng ReaderQuizActivities theo trang và trạng thái hoàn tất. Source Mobile dùng StoryQuizTab, nạp câu theo truyện rồi lọc qua _refreshQuizPath trong story_player_controller.dart. Thời điểm và cách trình bày khác nhau. Chưa kiểm chứng runtime Mobile.
+- Trước xuất bản, kiểm tra bìa, tên, chủ đề, tuổi và các số lượng trong hộp xác nhận. Cảnh báo kiểm tra từ máy chủ có thể xuất hiện sau xác nhận. Mất kết nối sẽ tạm dừng tự lưu trang. Khi có mạng hãy kiểm tra trạng thái lưu trước khi rời trang.
+- Dùng **Thêm ảnh phụ** hoặc kéo ảnh từ thư viện lên cảnh để tạo một lớp ảnh. Ctrl+D nhân bản ảnh đang chọn với ID mới, giữ nguyên chuyển động trên ảnh gốc. Gỡ ảnh cũng gỡ các clip gắn với ảnh đó. Trong Chuyển động, lọc theo nhóm rồi tìm tên hiệu ứng có dấu hoặc không dấu.
+- **Lưu ngay** kiểm tra cả biểu mẫu đang sửa. Khi hộp xác nhận xuất bản báo thiếu lời đọc, chọn **Xem trang** để quay về bảng Âm thanh. Lời đọc là tùy chọn.

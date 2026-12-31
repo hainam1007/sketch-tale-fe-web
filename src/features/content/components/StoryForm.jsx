@@ -1,3 +1,5 @@
+import { useRestrictedField } from "../hooks/useRestrictedField";
+import LocalImagePreview from "./LocalImagePreview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FloppyDisk, ImageSquare, TextT } from "@phosphor-icons/react";
@@ -8,7 +10,7 @@ import { featureApiModes } from "../../../lib/api/featureApi";
 import { queryKeys } from "../../../lib/api/queryKeys";
 import AssetPicker from "./AssetPicker";
 import { useEditorSaveState } from "../hooks/useEditorSaveState";
-import { getAssetFileForStoryUpload, validateAssetFile } from "../services/assetService";
+import { getAssetFileForStoryUpload, validateAssetFile, verifyCoverImage } from "../services/assetService";
 import { contentService } from "../services/contentService";
 
 const emptyStory = { title: "", description: "", category: "", coverAssetId: "" };
@@ -37,15 +39,17 @@ export default function StoryForm({ assets, assetsLoading, assetsError, categori
   const [values, setValues] = useState(initialValues || emptyStory);
   const [coverFile, setCoverFile] = useState(null);
   const [coverPreviewFile, setCoverPreviewFile] = useState(null);
-  const [coverPreviewUrl, setCoverPreviewUrl] = useState("");
-  const [currentCoverFailed, setCurrentCoverFailed] = useState(false);
+  const [failedCoverUrl, setFailedCoverUrl] = useState(null);
   const [uploadedCoverAsset, setUploadedCoverAsset] = useState(null);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const coverRequest = useRef(null);
   const [isPreparingCover, setIsPreparingCover] = useState(false);
+  const [retryCover, setRetryCover] = useState(null);
   const [coverFileError, setCoverFileError] = useState("");
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  useRestrictedField(serverError);
   const serverFields = serverError?.fieldErrors || {};
   const currentCoverUrl = initialValues?.coverImageUrl || "";
   const showCurrentCover = isRealApi && currentCoverUrl && !coverPreviewFile && (!values.coverAssetId || values.coverAssetId === initialValues?.coverAssetId);
@@ -67,17 +71,7 @@ export default function StoryForm({ assets, assetsLoading, assetsError, categori
     return () => window.removeEventListener("keydown", saveWithKeyboard);
   }, [saveDisabled]);
 
-  useEffect(() => {
-    if (!coverPreviewFile) {
-      setCoverPreviewUrl("");
-      return undefined;
-    }
-    const previewUrl = URL.createObjectURL(coverPreviewFile);
-    setCoverPreviewUrl(previewUrl);
-    return () => URL.revokeObjectURL(previewUrl);
-  }, [coverPreviewFile]);
-
-  useEffect(() => setCurrentCoverFailed(false), [currentCoverUrl]);
+  if (failedCoverUrl && failedCoverUrl !== currentCoverUrl) setFailedCoverUrl(null);
 
 
   function update(name, value) {
@@ -91,6 +85,62 @@ export default function StoryForm({ assets, assetsLoading, assetsError, categori
       else delete next[name];
       return next;
     });
+  }
+
+  useEffect(() => () => {
+    coverRequest.current?.abort();
+    coverRequest.current = null;
+  }, []);
+
+  function cancelCover() {
+    coverRequest.current?.abort();
+    coverRequest.current = null;
+    setIsPreparingCover(false);
+  }
+
+  async function prepareCover({ asset, localFile }) {
+    coverRequest.current?.abort();
+    const request = new AbortController();
+    coverRequest.current = request;
+    setRetryCover(null);
+    setCoverFileError("");
+    setIsPreparingCover(true);
+    const timer = window.setTimeout(() => {
+      if (coverRequest.current !== request) return;
+      cancelCover();
+      setCoverFileError("Tải ảnh bìa quá lâu. Hãy thử lại hoặc chọn ảnh khác.");
+      setRetryCover(asset || null);
+    }, 20000);
+    try {
+      const file = localFile || await getAssetFileForStoryUpload(asset, { signal: request.signal });
+      await verifyCoverImage(file, request.signal);
+      if (coverRequest.current !== request) return;
+      update("coverAssetId", asset?.id || "");
+      setCoverFile(file);
+      setCoverPreviewFile(file);
+      setUploadedCoverAsset(null);
+    } catch (error) {
+      if (coverRequest.current !== request) return;
+      setRetryCover(asset || null);
+      setCoverFileError(error instanceof TypeError ? "Không thể tải ảnh bìa. Hãy kiểm tra kết nối hoặc chọn tệp từ máy." : error.message || "Không thể dùng ảnh này làm ảnh bìa.");
+    } finally {
+      window.clearTimeout(timer);
+      if (coverRequest.current === request) {
+        coverRequest.current = null;
+        setIsPreparingCover(false);
+      }
+    }
+  }
+
+  function selectCover(value, asset) {
+    if (isRealApi && value) return prepareCover({ asset });
+    cancelCover();
+    setRetryCover(null);
+    setCoverFileError("");
+    update("coverAssetId", value);
+    setCoverFile(null);
+    setCoverPreviewFile(null);
+    setUploadedCoverAsset(null);
   }
 
   function submit(event) {
@@ -126,54 +176,32 @@ export default function StoryForm({ assets, assetsLoading, assetsError, categori
         {isRealApi && <div className="parent-field"><label htmlFor="story-age-group">Nhóm tuổi <span className="editor-required-mark" aria-hidden="true">*</span></label><select id="story-age-group" required value={values.ageGroup ?? ""} onChange={(event) => update("ageGroup", event.target.value)} aria-invalid={Boolean(touched.ageGroup && errors.ageGroup)}><option value="">Chọn nhóm tuổi</option>{ageGroups.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select>{touched.ageGroup && errors.ageGroup && <p className="parent-field-error">{errors.ageGroup}</p>}</div>}
       </div>
     </div><aside className="content-cover-picker">
-      <div className="content-form-section"><span className="content-form-icon"><ImageSquare size={20} aria-hidden="true" /></span><div><h2>Ảnh bìa <span className="editor-required-mark" aria-hidden="true">*</span></h2></div></div>
+      <div className="content-form-section"><span className="content-form-icon"><ImageSquare size={20} aria-hidden="true" /></span><div><h2>Ảnh bìa</h2></div></div>
       <div className="parent-field">
-        <AssetPicker assets={coverAssets} loadAssetsOnOpen id="story-cover-library" label="Ảnh bìa" hideLabel value={coverPreviewFile || showCurrentCover ? "" : values.coverAssetId} allowUpload={false} showUploadHint={false} disabled={isSaving || isUploadingCover || isPreparingCover || assetsLoading || Boolean(assetsError)} emptyLabel={coverPreviewFile ? "Ảnh đã chọn từ máy tính được xem trước bên dưới." : showCurrentCover ? "" : undefined} onChange={async (value, asset) => {
-          update("coverAssetId", value);
-          setCoverFile(null);
-          setCoverPreviewFile(null);
-          setUploadedCoverAsset(null);
-          setCoverFileError("");
-          if (isRealApi && value) {
-            setIsPreparingCover(true);
-            try {
-              const file = await getAssetFileForStoryUpload(asset);
-              setCoverFile(file);
-              setCoverPreviewFile(file);
-            } catch (error) {
-              setValues((current) => ({ ...current, coverAssetId: "" }));
-              setCoverFileError(error.message || "Không thể dùng ảnh này làm ảnh bìa.");
-            } finally {
-              setIsPreparingCover(false);
-            }
-          }
-        }} />
+        <AssetPicker assets={coverAssets} loadAssetsOnOpen id="story-cover-library" label="Ảnh bìa" hideLabel value={coverPreviewFile || showCurrentCover ? "" : values.coverAssetId} allowUpload={false} showUploadHint={false} disabled={isSaving || isUploadingCover || assetsLoading || Boolean(assetsError)} emptyLabel={coverPreviewFile ? "Ảnh đã chọn từ máy tính được xem trước bên dưới." : showCurrentCover ? "" : undefined} onChange={selectCover} />
 
         {assetsError && coverAssets?.length ? <p className="parent-field-error" role="alert">Không thể làm mới kho tư liệu: {assetsError} Bạn vẫn có thể tải ảnh mới từ máy.</p> : assetsLoading ? <p className="content-muted-note">Đang tải kho tư liệu…</p> : null}
       </div>
       <div className="parent-field">
         <label htmlFor="story-cover-file">{initialValues?.coverImageUrl ? "Tệp ảnh bìa từ máy tính" : "Tải tệp ảnh bìa từ máy tính"}</label>
         <div className="story-cover-file-box">
-          <input id="story-cover-file" className="story-cover-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={isSaving || isUploadingCover || isPreparingCover} onChange={async (event) => {
+          <input id="story-cover-file" className="story-cover-file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={isSaving || isUploadingCover} onChange={async (event) => {
           const file = event.target.files?.[0] || null;
           event.target.value = "";
           if (!file) return;
+          cancelCover();
+          setRetryCover(null);
           const fileErrors = validateAssetFile(file, "image");
           if (Object.keys(fileErrors).length) {
             setCoverFileError(Object.values(fileErrors)[0]);
             return;
           }
           setCoverFileError("");
-          setCoverPreviewFile(file);
-          if (isRealApi) {
-            setValues((current) => ({ ...current, coverAssetId: "" }));
-            setCoverFile(file);
-            setUploadedCoverAsset(null);
-            return;
-          }
+          if (isRealApi) return prepareCover({ localFile: file });
           setIsUploadingCover(true);
           try {
             const asset = await contentService.uploadAsset({ file });
+            setCoverPreviewFile(file);
             setUploadedCoverAsset(asset);
             setValues((current) => ({ ...current, coverAssetId: asset.id }));
             setCoverFile(null);
@@ -187,13 +215,19 @@ export default function StoryForm({ assets, assetsLoading, assetsError, categori
         }} />
           <div className="story-cover-file-row">
             <label className="story-cover-file-button" htmlFor="story-cover-file">Chọn tệp</label>
-            <span className={coverPreviewFile ? "story-cover-file-name" : "story-cover-file-name is-empty"}>{coverPreviewFile ? `${coverPreviewFile.name} · ${Math.ceil(coverPreviewFile.size / 1024)} KB` : "Chưa có tệp nào được chọn"}</span>
+            <span title={coverPreviewFile?.name} className={coverPreviewFile ? "story-cover-file-name" : "story-cover-file-name is-empty"}>{coverPreviewFile ? `${coverPreviewFile.name} · ${Math.ceil(coverPreviewFile.size / 1024)} KB` : "Chưa có tệp nào được chọn"}</span>
           </div>
-          {coverPreviewUrl && <img className="story-cover-file-preview" src={coverPreviewUrl} alt={`Xem trước ảnh bìa ${coverPreviewFile?.name || "đã chọn"}`} />}
-          {showCurrentCover && <div className="story-cover-current">{currentCoverFailed ? <small role="status">Ảnh bìa hiện tại đã lưu nhưng không tải được bản xem trước.</small> : <><small>Ảnh bìa hiện tại</small><img className="story-cover-file-preview" src={currentCoverUrl} alt={`Ảnh bìa hiện tại của ${initialValues?.title || "truyện"}`} onError={() => setCurrentCoverFailed(true)} /></>}</div>}
+          {coverPreviewFile && <LocalImagePreview className="story-cover-file-preview" file={coverPreviewFile} alt={`Xem trước ảnh bìa ${coverPreviewFile?.name || "đã chọn"}`} />}
+          {showCurrentCover && <div className="story-cover-current">{failedCoverUrl === currentCoverUrl ? <small role="status">Ảnh bìa hiện tại đã lưu nhưng không tải được bản xem trước.</small> : <><small>Ảnh bìa hiện tại</small><img className="story-cover-file-preview" src={currentCoverUrl} alt={`Ảnh bìa hiện tại của ${initialValues?.title || "truyện"}`} onError={() => setFailedCoverUrl(currentCoverUrl)} /></>}</div>}
         </div>
-        {(isUploadingCover || isPreparingCover) && <small className="content-field-hint">{isPreparingCover ? "Đang chuẩn bị ảnh bìa…" : "Đang tải ảnh lên kho tư liệu…"}</small>}
-        {coverFileError && <p className="parent-field-error" role="alert">{coverFileError}</p>}
+        {(isUploadingCover || isPreparingCover) && <div className="story-cover-feedback">
+          <small role="status">{isPreparingCover ? "Đang chuẩn bị ảnh bìa…" : "Đang tải ảnh lên kho tư liệu…"}</small>
+          {isPreparingCover && <button type="button" className="workspace-text-link" onClick={cancelCover}>Hủy tải ảnh bìa</button>}
+        </div>}
+        {coverFileError && <div className="story-cover-feedback">
+          <p className="parent-field-error" role="alert">{coverFileError}{coverPreviewFile || showCurrentCover ? " Vẫn giữ ảnh bìa trước đó." : ""}</p>
+          {retryCover && <button type="button" className="workspace-text-link" onClick={() => prepareCover({ asset: retryCover })}>Thử lại ảnh bìa</button>}
+        </div>}
 
       </div>
     </aside></div><div className="parent-form-actions story-form-savebar"><button className="workspace-button workspace-button-quiet" type="button" onClick={async () => { if (navigationGuarded || !dirty || await confirmToast({ title: "Rời trang này?", message: "Bạn có thay đổi chưa lưu. Nếu rời trang, các thay đổi này sẽ bị bỏ.", confirmLabel: "Rời trang", tone: "danger" })) onCancel(); }}>{navigationGuarded ? "Sang dựng truyện" : "Hủy"}</button><button className="workspace-button" type="submit" disabled={saveDisabled}><FloppyDisk size={17} aria-hidden="true" /> {isSaving ? "Đang lưu..." : initialValues ? "Lưu thông tin truyện" : "Tạo truyện"}</button></div>

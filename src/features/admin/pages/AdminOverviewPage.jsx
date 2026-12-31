@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowClockwise } from "@phosphor-icons/react";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -89,6 +89,23 @@ function validRate(row, rate, denominator) {
     : null;
 }
 
+// Compare only values returned together in a single response.
+function breakdownWarning(rows, key, total) {
+  if (!rows) return null;
+  if (!number(total)) {
+    if (!rows.some((row) => number(row[key]))) return null;
+    return "Chưa có tổng trong kỳ để đối chiếu số liệu.";
+  }
+  const values = rows.map((row) => row[key]);
+  if (!values.some(number) && total === 0) return null;
+  if (values.some((value) => !number(value) || value < 0))
+    return "Chưa đủ số liệu để đối chiếu với tổng trong kỳ.";
+  const sum = values.reduce((acc, value) => acc + value, 0);
+  return Math.abs(sum - total) > Number.EPSILON * Math.max(sum, total, 1) * values.length
+    ? "Số liệu chi tiết chưa khớp với tổng trong kỳ. Hãy làm mới nhóm này để kiểm tra lại."
+    : null;
+}
+
 function Metric({ label, value, unit, note, to, change }) {
   const content = (
     <>
@@ -168,9 +185,11 @@ function Chart({
   unit,
   temporal = false,
   pie = false,
+  warning,
+  emptyPieMessage = "Không có lượt mua theo gói trong khoảng thời gian này.",
 }) {
   const [active, setActive] = useState(null);
-  const data = list(rows);
+  const data = warning ? undefined : list(rows);
   const values =
     data?.flatMap((row) => lines.map(({ key }) => row[key]).filter(number)) ??
     [];
@@ -183,13 +202,14 @@ function Chart({
       : [];
   const pieRows = pieEntries.filter((row) => row[lines[0].key] > 0);
   const pieTotal = pieRows.reduce((total, row) => total + row[lines[0].key], 0);
-  const pieSlices = pieRows.map((row, sliceIndex) => {
+  let previousValue = 0;
+  const pieSlices = [];
+  for (const [index, row] of pieEntries.entries()) {
     const value = row[lines[0].key];
+    if (!value) continue;
     const sweep = (value / pieTotal) * Math.PI * 2;
-    const previousValue = pieRows
-      .slice(0, sliceIndex)
-      .reduce((total, item) => total + item[lines[0].key], 0);
     const startAngle = -Math.PI / 2 + (previousValue / pieTotal) * Math.PI * 2;
+    previousValue += value;
     const endAngle = startAngle + sweep;
     const startX = 120 + 108 * Math.cos(startAngle);
     const startY = 120 + 108 * Math.sin(startAngle);
@@ -199,16 +219,16 @@ function Chart({
       pieRows.length === 1
         ? null
         : `M 120 120 L ${startX} ${startY} A 108 108 0 ${sweep > Math.PI ? 1 : 0} 1 ${endX} ${endY} Z`;
-    return {
+    pieSlices.push({
       row,
-      index: pieEntries.indexOf(row),
+      index,
       value,
       path,
       percentage: new Intl.NumberFormat("vi-VN", {
         maximumFractionDigits: 1,
       }).format((value / pieTotal) * 100),
-    };
-  });
+    });
+  }
   const pieLegend = pieEntries.map((row, index) => {
     const value = row[lines[0].key];
     return {
@@ -256,7 +276,9 @@ function Chart({
           ))}
         </div>
       )}
-      {!data ? (
+      {warning ? (
+        <p className="ao-error" role="alert">{warning}</p>
+      ) : !data ? (
         <p className="ao-empty">Chưa có dữ liệu cho biểu đồ này.</p>
       ) : !data.length ? (
         <p className="ao-empty">Không có dữ liệu trong phạm vi này.</p>
@@ -309,7 +331,7 @@ function Chart({
         ) : (
           <p className="ao-empty">
             {pieEntries.length
-              ? "Không có lượt mua theo gói trong khoảng thời gian này."
+              ? emptyPieMessage
               : "Các giá trị chưa được cung cấp (—)."}
           </p>
         )
@@ -431,6 +453,18 @@ function Chart({
               </text>
             </svg>
           </div>
+          <details className="ao-data">
+            <summary>Xem bảng dữ liệu</summary>
+            <div tabIndex={0} role="region" aria-label={title + " theo kỳ"}>
+              <table aria-label={title}>
+                <thead><tr><th scope="col">Kỳ</th>{lines.map(line => <th key={line.key} scope="col">{line.label} ({unit})</th>)}</tr></thead>
+                <tbody>{data.map((row, index) => <tr key={index}>
+                  <th scope="row">{row[category] ?? "—"}</th>
+                  {lines.map(line => <td key={line.key}>{number(row[line.key]) ? fmt(row[line.key]) : "—"}</td>)}
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </details>
         </>
       ) : (
         <div
@@ -476,6 +510,26 @@ export default function AdminOverviewPage() {
   const { user } = useAuth();
   const [preset, setPreset] = useState("30");
   const [filter, setFilter] = useState(() => presetRange("30"));
+  useEffect(() => {
+    const updateRange = () => {
+      const next = presetRange(preset);
+      if (next.toDate !== filter.toDate) setFilter(next);
+    };
+    const onVisible = () => {
+      if (!document.hidden) updateRange();
+    };
+    // The API uses calendar dates in Vietnam, regardless of the browser zone.
+    const midnight = Date.parse(filter.toDate + "T00:00:00+07:00") + 86400000;
+    const timer = window.setTimeout(updateRange, Math.max(0, midnight - Date.now()));
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", updateRange);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", updateRange);
+    };
+  }, [filter.toDate, preset]);
+
   const queries = useQueries({
     queries: sections.map((section) => ({
       queryKey: [
@@ -497,12 +551,25 @@ export default function AdminOverviewPage() {
     sections.map((key, index) => [key, queries[index]]),
   );
   const d = Object.fromEntries(sections.map((key) => [key, q[key].data ?? {}]));
+  const revenuePlans = list(d.revenue.revenueByPlan)?.filter(
+    (plan) =>
+      plan.totalRevenue > 0 ||
+      plan.transactionsCount > 0 ||
+      (plan.planPrice !== 0 &&
+        String(plan.planCode ?? "").trim().toLowerCase() !== "free" &&
+        String(plan.planName ?? "").trim().toLowerCase() !== "free" &&
+        plan.subscriptionPlanId !== "66666666-6666-6666-6666-666666666666"),
+  );
   const paidPlans = list(d.subscriptions.planBreakdown)?.filter(
     (plan) =>
       number(plan.price) &&
       plan.price > 0 &&
       plan.subscriptionPlanId !== "66666666-6666-6666-6666-666666666666",
   );
+  const { newPurchasesInPeriod, renewalsInPeriod } = d.subscriptions;
+  const purchaseTotal = number(newPurchasesInPeriod) && number(renewalsInPeriod)
+    ? newPurchasesInPeriod + renewalsInPeriod
+    : null;
   const purchasePlans = paidPlans?.map((plan) => ({
     ...plan,
     totalPurchases:
@@ -640,6 +707,7 @@ export default function AdminOverviewPage() {
         <div className="ao-charts">
           <Chart
             title="Doanh thu theo thời gian"
+            warning={breakdownWarning(list(d.revenue.revenueByTime), "revenue", d.revenue.totalRevenue)}
             temporal
             rows={d.revenue.revenueByTime}
             lines={series(["revenue", "Doanh thu"])}
@@ -647,7 +715,8 @@ export default function AdminOverviewPage() {
           />
           <Chart
             title="Cơ cấu doanh thu theo gói"
-            rows={d.revenue.revenueByPlan}
+            warning={breakdownWarning(revenuePlans, "totalRevenue", d.revenue.totalRevenue)}
+            rows={revenuePlans}
             category="planName"
             lines={series(["totalRevenue", "Doanh thu"])}
             unit="VND"
@@ -656,7 +725,8 @@ export default function AdminOverviewPage() {
         </div>
         <Chart
           title="Giao dịch mua theo gói"
-          rows={d.revenue.revenueByPlan}
+          warning={breakdownWarning(revenuePlans, "transactionsCount", d.revenue.totalSuccessfulTransactions)}
+          rows={revenuePlans}
           category="planName"
           lines={series(["transactionsCount", "Giao dịch mua"])}
           unit="lượt"
@@ -715,6 +785,7 @@ export default function AdminOverviewPage() {
         <div className="ao-charts">
           <Chart
             title="Thống kê gói sử dụng"
+            warning={breakdownWarning(purchasePlans, "totalPurchases", purchaseTotal)}
             rows={purchasePlans}
             category="planName"
             lines={series(["totalPurchases", "Lượt mua"])}
@@ -871,6 +942,11 @@ export default function AdminOverviewPage() {
         <div className="ao-charts">
           <Chart
             title="Credit sử dụng theo thời gian"
+            warning={breakdownWarning(
+              list(d.aiCredits.aiCreditsByTime),
+              "creditsUsed",
+              d.aiCredits.totalCreditsUsed,
+            )}
             temporal
             rows={d.aiCredits.aiCreditsByTime}
             lines={series(["creditsUsed", "Credit sử dụng"])}
@@ -878,6 +954,12 @@ export default function AdminOverviewPage() {
           />
           <Chart
             title="Credit sử dụng theo tính năng"
+            warning={breakdownWarning(
+              list(d.aiCredits.creditsByFeature),
+              "totalCreditsUsed",
+              d.aiCredits.totalCreditsUsed,
+            )}
+            emptyPieMessage="Chưa sử dụng credit trong kỳ này."
             rows={d.aiCredits.creditsByFeature}
             category="featureNameVi"
             lines={series(["totalCreditsUsed", "Credit sử dụng"])}
@@ -888,6 +970,11 @@ export default function AdminOverviewPage() {
         <div className="ao-charts ao-charts-single">
           <Chart
             title="Số lượt tạo nhân vật theo thời gian"
+            warning={breakdownWarning(
+              list(d.aiCredits.aiCreditsByTime),
+              "successfulAiGenerations",
+              d.aiCredits.successfulAiCharacterGenerations,
+            )}
             temporal
             rows={d.aiCredits.aiCreditsByTime}
             lines={series(["successfulAiGenerations", "Thành công"])}
